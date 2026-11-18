@@ -10,6 +10,8 @@ import { PostComments } from "./post-comments";
 import { PostLikeButton } from "./post-like-button";
 import { PostShareButton } from "./post-share-button";
 import { DeletePostButton } from "./delete-post-button";
+import { EditPostButton } from "./edit-post-button";
+import { ReportPostButton } from "./report-post-button";
 import styles from "./post-card.module.css";
 
 function renderPostText(text: string) {
@@ -22,6 +24,7 @@ function renderPostText(text: string) {
 
 export function ForumPostDetail({ post, viewerRole, viewerId }: { post: FeedPost; viewerRole?: Role; viewerId?: number }) {
   const canDelete = viewerId === post.authorId || viewerRole === "MODERATOR" || viewerRole === "ADMIN";
+  const canEdit = viewerId === post.authorId;
 
   return (
     <article className={`${styles.card} ${styles.detailCard}`}>
@@ -29,20 +32,24 @@ export function ForumPostDetail({ post, viewerRole, viewerId }: { post: FeedPost
         <ArrowLeft size={17} aria-hidden="true" /> Kembali ke beranda
       </Link>
       <header className={styles.head}>
-        <Avatar name={post.authorName} size={42} />
-        <div className={styles.who}>
+        <Link href={`/profil/${post.authorId}`} className={styles.authorLink} aria-label={`Lihat profil ${post.authorName}`}>
+          <Avatar name={post.authorName} size={42} />
+          <div className={styles.who}>
           <div className={styles.authorName}>
             <strong>{post.authorName}</strong>
             <TrustLevelBadge role={post.authorRole ?? "USER"} trustScore={post.authorTrustScore ?? 0} />
             <RoleBadge role={post.authorRole ?? "USER"} userType={post.authorType} />
           </div>
           <span>{post.authorMajor}</span>
-          <span className={styles.time}>{post.timeAgo}</span>
-        </div>
-        {canDelete && (
+            <span className={styles.time}>{post.timeAgo}{post.isEdited && <span className={styles.editedBadge}> (diedit)</span>}</span>
+          </div>
+        </Link>
+        {(canDelete || canEdit || viewerId !== post.authorId) && (
           <details className={styles.moreMenu}>
             <summary className={styles.more} aria-label="Opsi postingan"><MoreVertical size={18} /></summary>
-            <DeletePostButton postId={Number(post.id)} redirectTo="/beranda" />
+            {canEdit && <EditPostButton postId={Number(post.id)} currentText={post.text} />}
+            {canDelete && <DeletePostButton postId={Number(post.id)} redirectTo="/beranda" />}
+            {viewerId !== post.authorId && <ReportPostButton postId={Number(post.id)} />}
           </details>
         )}
       </header>
@@ -51,7 +58,11 @@ export function ForumPostDetail({ post, viewerRole, viewerId }: { post: FeedPost
       {post.mentions.length > 0 && (
         <div className={styles.taggedPeople}>
           <span className={styles.mentionList}>
-            {post.mentions.map((mention) => <span className={styles.mention} key={mention.userId}>@{mention.name}</span>)}
+            {post.mentions.map((mention) => (
+              <Link className={styles.mention} href={`/profil/${mention.userId}`} key={mention.userId}>
+                @{mention.name}
+              </Link>
+            ))}
           </span>
         </div>
       )}

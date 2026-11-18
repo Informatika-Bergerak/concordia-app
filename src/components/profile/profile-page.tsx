@@ -9,8 +9,12 @@ import { getDisplayName } from "@/lib/users/display-name";
 import { ProfileMenu } from "./profile-menu";
 import styles from "./profile-page.module.css";
 
+<<<<<<< HEAD
 type ProfileUser = {
   id: number;
+=======
+export type ProfileUser = {
+>>>>>>> 2a3da76 (feat: tambah komponen edit report postingan)
   username: string;
   name: string;
   nickname: string | null;
@@ -42,6 +46,7 @@ type ProfileGroup = {
 
 export type ProfilePageProps = {
   user: ProfileUser;
+<<<<<<< HEAD
   viewerId: number;
   viewerRole: Role;
   tab: "threads" | "liked" | "replies" | "groups";
@@ -50,6 +55,10 @@ export type ProfilePageProps = {
   replies: Reply[];
   groups: ProfileGroup[];
   isOwnProfile: boolean;
+=======
+  recommendations: { id: number; name: string; jurusan: string | null; fotoProfil: string | null }[];
+  isOwnProfile?: boolean;
+>>>>>>> 2a3da76 (feat: tambah komponen edit report postingan)
 };
 
 function getRoleLabel(role: Role, userType: UserType | null) {
@@ -73,6 +82,7 @@ function formatJoinedDate(date: Date) {
   return new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric" }).format(date);
 }
 
+<<<<<<< HEAD
 function timeAgo(date: Date) {
   const s = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
   if (s < 60) return "baru saja";
@@ -108,6 +118,10 @@ export function ProfilePage({
   groups,
   isOwnProfile,
 }: ProfilePageProps) {
+=======
+export function ProfilePage({ user, recommendations, isOwnProfile = true }: ProfilePageProps) {
+  const score = Math.max(0, Math.min(100, user.trustScore));
+>>>>>>> 2a3da76 (feat: tambah komponen edit report postingan)
   const displayName = user.nickname?.trim() || user.name;
   const trust = getTrustProgress(user.trustScore);
   const roleLabel = getRoleLabel(user.role, user.userType);
@@ -131,7 +145,11 @@ export function ProfilePage({
             <div className={styles.avatar}>
               <ProfileAvatar user={{ ...user, name: displayName }} />
             </div>
+<<<<<<< HEAD
             {isOwnProfile && <ProfileMenu isProfilePrivate={user.isProfilePrivate} />}
+=======
+            {isOwnProfile && <Link href="/profil/ubah" className={styles.setupButton}>Set Up Profile</Link>}
+>>>>>>> 2a3da76 (feat: tambah komponen edit report postingan)
           </div>
 
           <section className={styles.identity} aria-labelledby="profile-name">

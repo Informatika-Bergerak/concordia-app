@@ -48,7 +48,11 @@ enum ReportCategory {
   KEBIJAKAN
   LAINNYA
   LAPORAN_GRUP
+<<<<<<< HEAD
   LAPORAN_EVENT
+=======
+  KONTEN_FORUM
+>>>>>>> 2a3da76 (feat: tambah komponen edit report postingan)
 }
 
 enum ReportStatus {
@@ -245,6 +249,8 @@ model Report {
   author   User @relation(fields: [authorId], references: [id], onDelete: Restrict)
   groupId  Int?
   group    Group? @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  forumPostId Int?
+  forumPost ForumPost? @relation(fields: [forumPostId], references: [id], onDelete: SetNull)
 
   photos   ReportPhoto[]
   @@index([groupId])
@@ -284,6 +290,7 @@ model ForumPost {
   eventTime   String?
   eventLocation String?
   eventUrl    String?
+  isEdited    Boolean   @default(false)
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
   authorId    Int
@@ -292,6 +299,7 @@ model ForumPost {
   audios      ForumPostAudio[]
   likes       ForumPostLike[]
   comments    ForumComment[]
+  reports     Report[]
   mentions   ForumPostMention[]
   poll        ForumPoll?
 
@@ -392,6 +400,7 @@ model ForumComment {
   id        Int       @id @default(autoincrement())
   postId    Int
   post      ForumPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+<<<<<<< HEAD
   authorId      Int
   author        User      @relation(fields: [authorId], references: [id], onDelete: Restrict)
   parentId      Int?
@@ -401,6 +410,17 @@ model ForumComment {
   createdAt     DateTime  @default(now())
   trustEligible Boolean   @default(true)
   mentions      ForumCommentMention[]
+=======
+  authorId  Int
+  author    User      @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  parentId  Int?
+  parent    ForumComment? @relation("ForumCommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies   ForumComment[] @relation("ForumCommentReplies")
+  text      String
+  isEdited  Boolean   @default(false)
+  createdAt DateTime  @default(now())
+  mentions  ForumCommentMention[]
+>>>>>>> 2a3da76 (feat: tambah komponen edit report postingan)
 
   @@index([postId, createdAt])
   @@index([postId, parentId, createdAt])

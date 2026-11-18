@@ -4,9 +4,13 @@ import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db";
 import type { FeedComment } from "./types";
+<<<<<<< HEAD
 import { isThreadEngagementEligible, rewardEngagementMilestones, reverseInvalidEngagementMilestones } from "@/modules/trust/engagement-xp";
 import { rewardThreadXp } from "@/modules/trust/thread-xp";
 import { commentIdSchema, createCommentSchema, createPostSchema, postIdSchema } from "./schemas";
+=======
+import { commentIdSchema, createCommentSchema, createPostSchema, editCommentSchema, editPostSchema, postIdSchema } from "./schemas";
+>>>>>>> 2a3da76 (feat: tambah komponen edit report postingan)
 import { getDisplayName } from "@/lib/users/display-name";
 
 export type ForumActionResult<T extends object = object> =
@@ -236,6 +240,7 @@ export async function createCommentAction(
         authorTrustScore: comment.author.trustScore,
         timeAgo,
         text: comment.text,
+        isEdited: false,
         mentions: comment.mentions.map((mention) => ({
           userId: mention.userId,
           name: getDisplayName(mention.user.nickname, mention.user.name),
@@ -247,5 +252,49 @@ export async function createCommentAction(
   } catch (error) {
     console.error("[forum] Gagal membuat komentar:", (error as Error).message);
     return { ok: false, error: "Gagal menyimpan komentar, coba lagi" };
+  }
+}
+
+export async function editPostAction(input: unknown): Promise<ForumActionResult> {
+  const { user } = await requireRole(["USER", "MODERATOR", "ADMIN"]);
+  const parsed = editPostSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Data tidak valid" };
+
+  const { postId, text } = parsed.data;
+  const post = await prisma.forumPost.findUnique({ where: { id: postId }, select: { id: true, authorId: true } });
+  if (!post) return { ok: false, error: "Postingan tidak ditemukan" };
+  if (post.authorId !== user.id) return { ok: false, error: "Anda hanya bisa mengedit postingan sendiri" };
+
+  try {
+    await prisma.forumPost.update({ where: { id: post.id }, data: { text, isEdited: true } });
+    revalidatePath("/beranda");
+    revalidatePath("/search");
+    revalidatePath("/disukai");
+    return { ok: true };
+  } catch (error) {
+    console.error("[forum] Gagal mengedit postingan:", (error as Error).message);
+    return { ok: false, error: "Gagal menyimpan perubahan, coba lagi" };
+  }
+}
+
+export async function editCommentAction(input: unknown): Promise<ForumActionResult<{ text: string }>> {
+  const { user } = await requireRole(["USER", "MODERATOR", "ADMIN"]);
+  const parsed = editCommentSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Data tidak valid" };
+
+  const { commentId, text } = parsed.data;
+  const comment = await prisma.forumComment.findUnique({ where: { id: commentId }, select: { id: true, authorId: true } });
+  if (!comment) return { ok: false, error: "Komentar tidak ditemukan" };
+  if (comment.authorId !== user.id) return { ok: false, error: "Anda hanya bisa mengedit komentar sendiri" };
+
+  try {
+    const updated = await prisma.forumComment.update({ where: { id: comment.id }, data: { text, isEdited: true }, select: { text: true } });
+    revalidatePath("/beranda");
+    revalidatePath("/search");
+    revalidatePath("/disukai");
+    return { ok: true, text: updated.text };
+  } catch (error) {
+    console.error("[forum] Gagal mengedit komentar:", (error as Error).message);
+    return { ok: false, error: "Gagal menyimpan perubahan, coba lagi" };
   }
 }

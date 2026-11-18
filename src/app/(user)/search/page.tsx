@@ -24,16 +24,18 @@ const tabs = [
 function PersonResult({ person }: { person: Awaited<ReturnType<typeof searchPeople>>[number] }) {
   return (
     <article className={`${friendStyles.person} ${styles.personRow}`}>
-      {person.fotoProfil ? (
-        // URL berasal dari metadata foto yang sudah divalidasi server.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img className={friendStyles.avatar} src={person.fotoProfil} alt={`Foto profil ${person.name}`} />
-      ) : <Avatar name={person.name} size={46} />}
-      <div className={friendStyles.copy}>
-        <strong>{person.name}</strong>
-        <span>{person.jurusan ? `${person.userType === "DOSEN" ? "Dosen" : "Mahasiswa"} ${person.jurusan}` : `@${person.username}`}</span>
-        <RoleBadge role={person.role} userType={person.userType} />
-      </div>
+      <Link href={`/profil/${person.id}`} className={friendStyles.personLink} aria-label={`Lihat profil ${person.name}`}>
+        {person.fotoProfil ? (
+          // URL berasal dari metadata foto yang sudah divalidasi server.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img className={friendStyles.avatar} src={person.fotoProfil} alt={`Foto profil ${person.name}`} />
+        ) : <Avatar name={person.name} size={46} />}
+        <div className={friendStyles.copy}>
+          <strong>{person.name}</strong>
+          <span>{person.jurusan ? `${person.userType === "DOSEN" ? "Dosen" : "Mahasiswa"} ${person.jurusan}` : `@${person.username}`}</span>
+          <RoleBadge role={person.role} userType={person.userType} />
+        </div>
+      </Link>
       <FriendRequestButton userId={person.id} initialRelation={person.relation} />
     </article>
   );

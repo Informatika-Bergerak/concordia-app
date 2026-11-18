@@ -1,3 +1,4 @@
+import { getDisplayName } from "@/lib/users/display-name";
 import type {
   AdminReportItem,
   ReportDetail,
@@ -31,6 +32,8 @@ export type ReportRow = {
   authorId: number;
   author: { name: string };
   photos: { url: string }[];
+  forumPostId?: number | null;
+  forumPost?: { text: string; author: { name: string; nickname: string | null } } | null;
   /** Jumlah dukungan, dari `_count: { select: { supports: true } }` */
   _count?: { supports: number };
   /** Dukungan milik pengguna yang melihat (difilter pada query) */
@@ -192,6 +195,9 @@ export type AdminReportRow = ReportRow & {
 export function toAdminReportItem(row: AdminReportRow, viewerId: number): AdminReportItem {
   return {
     ...toReportItem(row, viewerId),
+    forumPostId: row.forumPostId ?? null,
+    forumPostText: row.forumPost?.text ?? null,
+    forumPostAuthorName: row.forumPost ? getDisplayName(row.forumPost.author.nickname, row.forumPost.author.name) : null,
     authorName: row.author.name,
     authorUsername: row.author.username,
     fromLecturer: row.author.userType === "DOSEN",

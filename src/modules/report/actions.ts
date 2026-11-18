@@ -15,6 +15,7 @@ import {
 import { generateReportSlug } from "./slug";
 import {
   createReportInputSchema,
+  forumPostReportSchema,
   supportReportSchema,
   updateReportInputSchema,
   updateReportStatusSchema,
@@ -122,6 +123,63 @@ export async function createReportAction(
   } catch (error) {
     console.error("[report] Gagal membuat laporan:", (error as Error).message);
     return { ok: false, error: "Gagal menyimpan laporan, coba lagi" };
+  }
+}
+
+export async function createForumPostReportAction(input: unknown): Promise<ActionResult<{ id: number; slug: string }>> {
+  const { user } = await requireRole(["USER", "MODERATOR", "ADMIN"]);
+  const parsed = forumPostReportSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Laporan tidak valid",
+      fieldErrors: collectFieldErrors(parsed.error.issues),
+    };
+  }
+
+  const { postId, reason, details } = parsed.data;
+  const post = await prisma.forumPost.findUnique({
+    where: { id: postId },
+    select: { id: true, text: true, authorId: true },
+  });
+  if (!post) return { ok: false, error: "Postingan tidak ditemukan" };
+  if (post.authorId === user.id) return { ok: false, error: "Anda tidak dapat melaporkan postingan sendiri" };
+
+  const duplicate = await prisma.report.findFirst({
+    where: { authorId: user.id, forumPostId: post.id, category: "KONTEN_FORUM", status: { notIn: ["REJECTED", "RESOLVED"] } },
+    select: { id: true },
+  });
+  if (duplicate) return { ok: false, error: "Anda sudah melaporkan postingan ini" };
+
+  const description = [
+    `Alasan: ${reason}`,
+    details ? `Keterangan: ${details}` : null,
+    `Isi postingan saat dilaporkan: ${post.text}`,
+  ].filter(Boolean).join("\n\n");
+
+  try {
+    const report = await prisma.report.create({
+      data: {
+        title: "Laporan konten forum",
+        description: description.slice(0, 1000),
+        location: "Forum",
+        category: "KONTEN_FORUM",
+        visibility: "PRIVATE",
+        occurredAt: new Date(),
+        authorId: user.id,
+        forumPostId: post.id,
+        history: { create: { fromStatus: null, toStatus: "UNVERIFIED", changedById: user.id } },
+        slug: generateReportSlug("Laporan konten forum"),
+      },
+      select: { id: true, slug: true },
+    });
+    revalidatePath("/moderator");
+    revalidatePath("/admin/laporan");
+    revalidatePath("/laporan");
+    return { ok: true, id: report.id, slug: report.slug };
+  } catch (error) {
+    console.error("[report] Gagal melaporkan postingan:", (error as Error).message);
+    return { ok: false, error: "Gagal mengirim laporan, coba lagi" };
   }
 }
 

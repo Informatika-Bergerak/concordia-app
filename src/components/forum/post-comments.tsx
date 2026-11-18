@@ -1,12 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Send, Smile, X } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { RoleBadge } from "@/components/ui/role-badge";
 import { TrustLevelBadge } from "@/components/ui/trust-level-badge";
 import type { FeedComment, FeedMention } from "@/modules/forum/types";
-import { createCommentAction, deleteCommentAction } from "@/modules/forum/actions";
+import { createCommentAction, deleteCommentAction, editCommentAction } from "@/modules/forum/actions";
 import type { Role } from "@/generated/prisma/enums";
 import styles from "./post-card.module.css";
 
@@ -14,10 +15,21 @@ type MentionCandidate = { id: number; name: string; username: string; photo: str
 
 function renderText(text: string, mentions: FeedMention[]) {
   if (!mentions.length) return text;
-  const names = new Set(mentions.map((mention) => mention.name));
-  return text.split(/(\s+)/).map((part, index) => (
-    names.has(part.replace(/^@/, "")) ? <span className={styles.mention} key={`${part}-${index}`}>{part}</span> : part
-  ));
+  const mentionsByName = new Map(mentions.map((mention) => [mention.name, mention]));
+  return text.split(/(\s+)/).map((part, index) => {
+    const mention = mentionsByName.get(part.replace(/^@/, ""));
+    return mention ? (
+      <Link className={styles.mention} href={`/profil/${mention.userId}`} key={`${part}-${index}`}>
+        {part}
+      </Link>
+    ) : part;
+  });
+}
+
+function updateComment(items: FeedComment[], commentId: string, update: (comment: FeedComment) => FeedComment): FeedComment[] {
+  return items.map((item) => item.id === commentId
+    ? update(item)
+    : { ...item, replies: updateComment(item.replies, commentId, update) });
 }
 
 export function PostComments({ postId, initialComments, initialCount, viewerId, viewerRole }: { postId: number; initialComments: FeedComment[]; initialCount: number; viewerId?: number; viewerRole?: Role }) {
@@ -28,6 +40,8 @@ export function PostComments({ postId, initialComments, initialCount, viewerId, 
   const [activeParent, setActiveParent] = useState<FeedComment | null>(null);
   const [mentionIds, setMentionIds] = useState<number[]>([]);
   const [suggestions, setSuggestions] = useState<MentionCandidate[]>([]);
+  const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
+  const [editText, setEditText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -99,6 +113,35 @@ export function PostComments({ postId, initialComments, initialCount, viewerId, 
     });
   }
 
+  function startEdit(comment: FeedComment) {
+    setEditingCommentId(comment.id);
+    setEditText(comment.text);
+    setError(null);
+  }
+
+  function cancelEdit() {
+    setEditingCommentId(null);
+    setEditText("");
+  }
+
+  function saveEdit(comment: FeedComment) {
+    const value = editText.trim();
+    if (!value) {
+      setError("Komentar tidak boleh kosong.");
+      return;
+    }
+    setError(null);
+    startTransition(async () => {
+      const result = await editCommentAction({ commentId: Number(comment.id), text: value });
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      setComments((current) => updateComment(current, comment.id, (item) => ({ ...item, text: result.text, isEdited: true })));
+      cancelEdit();
+    });
+  }
+
   function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
@@ -131,21 +174,46 @@ export function PostComments({ postId, initialComments, initialCount, viewerId, 
   }
 
   function renderComment(comment: FeedComment, depth = 0): React.ReactNode {
+    const isEditing = editingCommentId === comment.id;
     return (
       <div className={styles.commentThread} key={comment.id}>
         <div className={styles.comment} style={{ marginLeft: Math.min(depth, 3) * 22 }}>
-          <Avatar name={comment.authorName} size={26} />
-          <div>
+          <Link href={`/profil/${comment.authorId}`} className={styles.commentAuthorLink} aria-label={`Lihat profil ${comment.authorName}`}>
+            <Avatar name={comment.authorName} size={26} />
+          </Link>
+          <div className={styles.commentBody}>
             <div className={styles.authorName}>
+<<<<<<< HEAD
               <strong>{comment.authorName}</strong>
               <TrustLevelBadge role={comment.authorRole ?? "USER"} trustScore={comment.authorTrustScore ?? 0} />
+=======
+              <Link href={`/profil/${comment.authorId}`} className={styles.commentNameLink}>{comment.authorName}</Link>
+>>>>>>> 2a3da76 (feat: tambah komponen edit report postingan)
               <RoleBadge role={comment.authorRole ?? "USER"} userType={comment.authorType} />
-              <span className={styles.time}>{comment.timeAgo}</span>
+              <span className={styles.time}>{comment.timeAgo}{comment.isEdited && <span className={styles.editedBadge}> (diedit)</span>}</span>
             </div>
-            <p>{renderText(comment.text, comment.mentions)}</p>
+            {isEditing ? (
+              <div className={styles.editInline}>
+                <input
+                  value={editText}
+                  onChange={(event) => { setEditText(event.target.value); setError(null); }}
+                  maxLength={500}
+                  autoFocus
+                  disabled={pending}
+                  aria-label="Edit komentar"
+                />
+                <div className={styles.editInlineActions}>
+                  <button type="button" className={styles.editSaveButton} onClick={() => saveEdit(comment)} disabled={pending}>Simpan</button>
+                  <button type="button" className={styles.editCancelButton} onClick={cancelEdit} disabled={pending}>Batal</button>
+                </div>
+              </div>
+            ) : (
+              <p>{renderText(comment.text, comment.mentions)}</p>
+            )}
             <div className={styles.commentActions}>
-              <button type="button" className={styles.replyLink} onClick={() => replyTo(comment)}>Balas</button>
-              {(viewerRole === "ADMIN" || viewerRole === "MODERATOR" || comment.authorId === viewerId) && <button type="button" className={styles.deleteCommentButton} onClick={() => onDelete(comment)}>Hapus</button>}
+              <button type="button" className={styles.replyLink} onClick={() => replyTo(comment)} disabled={isEditing}>Balas</button>
+              {comment.authorId === viewerId && <button type="button" className={styles.editCommentButton} onClick={() => startEdit(comment)} disabled={pending || isEditing}>Edit</button>}
+              {(viewerRole === "ADMIN" || viewerRole === "MODERATOR" || comment.authorId === viewerId) && <button type="button" className={styles.deleteCommentButton} onClick={() => onDelete(comment)} disabled={pending || isEditing}>Hapus</button>}
             </div>
           </div>
         </div>
@@ -163,11 +231,11 @@ export function PostComments({ postId, initialComments, initialCount, viewerId, 
         {comments.map((comment) => renderComment(comment))}
         {activeParent && <div className={styles.replyingTo}>Membalas {activeParent.authorName}<button type="button" onClick={() => setActiveParent(null)} aria-label="Batal membalas"><X size={14} /></button></div>}
         <form className={styles.reply} onSubmit={onSubmit}>
-        <Smile size={20} aria-hidden="true" />
-        <label className={styles.visuallyHidden} htmlFor={`comment-${postId}`}>Tulis komentar</label>
-        <input ref={inputRef} id={`comment-${postId}`} value={text} onChange={(event) => { setText(event.target.value); setError(null); }} placeholder={activeParent ? "Tulis balasan...." : "Tulis Komentar...."} maxLength={500} disabled={pending} aria-invalid={Boolean(error)} />
-        <button type="submit" className={styles.replySubmit} disabled={pending} aria-label="Kirim komentar"><Send size={20} aria-hidden="true" /></button>
-        {suggestions.length > 0 && <div className={styles.mentionSuggestions}>{suggestions.map((candidate) => <button type="button" key={candidate.id} onClick={() => selectMention(candidate)}><Avatar name={candidate.name} size={24} /><span>{candidate.name}<small>@{candidate.username}</small></span></button>)}</div>}
+          <Smile size={20} aria-hidden="true" />
+          <label className={styles.visuallyHidden} htmlFor={`comment-${postId}`}>Tulis komentar</label>
+          <input ref={inputRef} id={`comment-${postId}`} value={text} onChange={(event) => { setText(event.target.value); setError(null); }} placeholder={activeParent ? "Tulis balasan...." : "Tulis Komentar...."} maxLength={500} disabled={pending} aria-invalid={Boolean(error)} />
+          <button type="submit" className={styles.replySubmit} disabled={pending} aria-label="Kirim komentar"><Send size={20} aria-hidden="true" /></button>
+          {suggestions.length > 0 && <div className={styles.mentionSuggestions}>{suggestions.map((candidate) => <button type="button" key={candidate.id} onClick={() => selectMention(candidate)}><Avatar name={candidate.name} size={24} /><span>{candidate.name}<small>@{candidate.username}</small></span></button>)}</div>}
         </form>
         {error && <p id={`comment-error-${postId}`} className={styles.commentError} role="alert">{error}</p>}
       </>}

@@ -8,7 +8,11 @@ export type ReportCategory =
   | "KEBIJAKAN"
   | "LAINNYA"
   | "LAPORAN_GRUP"
+<<<<<<< HEAD
   | "LAPORAN_EVENT";
+=======
+  | "KONTEN_FORUM";
+>>>>>>> 2a3da76 (feat: tambah komponen edit report postingan)
 
 /**
  * PUBLIC    : terlihat semua pengguna, identitas pelapor ditampilkan
@@ -62,6 +66,9 @@ export type ReportDetail = ReportItem & {
  * selalu terlihat, termasuk untuk laporan Anonymous, agar dapat ditindaklanjuti.
  */
 export type AdminReportItem = ReportItem & {
+  forumPostId: number | null;
+  forumPostText: string | null;
+  forumPostAuthorName: string | null;
   authorName: string;
   authorUsername: string;
   /** Pelapor berstatus dosen; laporan seperti ini disorot di panel admin */

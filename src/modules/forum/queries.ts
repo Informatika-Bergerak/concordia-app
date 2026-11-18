@@ -21,6 +21,7 @@ type CommentRow = {
   parentId: number | null;
   authorId: number;
   text: string;
+  isEdited: boolean;
   createdAt: Date;
   author: { name: string; nickname: string | null; role: FeedPost["authorRole"]; userType: FeedPost["authorType"]; trustScore: number };
   mentions: { userId: number; user: { name: string; nickname: string | null; username: string } }[];
@@ -37,6 +38,7 @@ function mapComment(comment: CommentRow): FeedPost["comments"][number] {
     authorTrustScore: comment.author.trustScore,
     timeAgo: timeAgo(comment.createdAt),
     text: comment.text,
+    isEdited: comment.isEdited,
     mentions: comment.mentions.map((mention) => ({
       userId: mention.userId,
       name: getDisplayName(mention.user.nickname, mention.user.name),
@@ -50,6 +52,7 @@ function mapPost(post: {
   id: number;
   authorId: number;
   text: string;
+  isEdited: boolean;
   mentions: { userId: number; user: { name: string; nickname: string | null; username: string } }[];
   locationLabel: string | null;
   locationUrl: string | null;
@@ -62,7 +65,12 @@ function mapPost(post: {
   eventUrl: string | null;
   poll: { id: number; question: string; options: { id: number; text: string; _count: { votes: number } }[] } | null;
   createdAt: Date;
+<<<<<<< HEAD
   author: { name: string; nickname: string | null; role: FeedPost["authorRole"]; userType: FeedPost["authorType"]; trustScore: number; jurusan: string | null };
+=======
+  authorId: number;
+  author: { name: string; nickname: string | null; role: FeedPost["authorRole"]; userType: FeedPost["authorType"]; jurusan: string | null; fotoProfil: string | null };
+>>>>>>> 2a3da76 (feat: tambah komponen edit report postingan)
   images: { url: string }[];
   audios: { url: string }[];
   _count: { likes: number; comments: number };
@@ -73,12 +81,14 @@ function mapPost(post: {
     id: String(post.id),
     authorId: post.authorId,
     authorName: getDisplayName(post.author.nickname, post.author.name),
+    authorPhoto: post.author.fotoProfil,
     authorRole: post.author.role,
     authorType: post.author.userType,
     authorTrustScore: post.author.trustScore,
     authorMajor: post.author.jurusan ?? "ConCordia",
     timeAgo: timeAgo(post.createdAt),
     text: post.text,
+    isEdited: post.isEdited,
     hashtags: parseHashtags(post.text).map((hashtag) => hashtag.value),
     mentions: post.mentions.map((mention) => ({
       userId: mention.userId,
@@ -111,6 +121,7 @@ const postSelect = {
   id: true,
   authorId: true,
   text: true,
+  isEdited: true,
   mentions: {
     select: { userId: true, user: { select: { name: true, nickname: true, username: true } } },
     orderBy: { id: "asc" as const },
@@ -132,7 +143,12 @@ const postSelect = {
     },
   },
   createdAt: true,
+<<<<<<< HEAD
   author: { select: { name: true, nickname: true, role: true, userType: true, trustScore: true, jurusan: true } },
+=======
+  authorId: true,
+  author: { select: { name: true, nickname: true, role: true, userType: true, jurusan: true, fotoProfil: true } },
+>>>>>>> 2a3da76 (feat: tambah komponen edit report postingan)
   images: { select: { url: true }, orderBy: { id: "asc" as const }, take: 1 },
   audios: { select: { url: true }, orderBy: { id: "asc" as const }, take: 1 },
   _count: { select: { likes: true, comments: true } },
@@ -144,6 +160,7 @@ const postSelect = {
       parentId: true,
       authorId: true,
       text: true,
+      isEdited: true,
       createdAt: true,
       author: { select: { name: true, nickname: true, role: true, userType: true, trustScore: true } },
       mentions: { select: { userId: true, user: { select: { name: true, nickname: true, username: true } } } },

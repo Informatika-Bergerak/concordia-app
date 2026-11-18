@@ -64,6 +64,16 @@ export const forumAudioSchema = audioSchema;
 export const postIdSchema = z.object({ postId: z.number().int().positive() });
 export const commentIdSchema = z.object({ commentId: z.number().int().positive() });
 
+export const editPostSchema = z.object({
+  postId: z.number().int().positive(),
+  text: z.string().trim().min(1, "Postingan tidak boleh kosong.").max(2000),
+});
+
+export const editCommentSchema = z.object({
+  commentId: z.number().int().positive(),
+  text: z.string().trim().min(1, "Komentar tidak boleh kosong.").max(500),
+});
+
 export const createCommentSchema = postIdSchema.extend({
   text: z.string().trim().min(1, "Komentar tidak boleh kosong.").max(500),
   parentId: z.number().int().positive().nullable().optional(),

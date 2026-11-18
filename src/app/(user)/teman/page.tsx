@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { UsersRound } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { RoleBadge } from "@/components/ui/role-badge";
@@ -6,19 +7,21 @@ import { getFriendLists } from "@/modules/friends/queries";
 import styles from "./teman.module.css";
 import friendStyles from "@/components/friends/friends.module.css";
 
-function PersonRow({ children, person }: { children?: React.ReactNode; person: { name: string; username: string; fotoProfil: string | null; jurusan: string | null; role: "USER" | "MODERATOR" | "ADMIN"; userType: "MAHASISWA" | "DOSEN" | null } }) {
+function PersonRow({ children, person }: { children?: React.ReactNode; person: { id: number; name: string; username: string; fotoProfil: string | null; jurusan: string | null; role: "USER" | "MODERATOR" | "ADMIN"; userType: "MAHASISWA" | "DOSEN" | null } }) {
   return (
     <article className={friendStyles.person}>
-      {person.fotoProfil ? (
-        // URL berasal dari metadata foto yang sudah divalidasi server.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img className={friendStyles.avatar} src={person.fotoProfil} alt={`Foto profil ${person.name}`} />
-      ) : <Avatar name={person.name} size={46} />}
-      <div className={friendStyles.copy}>
-        <strong>{person.name}</strong>
-        <span>@{person.username} · {person.jurusan ?? "ConCordia"}</span>
-        <RoleBadge role={person.role} userType={person.userType} />
-      </div>
+      <Link href={`/profil/${person.id}`} className={friendStyles.personLink} aria-label={`Lihat profil ${person.name}`}>
+        {person.fotoProfil ? (
+          // URL berasal dari metadata foto yang sudah divalidasi server.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img className={friendStyles.avatar} src={person.fotoProfil} alt={`Foto profil ${person.name}`} />
+        ) : <Avatar name={person.name} size={46} />}
+        <div className={friendStyles.copy}>
+          <strong>{person.name}</strong>
+          <span>@{person.username} · {person.jurusan ?? "ConCordia"}</span>
+          <RoleBadge role={person.role} userType={person.userType} />
+        </div>
+      </Link>
       {children}
     </article>
   );

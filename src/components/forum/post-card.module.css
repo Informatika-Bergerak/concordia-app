@@ -1,4 +1,5 @@
-.card {
+npx prisma generate
+git add src/generated/prisma.card {
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -8,6 +9,9 @@
   box-shadow: var(--shadow-card);
 }
 .head { display: flex; align-items: center; gap: 10px; }
+.authorLink { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; color: inherit; text-decoration: none; border-radius: var(--radius-btn); }
+.authorLink:hover .who strong { color: var(--brand-primary); }
+.authorLink:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 3px; }
 .who { flex: 1; display: flex; flex-direction: column; font-size: 12px; color: var(--ink-muted); line-height: 1.3; }
 .who strong { font-size: 14px; color: var(--ink); }
 .authorName { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
@@ -18,14 +22,46 @@
 .moreMenu > button { position: absolute; z-index: 1; right: 0; top: 24px; padding: 8px; border: 1px solid var(--line); border-radius: var(--radius-btn); background: var(--surface); color: var(--ink-muted); white-space: nowrap; }
 .moreMenu > button:disabled { cursor: not-allowed; opacity: 1; }
 .deleteButton { padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius-btn); background: var(--surface); color: var(--danger); white-space: nowrap; cursor: pointer; }
+.moreMenu > .deleteButton { top: 68px; }
+.reportButton { position: absolute; z-index: 1; right: 0; top: 112px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius-btn); background: var(--surface); color: var(--danger); white-space: nowrap; cursor: pointer; }
+.reportButton:hover { background: var(--brand-tint); }
+.reportOverlay { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgb(0 0 0 / 45%); }
+.reportModal { width: min(100%, 480px); padding: 18px; border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow-card); color: var(--ink); }
+.reportModal h2 { margin: 0; font-size: 18px; }
+.reportHint { margin: 8px 0 14px; color: var(--ink-muted); font-size: 12px; }
+.reportReasons { display: grid; gap: 8px; }
+.reportReasons label { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+.reportDetails { width: 100%; min-height: 90px; box-sizing: border-box; margin-top: 14px; resize: vertical; padding: 9px; border: 1px solid var(--line); border-radius: var(--radius-field); background: var(--field); color: var(--ink); font: inherit; font-size: 13px; }
+.reportError { margin: 8px 0 0; color: var(--danger); font-size: 12px; }
+.reportActions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.reportCancel, .reportSubmit { padding: 7px 11px; border: 0; border-radius: var(--radius-btn); font-size: 12px; font-weight: 700; cursor: pointer; }
+.reportCancel { background: var(--field); color: var(--ink-muted); }
+.reportSubmit { background: var(--danger); color: var(--surface); }
+.reportCancel:disabled, .reportSubmit:disabled { cursor: wait; opacity: .6; }
 .deleteButton:hover { background: var(--brand-tint); }
 .deleteButton:disabled { cursor: wait; opacity: .6; }
+.editButton { position: absolute; z-index: 1; right: 0; top: 24px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius-btn); background: var(--surface); color: var(--ink); white-space: nowrap; cursor: pointer; }
+.editButton:hover { background: var(--brand-tint); }
+.editedBadge { color: var(--ink-muted); font-size: 11px; font-style: italic; font-weight: 400; }
+.editOverlay { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgb(0 0 0 / 45%); }
+.editModal { width: min(100%, 520px); padding: 18px; border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow-card); }
+.editModalTitle { margin-bottom: 12px; color: var(--ink); font-size: 16px; font-weight: 700; }
+.editTextarea { width: 100%; min-height: 130px; box-sizing: border-box; resize: vertical; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius-field); background: var(--field); color: var(--ink); font: inherit; font-size: 14px; line-height: 1.4; }
+.editTextarea:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
+.editError { margin: 8px 0 0; color: var(--danger); font-size: 12px; }
+.editModalActions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.editSaveButton, .editCancelButton { padding: 6px 10px; border: 0; border-radius: var(--radius-btn); font-size: 11px; font-weight: 700; cursor: pointer; }
+.editSaveButton { background: var(--brand-primary); color: var(--surface); }
+.editCancelButton { background: var(--field); color: var(--ink-muted); }
+.editSaveButton:disabled, .editCancelButton:disabled { cursor: wait; opacity: .6; }
 .text { margin: 0; font-size: 14px; font-weight: 700; color: var(--ink); line-height: 1.4; }
 .hashtag { color: var(--brand-primary); text-decoration: none; }
 .hashtag:hover { text-decoration: underline; }
 .taggedPeople { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; color: var(--ink-muted); font-size: 13px; line-height: 1.4; }
 .mentionList { display: inline-flex; flex-wrap: wrap; gap: 6px; }
-.mention { color: var(--brand-primary); font-weight: 700; }
+.mention { color: var(--brand-primary); font-weight: 700; text-decoration: none; }
+.mention:hover { text-decoration: underline; }
+.mention:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; border-radius: 3px; }
 .attachment { display: flex; align-items: center; gap: 6px; padding: 8px 0; color: var(--brand-primary); font-size: 13px; text-decoration: none; }
 .poll { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); }
 .pollOption { display: flex; justify-content: space-between; padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--field); }
@@ -68,15 +104,29 @@
 .divider { width: 100%; margin: 0; border: none; border-top: 1px solid var(--ink); }
 .commentThread { display: flex; flex-direction: column; gap: 4px; }
 .comment { display: flex; gap: 8px; font-size: 12px; color: var(--ink); }
+.commentAuthorLink { display: inline-flex; flex: none; border-radius: 50%; }
+.commentAuthorLink:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
+.commentNameLink { color: var(--ink); text-decoration: none; }
+.commentNameLink:hover { color: var(--brand-primary); }
+.commentNameLink:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; border-radius: 3px; }
+.commentBody { min-width: 0; }
 .comment p { margin: 2px 0 0; white-space: pre-wrap; }
 .commentActions { display: flex; gap: 10px; align-items: center; }
-.replyLink, .deleteCommentButton { margin-top: 3px; padding: 0; border: 0; background: none; color: var(--ink-muted); font-size: 11px; font-weight: 700; cursor: pointer; }
+.replyLink, .editCommentButton, .deleteCommentButton { margin-top: 3px; padding: 0; border: 0; background: none; color: var(--ink-muted); font-size: 11px; font-weight: 700; cursor: pointer; }
+.editCommentButton:hover { color: var(--brand-primary); }
+.editCommentButton:disabled, .replyLink:disabled, .deleteCommentButton:disabled { cursor: wait; opacity: .6; }
+.editInline { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+.editInline input { min-width: 0; width: min(420px, 100%); padding: 5px 8px; border: 1px solid var(--line); border-radius: var(--radius-btn); background: var(--field); color: var(--ink); font: inherit; font-size: 12px; }
+.editInline input:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
+.editInlineActions { display: flex; gap: 4px; }
 .deleteCommentButton { color: var(--danger); }
 .replyLink:hover, .deleteCommentButton:hover { color: var(--brand-primary); }
 .commentsToggle { align-self: flex-start; padding: 0; border: 0; background: none; color: var(--ink-muted); font-size: 12px; font-weight: 700; cursor: pointer; }
 .commentsToggle:hover { color: var(--brand-primary); }
 .replyLink:hover { color: var(--brand-primary); }
-.mention { color: var(--brand-primary); font-weight: 700; }
+.mention { color: var(--brand-primary); font-weight: 700; text-decoration: none; }
+.mention:hover { text-decoration: underline; }
+.mention:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; border-radius: 3px; }
 .replyingTo { display: flex; align-items: center; gap: 6px; color: var(--ink-muted); font-size: 11px; }
 .replyingTo button { display: inline-flex; padding: 2px; border: 0; background: none; color: inherit; cursor: pointer; }
 .mentionSuggestions { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); z-index: 3; display: grid; gap: 2px; padding: 5px; border: 1px solid var(--line); border-radius: var(--radius-btn); background: var(--surface); box-shadow: var(--shadow-card); }
