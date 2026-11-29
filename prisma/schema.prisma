@@ -114,6 +114,7 @@ model User {
   forumPosts               ForumPost[]
   forumLikes               ForumPostLike[]
   forumComments            ForumComment[]
+  forumCommentLikes        ForumCommentLike[]
   forumCommentMentions     ForumCommentMention[] @relation("ForumCommentMentionUser")
   forumPostMentions        ForumPostMention[]    @relation("ForumPostMentionUser")
   forumPollVotes           ForumPollVote[]
@@ -403,14 +404,29 @@ model ForumComment {
   parent        ForumComment?         @relation("ForumCommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
   replies       ForumComment[]        @relation("ForumCommentReplies")
   text          String
+  gifUrl        String?
   isEdited      Boolean               @default(false)
   createdAt     DateTime              @default(now())
   trustEligible Boolean               @default(true)
   mentions      ForumCommentMention[]
+  likes         ForumCommentLike[]
 
   @@index([postId, createdAt])
   @@index([postId, parentId, createdAt])
   @@index([authorId])
+}
+
+model ForumCommentLike {
+  id        Int          @id @default(autoincrement())
+  commentId Int
+  comment   ForumComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  userId    Int
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime     @default(now())
+
+  @@unique([commentId, userId])
+  @@index([userId])
+  @@index([commentId])
 }
 
 model ForumCommentMention {

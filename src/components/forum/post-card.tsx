@@ -22,7 +22,17 @@ function renderPostText(text: string) {
   ) : <span key={`text-${index}`}>{part.text}</span>);
 }
 
-export function PostCard({ post, viewerRole, viewerId }: { post: FeedPost; viewerRole?: Role; viewerId?: number }) {
+export function PostCard({
+  post,
+  viewerRole,
+  viewerId,
+  previewCommentLimit,
+}: {
+  post: FeedPost;
+  viewerRole?: Role;
+  viewerId?: number;
+  previewCommentLimit?: number;
+}) {
   const canDelete = viewerId === post.authorId || viewerRole === "MODERATOR" || viewerRole === "ADMIN";
   const canEdit = viewerId === post.authorId;
 
@@ -111,6 +121,7 @@ export function PostCard({ post, viewerRole, viewerId }: { post: FeedPost; viewe
         initialCount={post.commentCount}
         viewerId={viewerId}
         viewerRole={viewerRole}
+        previewLimit={previewCommentLimit}
       />
     </article>
   );

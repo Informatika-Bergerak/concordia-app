@@ -8,6 +8,9 @@ import { isThreadEngagementEligible, rewardEngagementMilestones, reverseInvalidE
 import { rewardThreadXp } from "@/modules/trust/thread-xp";
 import { commentIdSchema, createCommentSchema, createPostSchema, editCommentSchema, editPostSchema, postIdSchema } from "./schemas";
 import { getDisplayName } from "@/lib/users/display-name";
+import { parseHashtags } from "@/lib/forum/hashtags";
+import { emitForumEvent } from "@/lib/realtime/forum-events";
+import { getPostByIdForBroadcast } from "./queries";
 
 export type ForumActionResult<T extends object = object> =
   | ({ ok: true } & T)
@@ -78,6 +81,10 @@ export async function createPostAction(input: unknown): Promise<ForumActionResul
       await rewardThreadXp(tx, user.id, created.id);
       return created;
     });
+    const broadcastPost = await getPostByIdForBroadcast(post.id);
+    if (broadcastPost) {
+      emitForumEvent({ type: "post:created", post: broadcastPost });
+    }
     revalidatePath("/beranda");
     return { ok: true, id: post.id };
   } catch (error) {
@@ -96,6 +103,7 @@ export async function deletePostAction(input: unknown): Promise<ForumActionResul
   if (!allowed) return { ok: false, error: "Anda tidak memiliki izin menghapus postingan ini" };
   try {
     await prisma.forumPost.delete({ where: { id: post.id } });
+    emitForumEvent({ type: "post:deleted", postId: String(post.id) });
     revalidatePath("/beranda");
     revalidatePath("/search");
     revalidatePath("/disukai");
@@ -134,6 +142,13 @@ export async function togglePostLikeAction(input: unknown): Promise<ForumActionR
     console.error("[forum] Gagal memperbarui like:", (error as Error).message);
     return { ok: false, error: "Gagal memperbarui like, coba lagi" };
   }
+  emitForumEvent({
+    type: "post:liked",
+    postId: String(postId),
+    count,
+    actorId: user.id,
+    liked,
+  });
   revalidatePath("/beranda");
   return { ok: true, liked, count };
 }
@@ -153,9 +168,16 @@ export async function deleteCommentAction(input: unknown): Promise<ForumActionRe
   if (!allowed) return { ok: false, error: "Anda tidak memiliki izin menghapus komentar ini" };
 
   try {
-    await prisma.$transaction(async (tx) => {
+    const count = await prisma.$transaction(async (tx) => {
       await tx.forumComment.delete({ where: { id: comment.id } });
       await reverseInvalidEngagementMilestones(tx, comment.postId, "COMMENT");
+      return tx.forumComment.count({ where: { postId: comment.postId } });
+    });
+    emitForumEvent({
+      type: "comment:deleted",
+      postId: String(comment.postId),
+      commentId: String(comment.id),
+      count,
     });
     revalidatePath("/beranda");
     revalidatePath("/search");
@@ -173,7 +195,12 @@ export async function createCommentAction(
   const { user } = await requireRole(["USER", "MODERATOR", "ADMIN"]);
   const parsed = createCommentSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Komentar tidak valid" };
-  const { postId, text, parentId, mentionUserIds } = parsed.data;
+  const { postId, text, parentId, mentionUserIds, gif } = parsed.data;
+
+  const cloud = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
+  if (gif && "publicId" in gif && cloud && !gif.url.startsWith(`https://res.cloudinary.com/${cloud}/`)) {
+    return { ok: false, error: "GIF komentar tidak valid" };
+  }
 
   const post = await prisma.forumPost.findUnique({ where: { id: postId }, select: { id: true } });
   if (!post) return { ok: false, error: "Postingan tidak ditemukan" };
@@ -198,6 +225,7 @@ export async function createCommentAction(
           authorId: user.id,
           parentId: parentId ?? null,
           text,
+          gifUrl: gif?.url ?? null,
           trustEligible,
           mentions: uniqueMentionIds.length ? { create: uniqueMentionIds.map((userId) => ({ userId })) } : undefined,
         },
@@ -205,6 +233,7 @@ export async function createCommentAction(
           id: true,
           parentId: true,
           text: true,
+          gifUrl: true,
           createdAt: true,
           author: { select: { name: true, nickname: true, role: true, userType: true, trustScore: true } },
           mentions: { select: { userId: true, user: { select: { name: true, nickname: true, username: true } } } },
@@ -221,29 +250,39 @@ export async function createCommentAction(
         : seconds < 86400
           ? `${Math.floor(seconds / 3600)} jam yang lalu`
           : `${Math.floor(seconds / 86400)} hari yang lalu`;
+    const feedComment: FeedComment = {
+      id: String(comment.id),
+      parentId: comment.parentId === null ? null : String(comment.parentId),
+      authorId: user.id,
+      authorName: getDisplayName(comment.author.nickname, comment.author.name),
+      authorRole: comment.author.role,
+      authorType: comment.author.userType,
+      authorTrustScore: comment.author.trustScore,
+      timeAgo,
+      text: comment.text,
+      gifUrl: comment.gifUrl ?? undefined,
+      isEdited: false,
+      likes: 0,
+      likedByViewer: false,
+      mentions: comment.mentions.map((mention) => ({
+        userId: mention.userId,
+        name: getDisplayName(mention.user.nickname, mention.user.name),
+        username: mention.user.username,
+      })),
+      replies: [],
+    };
+    emitForumEvent({
+      type: "comment:created",
+      postId: String(postId),
+      count,
+      comment: feedComment,
+    });
     revalidatePath("/beranda");
     return {
       ok: true,
       id: comment.id,
       count,
-      comment: {
-        id: String(comment.id),
-        parentId: comment.parentId === null ? null : String(comment.parentId),
-        authorId: user.id,
-        authorName: getDisplayName(comment.author.nickname, comment.author.name),
-        authorRole: comment.author.role,
-        authorType: comment.author.userType,
-        authorTrustScore: comment.author.trustScore,
-        timeAgo,
-        text: comment.text,
-        isEdited: false,
-        mentions: comment.mentions.map((mention) => ({
-          userId: mention.userId,
-          name: getDisplayName(mention.user.nickname, mention.user.name),
-          username: mention.user.username,
-        })),
-        replies: [],
-      },
+      comment: feedComment,
     };
   } catch (error) {
     console.error("[forum] Gagal membuat komentar:", (error as Error).message);
@@ -263,6 +302,13 @@ export async function editPostAction(input: unknown): Promise<ForumActionResult>
 
   try {
     await prisma.forumPost.update({ where: { id: post.id }, data: { text, isEdited: true } });
+    emitForumEvent({
+      type: "post:updated",
+      postId: String(post.id),
+      text,
+      hashtags: parseHashtags(text).map((hashtag) => hashtag.value),
+      isEdited: true,
+    });
     revalidatePath("/beranda");
     revalidatePath("/search");
     revalidatePath("/disukai");
@@ -279,12 +325,20 @@ export async function editCommentAction(input: unknown): Promise<ForumActionResu
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Data tidak valid" };
 
   const { commentId, text } = parsed.data;
-  const comment = await prisma.forumComment.findUnique({ where: { id: commentId }, select: { id: true, authorId: true } });
+  const comment = await prisma.forumComment.findUnique({ where: { id: commentId }, select: { id: true, authorId: true, postId: true, gifUrl: true } });
   if (!comment) return { ok: false, error: "Komentar tidak ditemukan" };
   if (comment.authorId !== user.id) return { ok: false, error: "Anda hanya bisa mengedit komentar sendiri" };
+  if (!text && !comment.gifUrl) return { ok: false, error: "Komentar tidak boleh kosong." };
 
   try {
     const updated = await prisma.forumComment.update({ where: { id: comment.id }, data: { text, isEdited: true }, select: { text: true } });
+    emitForumEvent({
+      type: "comment:updated",
+      postId: String(comment.postId),
+      commentId: String(comment.id),
+      text: updated.text,
+      isEdited: true,
+    });
     revalidatePath("/beranda");
     revalidatePath("/search");
     revalidatePath("/disukai");
@@ -293,4 +347,55 @@ export async function editCommentAction(input: unknown): Promise<ForumActionResu
     console.error("[forum] Gagal mengedit komentar:", (error as Error).message);
     return { ok: false, error: "Gagal menyimpan perubahan, coba lagi" };
   }
+}
+
+export async function toggleCommentLikeAction(
+  input: unknown,
+): Promise<ForumActionResult<{ liked: boolean; count: number }>> {
+  const { user } = await requireRole(["USER", "MODERATOR", "ADMIN"]);
+  const parsed = commentIdSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Komentar tidak valid" };
+  const { commentId } = parsed.data;
+
+  let liked: boolean;
+  let count: number;
+  let postId: number;
+  try {
+    ({ liked, count, postId } = await prisma.$transaction(async (tx) => {
+      const comment = await tx.forumComment.findUnique({
+        where: { id: commentId },
+        select: { id: true, postId: true },
+      });
+      if (!comment) throw new Error("NOT_FOUND");
+      const existing = await tx.forumCommentLike.findUnique({
+        where: { commentId_userId: { commentId, userId: user.id } },
+        select: { id: true },
+      });
+      if (existing) {
+        await tx.forumCommentLike.delete({ where: { id: existing.id } });
+      } else {
+        await tx.forumCommentLike.create({ data: { commentId, userId: user.id } });
+      }
+      return {
+        liked: !existing,
+        count: await tx.forumCommentLike.count({ where: { commentId } }),
+        postId: comment.postId,
+      };
+    }));
+  } catch (error) {
+    if ((error as Error).message === "NOT_FOUND") return { ok: false, error: "Komentar tidak ditemukan" };
+    console.error("[forum] Gagal memperbarui like komentar:", (error as Error).message);
+    return { ok: false, error: "Gagal memperbarui like komentar, coba lagi" };
+  }
+
+  emitForumEvent({
+    type: "comment:liked",
+    postId: String(postId),
+    commentId: String(commentId),
+    count,
+    actorId: user.id,
+    liked,
+  });
+  revalidatePath("/beranda");
+  return { ok: true, liked, count };
 }

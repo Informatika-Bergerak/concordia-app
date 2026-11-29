@@ -16,7 +16,10 @@ export type FeedComment = {
   authorTrustScore?: number;
   timeAgo: string;
   text: string;
+  gifUrl?: string;
   isEdited: boolean;
+  likes: number;
+  likedByViewer?: boolean;
   mentions: FeedMention[];
   replies: FeedComment[];
 };
@@ -32,6 +35,7 @@ export type FeedPost = {
   authorMajor: string;
   timeAgo: string;
   text: string;
+  gifUrl?: string;
   isEdited: boolean;
   hashtags: string[];
   mentions: FeedMention[];

@@ -15,8 +15,8 @@ export const mockFeed: FeedPost[] = [
     likes: 100,
     commentCount: 5,
     comments: [
-      { id: "c1", parentId: null, authorId: 0, authorName: "Isan Wibu", timeAgo: "5 Jam Yang Lalu", text: "Jangankan sepatu sendal aja gw gapunya bang", isEdited: false, mentions: [], replies: [] },
-      { id: "c2", parentId: null, authorId: 0, authorName: "Shula Khalid", timeAgo: "2 Jam Yang Lalu", text: "Punya gua itu bang, pantesan ngerasa seseg ni kaki", isEdited: false, mentions: [], replies: [] },
+      { id: "c1", parentId: null, authorId: 0, authorName: "Isan Wibu", timeAgo: "5 Jam Yang Lalu", text: "Jangankan sepatu sendal aja gw gapunya bang", isEdited: false, likes: 0, mentions: [], replies: [] },
+      { id: "c2", parentId: null, authorId: 0, authorName: "Shula Khalid", timeAgo: "2 Jam Yang Lalu", text: "Punya gua itu bang, pantesan ngerasa seseg ni kaki", isEdited: false, likes: 0, mentions: [], replies: [] },
     ],
   },
   {
@@ -33,7 +33,7 @@ export const mockFeed: FeedPost[] = [
     likes: 42,
     commentCount: 1,
     comments: [
-      { id: "c3", parentId: null, authorId: 0, authorName: "Adrian Nuryana", timeAgo: "3 Jam Yang Lalu", text: "Cek ke pos satpam dulu bang", isEdited: false, mentions: [], replies: [] },
+      { id: "c3", parentId: null, authorId: 0, authorName: "Adrian Nuryana", timeAgo: "3 Jam Yang Lalu", text: "Cek ke pos satpam dulu bang", isEdited: false, likes: 0, mentions: [], replies: [] },
     ],
   },
   {

@@ -28,6 +28,7 @@ type Reply = {
   id: number;
   postId: number;
   text: string;
+  gifUrl?: string | null;
   createdAt: Date;
   post: { id: number; text: string; author: { name: string; nickname: string | null } };
 };
@@ -196,7 +197,7 @@ export function ProfilePage({
                       <MessageSquare size={14} aria-hidden="true" />
                       <span>Membalas postingan {getDisplayName(reply.post.author.nickname, reply.post.author.name)}</span>
                     </div>
-                    <p className={styles.replyText}>{reply.text}</p>
+                    <p className={styles.replyText}>{reply.text || (reply.gifUrl ? "[GIF]" : "")}</p>
                     <time className={styles.replyTime} dateTime={reply.createdAt.toISOString()}>{timeAgo(reply.createdAt)}</time>
                   </Link>
                 </li>
