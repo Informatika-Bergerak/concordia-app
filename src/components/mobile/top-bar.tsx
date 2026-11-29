@@ -76,7 +76,7 @@ export function TopBar({ userName, onMenuToggle }: TopBarProps) {
           <Link href="/notifikasi" aria-label="Notifikasi" className={styles.round}>
             <Bell size={18} />
           </Link>
-          <Link href="/profil" aria-label="Profil">
+          <Link href="/profil" aria-label="Profil" className={styles.profileLink}>
             <Avatar name={userName} size={30} />
           </Link>
         </div>

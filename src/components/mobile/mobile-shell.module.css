@@ -171,7 +171,7 @@
     overflow-y: auto;
     overscroll-behavior: contain;
     border-right: 1px solid var(--line);
-    background: var(--surface);
+    background: transparent;
   }
 
   .main {
