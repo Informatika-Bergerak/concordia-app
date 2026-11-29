@@ -33,7 +33,13 @@ type Viewer = { id: number; role: ViewerRole };
 // hanya mengembalikan bentuk data komponen (lihat mappers.ts), bukan baris database mentah.
 
 const userName = { select: { name: true, nickname: true } } as const;
-const firstPhoto = { select: { url: true }, orderBy: { id: "asc" as const }, take: 1 };
+const photoOrder = [{ position: "asc" as const }, { id: "asc" as const }];
+const firstPhoto = { select: { url: true }, orderBy: photoOrder, take: 1 };
+// Halaman detail dan edit memuat semua foto; kartu dan daftar cukup sampulnya.
+const allPhotos = {
+  select: { url: true, publicId: true, format: true, bytes: true, width: true, height: true },
+  orderBy: photoOrder,
+};
 
 const listingSelect = {
   id: true,
@@ -54,6 +60,8 @@ const listingSelect = {
   seller: { select: { name: true, nickname: true, jurusan: true } },
   photos: firstPhoto,
 } satisfies Prisma.ListingSelect;
+
+const detailSelect = { ...listingSelect, photos: allPhotos } satisfies Prisma.ListingSelect;
 
 type ListingQueryRow = Prisma.ListingGetPayload<{ select: typeof listingSelect }>;
 
@@ -101,7 +109,7 @@ export type ListingPageData = {
 
 /** null bila tidak ada atau tidak boleh dilihat (tawaran nonaktif milik orang lain tidak dibedakan dari yang tidak ada). */
 export async function getListingPage(slug: string, viewer: Viewer): Promise<ListingPageData | null> {
-  const row = await prisma.listing.findUnique({ where: { slug }, select: listingSelect });
+  const row = await prisma.listing.findUnique({ where: { slug }, select: detailSelect });
   if (!row || !canViewListing(viewer, row)) return null;
 
   const isOwner = row.sellerId === viewer.id;
@@ -157,9 +165,28 @@ export async function recordListingView(listingId: number): Promise<void> {
 
 // ── Edit tawaran ─────────────────────────────────────────────
 
+export type EditablePhoto = {
+  url: string;
+  publicId: string;
+  format?: "jpg" | "jpeg" | "png" | "webp";
+  bytes?: number;
+  width?: number;
+  height?: number;
+};
+
 export async function getListingForEdit(slug: string, userId: number) {
-  const row = await prisma.listing.findFirst({ where: { slug, sellerId: userId }, select: listingSelect });
-  return row ? toListingDetail(toRow(row)) : null;
+  const row = await prisma.listing.findFirst({ where: { slug, sellerId: userId }, select: detailSelect });
+  if (!row) return null;
+  // Metadata foto dikirim kembali oleh form saat menyimpan; server tetap memakai data tersimpan untuk foto lama.
+  const photos: EditablePhoto[] = row.photos.map((p) => ({
+    url: p.url,
+    publicId: p.publicId,
+    ...(p.format && { format: p.format as EditablePhoto["format"] }),
+    ...(p.bytes && { bytes: p.bytes }),
+    ...(p.width && { width: p.width }),
+    ...(p.height && { height: p.height }),
+  }));
+  return { listing: toListingDetail(toRow(row as unknown as ListingQueryRow)), photos };
 }
 
 // ── Menu Jual ────────────────────────────────────────────────

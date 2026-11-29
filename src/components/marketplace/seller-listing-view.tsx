@@ -206,10 +206,12 @@ export function SellerListingView({ listing, comments, conversations, insight }:
                     <p><span className={styles.commentName}>{comment.authorName}</span> <span className={styles.commentAgo}>{formatRelative(comment.createdAt)}</span></p>
                     <p>{comment.text}</p>
                     {comment.replies.map((reply) => (
-                      <p key={reply.id} className={styles.replyText}>
-                        <strong>Anda</strong> {reply.text}{" "}
+                      <div key={reply.id} className={styles.replyText}>
+                        <span className={styles.commentAgo}>↳ Di balas</span>
+                        <p><strong>Anda</strong> {reply.text}</p>
+                        <span className={styles.commentAgo}>{formatRelative(reply.createdAt)}</span>{" "}
                         <button type="button" className={base.textBtn} onClick={() => removeComment(reply.id)} disabled={pending}>Hapus</button>
-                      </p>
+                      </div>
                     ))}
                     {replyTo === comment.id ? (
                       <div className={styles.replyBox}>

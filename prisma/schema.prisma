@@ -688,9 +688,11 @@ model ListingPhoto {
   bytes     Int?
   width     Int?
   height    Int?
+  // Urutan tampil (0 = sampul). Kolom ini sengaja terpisah dari id agar foto dapat diurutkan ulang.
+  position  Int      @default(0)
   createdAt DateTime @default(now())
 
-  @@index([listingId])
+  @@index([listingId, position])
 }
 
 // Tawaran yang disimpan pengguna (tombol Simpan).

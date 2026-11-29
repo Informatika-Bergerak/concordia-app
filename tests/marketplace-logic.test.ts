@@ -51,7 +51,7 @@ const valid = {
   location: "Kampus Bandung",
   allowCod: true,
   allowShipping: false,
-  photo,
+  photos: [photo],
 };
 
 const fieldsOf = (r: { success: boolean; error?: { issues: { path: PropertyKey[] }[] } }) =>
@@ -142,11 +142,19 @@ describe("skema membuat tawaran", () => {
     expect(createListingInputSchema.safeParse({ ...valid, allowCod: false, allowShipping: true }).success).toBe(true);
   });
 
-  it("cover image wajib saat membuat", () => {
-    const { photo: _omit, ...withoutPhoto } = valid;
+  it("minimal satu foto saat membuat; maksimal 10; tidak boleh kembar", () => {
+    const { photos: _omit, ...withoutPhotos } = valid;
     void _omit;
-    expect(createListingInputSchema.safeParse(withoutPhoto).success).toBe(false);
-    expect(createListingInputSchema.safeParse({ ...valid, photo: null }).success).toBe(false);
+    expect(createListingInputSchema.safeParse(withoutPhotos).success).toBe(false);
+    expect(createListingInputSchema.safeParse({ ...valid, photos: [] }).success).toBe(false);
+    expect(createListingInputSchema.safeParse({ ...valid, photos: null }).success).toBe(false);
+    const many = (n: number) => Array.from({ length: n }, (_, i) => {
+      const id = `concordia/marketplace/123e4567-e89b-12d3-a456-4266141740${String(i).padStart(2, "0")}`;
+      return { ...photo, publicId: id, url: `https://res.cloudinary.com/demo/image/upload/v1/${id}.jpg` };
+    });
+    expect(createListingInputSchema.safeParse({ ...valid, photos: many(10) }).success).toBe(true);
+    expect(createListingInputSchema.safeParse({ ...valid, photos: many(11) }).success).toBe(false);
+    expect(createListingInputSchema.safeParse({ ...valid, photos: [photo, photo] }).success).toBe(false);
   });
 });
 
@@ -181,12 +189,13 @@ describe("validasi foto tawaran", () => {
 describe("skema ubah, nonaktifkan, dan hapus", () => {
   const base = { ...valid, listingId: 5 };
 
-  it("foto boleh tidak dikirim (tetap) atau berupa objek (ganti), tetapi tidak boleh null", () => {
-    const { photo: _omit, ...withoutPhoto } = base;
+  it("foto boleh tidak dikirim (tetap) atau berupa daftar (ganti), tetapi tidak boleh kosong atau null", () => {
+    const { photos: _omit, ...withoutPhotos } = base;
     void _omit;
-    expect(updateListingInputSchema.safeParse(withoutPhoto).success).toBe(true);
+    expect(updateListingInputSchema.safeParse(withoutPhotos).success).toBe(true);
     expect(updateListingInputSchema.safeParse(base).success).toBe(true);
-    expect(updateListingInputSchema.safeParse({ ...base, photo: null }).success).toBe(false);
+    expect(updateListingInputSchema.safeParse({ ...base, photos: [] }).success).toBe(false);
+    expect(updateListingInputSchema.safeParse({ ...base, photos: null }).success).toBe(false);
   });
 
   it("listingId wajib bilangan bulat positif", () => {
@@ -244,7 +253,7 @@ describe("kesesuaian validasi server dengan form (klien)", () => {
 
   it.each(cases)("klien dan server sepakat: %s", (_label, patch) => {
     const values = { ...formValid, ...patch };
-    const clientErrors = Object.keys(validateListingForm(values, { type: "image/jpeg", size: 1000 }, { requirePhoto: true }));
+    const clientErrors = Object.keys(validateListingForm(values, [{ type: "image/jpeg", size: 1000 }]));
 
     const input = {
       title: values.title,
@@ -256,12 +265,34 @@ describe("kesesuaian validasi server dengan form (klien)", () => {
       location: values.location,
       allowCod: values.allowCod,
       allowShipping: values.allowShipping,
-      photo,
+      photos: [photo],
     };
     const server = createListingInputSchema.safeParse(input);
 
     expect(server.success).toBe(clientErrors.length === 0);
     expect(fieldsOf(server)).toEqual(new Set(clientErrors));
+  });
+});
+
+describe("validasi form: banyak foto", () => {
+  const ok = { type: "image/jpeg", size: 1000 };
+  const values = { title: "Buku Kalkulus", price: "50000", category: "BOOKS", condition: "USED", availability: "AVAILABLE", description: "Buku kuliah semester satu.", location: "Kampus", allowCod: true, allowShipping: false } as const;
+
+  it("wajib ada minimal satu foto (baru atau lama)", () => {
+    expect(validateListingForm(values, []).photo).toBe("Unggah minimal 1 foto.");
+    expect(validateListingForm(values, [ok]).photo).toBeUndefined();
+    expect(validateListingForm(values, [], { existingCount: 2 }).photo).toBeUndefined();
+  });
+
+  it("maksimal 10 foto termasuk foto lama", () => {
+    expect(validateListingForm(values, Array(10).fill(ok)).photo).toBeUndefined();
+    expect(validateListingForm(values, Array(11).fill(ok)).photo).toBe("Foto maksimal 10.");
+    expect(validateListingForm(values, Array(3).fill(ok), { existingCount: 8 }).photo).toBe("Foto maksimal 10.");
+  });
+
+  it("satu foto buruk menggagalkan seluruhnya", () => {
+    expect(validateListingForm(values, [ok, { type: "image/gif", size: 10 }]).photo).toMatch(/Format gambar/);
+    expect(validateListingForm(values, [ok, { type: "image/png", size: 4 * 1024 * 1024 + 1 }]).photo).toMatch(/4 MB/);
   });
 });
 
@@ -329,6 +360,13 @@ describe("pemetaan data database ke komponen", () => {
     seller: { name: "Erlangga Yuda Pratama", jurusan: "Teknik Informatika" },
     photos: [{ url: "https://res.cloudinary.com/demo/a.jpg" }, { url: "https://res.cloudinary.com/demo/b.jpg" }],
   };
+
+  it("detail memuat semua foto berurutan; sampul = foto pertama", () => {
+    const d = toListingDetail(row);
+    expect(d.photos).toEqual(["https://res.cloudinary.com/demo/a.jpg", "https://res.cloudinary.com/demo/b.jpg"]);
+    expect(d.photoUrl).toBe(d.photos[0]);
+    expect(toListingDetail({ ...row, photos: [] }).photos).toEqual([]);
+  });
 
   it("mengubah harga bigint menjadi number tanpa kehilangan nilai", () => {
     expect(priceToNumber(9_200_000_000n)).toBe(9_200_000_000);

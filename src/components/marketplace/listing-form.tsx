@@ -1,15 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, ImagePlus, X } from "lucide-react";
 import { uploadFile, type UploadResult } from "@/lib/uploads/client";
 import { createListingAction, updateListingAction } from "@/modules/marketplace/actions";
-import { AVAILABILITY_OPTIONS, CATEGORY_OPTIONS, CONDITION_OPTIONS } from "@/modules/marketplace/constants";
+import { AVAILABILITY_OPTIONS, CATEGORY_OPTIONS, CONDITION_OPTIONS, MAX_LISTING_PHOTOS } from "@/modules/marketplace/constants";
 import { validateListingForm, type ListingFormErrors, type ListingFormValues } from "@/modules/marketplace/form-validation";
 import { parseDigits } from "@/modules/marketplace/format";
+import type { EditablePhoto } from "@/modules/marketplace/queries";
 import styles from "./marketplace.module.css";
 
 const EMPTY_VALUES: ListingFormValues = {
@@ -31,32 +32,70 @@ type Props = {
   /** Alamat tujuan setelah mode edit berhasil disimpan. */
   cancelHref?: string;
   initialValues?: ListingFormValues;
-  /** Foto yang sudah tersimpan (mode edit). */
-  currentPhotoUrl?: string | null;
+  /** Foto yang sudah tersimpan, berurutan (mode edit). */
+  initialPhotos?: EditablePhoto[];
 };
 
-export function ListingForm({ mode, listingId, cancelHref = "/marketplace/jual", initialValues, currentPhotoUrl = null }: Props) {
+// Satu foto di pengelola foto: yang sudah tersimpan, atau berkas baru (pratinjau lokal, diunggah saat disimpan).
+type PhotoItem =
+  | { key: string; kind: "existing"; photo: EditablePhoto }
+  | { key: string; kind: "new"; file: File; preview: string; uploaded?: UploadResult };
+
+let photoKey = 0;
+const nextKey = () => `p${++photoKey}`;
+
+export function ListingForm({ mode, listingId, cancelHref = "/marketplace/jual", initialValues, initialPhotos = [] }: Props) {
   const [values, setValues] = useState<ListingFormValues>(initialValues ?? EMPTY_VALUES);
-  const [photo, setPhoto] = useState<File | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [items, setItems] = useState<PhotoItem[]>(() =>
+    initialPhotos.map((photo) => ({ key: nextKey(), kind: "existing" as const, photo })),
+  );
   const [errors, setErrors] = useState<ListingFormErrors>({});
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  // Hasil unggahan disimpan agar percobaan ulang (setelah gagal menyimpan) tidak mengunggah foto yang sama dua kali.
-  const [uploaded, setUploaded] = useState<{ file: File; result: UploadResult } | null>(null);
+  const [progress, setProgress] = useState<string | null>(null);
   const router = useRouter();
 
   const isEdit = mode === "edit";
 
+  // Pratinjau lokal dilepas saat foto dibuang dan saat form ditutup.
+  const previews = useRef<string[]>([]);
   useEffect(() => {
-    if (!photo) {
-      setPreviewUrl(null);
-      return;
-    }
-    const url = URL.createObjectURL(photo);
-    setPreviewUrl(url);
-    return () => URL.revokeObjectURL(url);
-  }, [photo]);
+    const urls = previews.current;
+    return () => urls.forEach((url) => URL.revokeObjectURL(url));
+  }, []);
+
+  function addFiles(list: FileList | null) {
+    if (!list || list.length === 0) return;
+    const room = MAX_LISTING_PHOTOS - items.length;
+    const chosen = Array.from(list);
+    const accepted = chosen.slice(0, Math.max(room, 0));
+    if (accepted.length < chosen.length) setErrors((prev) => ({ ...prev, photo: `Foto maksimal ${MAX_LISTING_PHOTOS}.` }));
+    else setErrors((prev) => ({ ...prev, photo: undefined }));
+    setItems((prev) => [
+      ...prev,
+      ...accepted.map((file) => {
+        const preview = URL.createObjectURL(file);
+        previews.current.push(preview);
+        return { key: nextKey(), kind: "new" as const, file, preview };
+      }),
+    ]);
+    setSubmitError(null);
+  }
+
+  function removeItem(key: string) {
+    setItems((prev) => prev.filter((item) => item.key !== key));
+    setErrors((prev) => ({ ...prev, photo: undefined }));
+  }
+
+  function moveItem(key: string, to: number) {
+    setItems((prev) => {
+      const from = prev.findIndex((item) => item.key === key);
+      if (from < 0 || to < 0 || to >= prev.length) return prev;
+      const next = [...prev];
+      next.splice(to, 0, next.splice(from, 1)[0]);
+      return next;
+    });
+  }
 
   function setField<K extends keyof ListingFormValues>(key: K, value: ListingFormValues[K]) {
     setValues((prev) => ({ ...prev, [key]: value }));
@@ -68,30 +107,44 @@ export function ListingForm({ mode, listingId, cancelHref = "/marketplace/jual",
     if (submitting) return;
     setSubmitError(null);
 
-    const found = validateListingForm(values, photo ? { type: photo.type, size: photo.size } : null, {
-      requirePhoto: !isEdit || !currentPhotoUrl,
-    });
+    const newFiles = items.flatMap((item) => (item.kind === "new" ? [item.file] : []));
+    const found = validateListingForm(
+      values,
+      newFiles.map((file) => ({ type: file.type, size: file.size })),
+      { existingCount: items.length - newFiles.length },
+    );
     setErrors(found);
     if (Object.keys(found).length > 0) return;
 
     setSubmitting(true);
     try {
-      // 1) Unggah foto ke Cloudinary lewat /api/upload (hanya bila dipilih atau diganti).
-      let photoInput: Pick<UploadResult, "url" | "publicId" | "format" | "bytes" | "width" | "height"> | undefined;
-      if (photo) {
-        let result = uploaded?.file === photo ? uploaded.result : null;
+      // 1) Unggah foto baru ke Cloudinary lewat /api/upload, satu per satu. Hasil tiap unggahan langsung
+      // disimpan di state agar percobaan ulang (setelah gagal menyimpan) tidak mengunggah foto yang sama dua kali.
+      const resolved: EditablePhoto[] = [];
+      const pendingCount = items.filter((it) => it.kind === "new" && !it.uploaded).length;
+      let done = 0;
+      for (const item of items) {
+        if (item.kind === "existing") {
+          const { url, publicId, format, bytes, width, height } = item.photo;
+          resolved.push({ url, publicId, format, bytes, width, height });
+          continue;
+        }
+        let result = item.uploaded ?? null;
         if (!result) {
+          setProgress(`Mengunggah foto ${++done} dari ${pendingCount}…`);
           try {
-            result = await uploadFile(photo, "marketplace");
+            result = await uploadFile(item.file, "marketplace");
           } catch (error) {
-            setErrors({ photo: (error as Error).message });
+            setErrors({ photo: `${item.file.name}: ${(error as Error).message}` });
             return;
           }
-          setUploaded({ file: photo, result });
+          const uploadedResult = result;
+          setItems((prev) => prev.map((it) => (it.key === item.key && it.kind === "new" ? { ...it, uploaded: uploadedResult } : it)));
         }
         const { url, publicId, format, bytes, width, height } = result;
-        photoInput = { url, publicId, format, bytes, width, height };
+        resolved.push({ url, publicId, format: format as EditablePhoto["format"], bytes, width, height });
       }
+      setProgress(null);
 
       // 2) Simpan tawaran lewat server action; validasi server tetap berlaku.
       const base = {
@@ -104,12 +157,14 @@ export function ListingForm({ mode, listingId, cancelHref = "/marketplace/jual",
         location: values.location,
         allowCod: values.allowCod,
         allowShipping: values.allowShipping,
-        ...(photoInput && { photo: photoInput }),
+        photos: resolved,
       };
       const result = isEdit ? await updateListingAction({ ...base, listingId }) : await createListingAction(base);
 
       if (!result.ok) {
-        setErrors((result.fieldErrors ?? {}) as ListingFormErrors);
+        // Server menamai galat foto "photos" (daftar); form menyebutnya "photo".
+        const { photos: photosError, ...fieldErrors } = (result.fieldErrors ?? {}) as ListingFormErrors & { photos?: string };
+        setErrors({ ...fieldErrors, ...(photosError && { photo: photosError }) });
         setSubmitError(result.error);
         return;
       }
@@ -119,10 +174,10 @@ export function ListingForm({ mode, listingId, cancelHref = "/marketplace/jual",
       setSubmitError("Terjadi kesalahan jaringan, coba lagi.");
     } finally {
       setSubmitting(false);
+      setProgress(null);
     }
   }
 
-  const shownPhoto = previewUrl ?? currentPhotoUrl;
   const priceDisplay = values.price ? Number(values.price).toLocaleString("id-ID") : "";
 
   return (
@@ -181,24 +236,51 @@ export function ListingForm({ mode, listingId, cancelHref = "/marketplace/jual",
             </label>
 
             <div className={styles.field}>
-              <span className={styles.label}>Cover Image <span className={styles.required} aria-hidden="true">*</span></span>
-              <label className={styles.uploadBtn}>
-                Upload Image
-                <input
-                  className={styles.visuallyHidden}
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  required={!isEdit || !currentPhotoUrl}
-                  onChange={(event) => { setPhoto(event.target.files?.[0] ?? null); setSubmitError(null); }}
-                />
-              </label>
-              <div className={styles.preview}>
-                {shownPhoto ? (
-                  <Image src={shownPhoto} alt="Pratinjau cover image" fill unoptimized className={styles.photoImg} />
-                ) : (
-                  <span>Image Preview</span>
+              <span className={styles.label}>Foto Produk <span className={styles.required} aria-hidden="true">*</span></span>
+              <p className={styles.hint}>Foto pertama menjadi sampul. Maksimal {MAX_LISTING_PHOTOS} foto (JPG, PNG, WebP, 4 MB per foto).</p>
+              <ul className={styles.photoGrid}>
+                {items.map((item, index) => (
+                  <li key={item.key} className={styles.photoTile}>
+                    <Image
+                      src={item.kind === "existing" ? item.photo.url : item.preview}
+                      alt={`Foto ${index + 1}${index === 0 ? " (sampul)" : ""}`}
+                      fill
+                      unoptimized
+                      className={styles.photoImg}
+                    />
+                    {index === 0 && <span className={styles.coverTag}>Sampul</span>}
+                    <div className={styles.tileBar}>
+                      <span style={{ display: "flex", gap: 4 }}>
+                        <button type="button" className={styles.tileBtn} onClick={() => moveItem(item.key, index - 1)} disabled={index === 0 || submitting} aria-label={`Geser foto ${index + 1} ke kiri`}>
+                          <ChevronLeft size={16} aria-hidden="true" />
+                        </button>
+                        <button type="button" className={styles.tileBtn} onClick={() => moveItem(item.key, index + 1)} disabled={index === items.length - 1 || submitting} aria-label={`Geser foto ${index + 1} ke kanan`}>
+                          <ChevronRight size={16} aria-hidden="true" />
+                        </button>
+                      </span>
+                      <button type="button" className={`${styles.tileBtn} ${styles.tileBtnDanger}`} onClick={() => removeItem(item.key)} disabled={submitting} aria-label={`Hapus foto ${index + 1}`}>
+                        <X size={16} aria-hidden="true" />
+                      </button>
+                    </div>
+                  </li>
+                ))}
+                {items.length < MAX_LISTING_PHOTOS && (
+                  <li>
+                    <label className={styles.dropAdd}>
+                      <ImagePlus size={22} aria-hidden="true" />
+                      <span>{items.length === 0 ? "Tambah foto" : "Tambah lagi"}</span>
+                      <input
+                        className={styles.visuallyHidden}
+                        type="file"
+                        multiple
+                        accept="image/jpeg,image/png,image/webp"
+                        onChange={(event) => { addFiles(event.target.files); event.target.value = ""; }}
+                      />
+                    </label>
+                  </li>
                 )}
-              </div>
+              </ul>
+              <span className={styles.note}>{items.length} / {MAX_LISTING_PHOTOS} foto</span>
               {errors.photo && <span className={styles.error} role="alert">{errors.photo}</span>}
             </div>
           </fieldset>
@@ -248,7 +330,7 @@ export function ListingForm({ mode, listingId, cancelHref = "/marketplace/jual",
         {submitError && <p className={styles.error} role="alert">{submitError}</p>}
 
         <button type="submit" className={isEdit ? styles.submitEdit : styles.submitBtn} disabled={submitting}>
-          {submitting ? "Menyimpan…" : isEdit ? "Simpan Perubahan" : "Terbitkan Tawaran"}
+          {submitting ? (progress ?? "Menyimpan…") : isEdit ? "Simpan Perubahan" : "Terbitkan Tawaran"}
         </button>
       </form>
     </div>

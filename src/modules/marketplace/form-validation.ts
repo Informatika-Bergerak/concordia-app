@@ -1,4 +1,4 @@
-import { ALLOWED_PHOTO_TYPES, MAX_PHOTO_BYTES, MAX_PRICE } from "./constants";
+import { ALLOWED_PHOTO_TYPES, MAX_LISTING_PHOTOS, MAX_PHOTO_BYTES, MAX_PRICE } from "./constants";
 import { parseDigits } from "./format";
 import type { ListingAvailability, ListingCategory, ListingCondition } from "./types";
 
@@ -21,8 +21,10 @@ export type PhotoInfo = { type: string; size: number };
 /** Validasi sisi klien; validasi server tetap wajib saat backend Marketplace dibuat. */
 export function validateListingForm(
   values: ListingFormValues,
-  photo: PhotoInfo | null,
-  options: { requirePhoto: boolean },
+  /** Foto baru yang dipilih (belum diunggah). */
+  photos: PhotoInfo[],
+  /** Jumlah foto lama yang dipertahankan (mode edit). */
+  options: { existingCount?: number } = {},
 ): ListingFormErrors {
   const errors: ListingFormErrors = {};
   const title = values.title.trim();
@@ -45,13 +47,11 @@ export function validateListingForm(
 
   if (!values.allowCod && !values.allowShipping) errors.preference = "Pilih minimal satu preferensi penjualan.";
 
-  if (!photo) {
-    if (options.requirePhoto) errors.photo = "Unggah cover image.";
-  } else if (!ALLOWED_PHOTO_TYPES.includes(photo.type)) {
-    errors.photo = "Format gambar harus JPG, PNG, atau WebP.";
-  } else if (photo.size > MAX_PHOTO_BYTES) {
-    errors.photo = "Ukuran gambar maksimal 4 MB.";
-  }
+  const total = photos.length + (options.existingCount ?? 0);
+  if (total === 0) errors.photo = "Unggah minimal 1 foto.";
+  else if (total > MAX_LISTING_PHOTOS) errors.photo = `Foto maksimal ${MAX_LISTING_PHOTOS}.`;
+  else if (photos.some((p) => !ALLOWED_PHOTO_TYPES.includes(p.type))) errors.photo = "Format gambar harus JPG, PNG, atau WebP.";
+  else if (photos.some((p) => p.size > MAX_PHOTO_BYTES)) errors.photo = "Ukuran gambar maksimal 4 MB.";
 
   return errors;
 }

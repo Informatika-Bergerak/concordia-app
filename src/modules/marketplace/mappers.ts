@@ -55,6 +55,7 @@ export function toListingSummary(row: ListingRow): ListingSummary {
 export function toListingDetail(row: ListingRow): ListingDetail {
   return {
     ...toListingSummary(row),
+    photos: row.photos.map((photo) => photo.url),
     description: row.description,
     // Spesifikasi rinci belum disimpan di database; rincian dasar diturunkan dari kolom yang ada.
     specs: [],

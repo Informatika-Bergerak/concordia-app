@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
 // Uji integrasi Marketplace terhadap PostgreSQL sungguhan (bukan tiruan): query, server action,
 // constraint database, dan cascade. Dilewati otomatis bila MARKETPLACE_TEST_DATABASE_URL tidak diisi,
 // jadi `npm test` di CI (tanpa database) tidak terpengaruh. Contoh menjalankan:
@@ -58,7 +57,7 @@ describe.skipIf(!URL)("Marketplace (database sungguhan)", () => {
     location: "Kampus Bandung",
     allowCod: true,
     allowShipping: false,
-    photo: photoOf(photoCounter++),
+    photos: [photoOf(photoCounter++)],
     ...patch,
   });
 
@@ -139,23 +138,63 @@ describe.skipIf(!URL)("Marketplace (database sungguhan)", () => {
     it("hanya penjual yang dapat membuka halaman edit; mengganti foto menghapus foto lama di Cloudinary", async () => {
       const r = await createListing();
       expect(await queries.getListingForEdit(r.slug, users.buyer.id)).toBeNull();
-      expect((await queries.getListingForEdit(r.slug, users.seller.id))?.title).toBe("iPhone 12 Pro Max");
+      expect((await queries.getListingForEdit(r.slug, users.seller.id))?.listing.title).toBe("iPhone 12 Pro Max");
 
       const oldPhoto = (await prisma.listingPhoto.findFirst({ where: { listingId: r.id } })).publicId;
       as("seller");
-      const { photo: _omit, ...rest } = newInput({ title: "Judul baru" });
+      const { photos: _omit, ...rest } = newInput({ title: "Judul baru" });
       void _omit;
-      const upd = await actions.updateListingAction({ ...rest, listingId: r.id, photo: photoOf(900) });
+      const upd = await actions.updateListingAction({ ...rest, listingId: r.id, photos: [photoOf(900)] });
       expect(upd.ok).toBe(true);
       expect((await prisma.listing.findUnique({ where: { id: r.id } })).title).toBe("Judul baru");
       expect((await prisma.listingPhoto.findMany({ where: { listingId: r.id } })).map((p: any) => p.publicId)).toEqual([photoOf(900).publicId]);
       expect(h.deleteAsset).toHaveBeenCalledWith(oldPhoto);
     });
 
+    it("beberapa foto: urutan tersimpan, sampul = pertama; ubah urutan, tambah, dan hapus tersinkron dengan Cloudinary", async () => {
+      const r = await createListing({ photos: [photoOf(801), photoOf(802), photoOf(803)] });
+      const urls = async () => (await queries.getListingPage(r.slug, users.seller))?.listing;
+      let d = await urls();
+      expect(d?.photos).toEqual([photoOf(801).url, photoOf(802).url, photoOf(803).url]);
+      expect(d?.photoUrl).toBe(d?.photos[0]);
+
+      // urutkan ulang + tambah 804 + buang 802
+      const { photos: _omit, ...rest } = newInput();
+      void _omit;
+      as("seller");
+      const upd = await actions.updateListingAction({ ...rest, listingId: r.id, photos: [photoOf(803), photoOf(801), photoOf(804)] });
+      expect(upd.ok).toBe(true);
+      const rows = await prisma.listingPhoto.findMany({ where: { listingId: r.id }, orderBy: { position: "asc" } });
+      expect(rows.map((p: any) => [p.publicId, p.position])).toEqual([[photoOf(803).publicId, 0], [photoOf(801).publicId, 1], [photoOf(804).publicId, 2]]);
+      expect(h.deleteAsset).toHaveBeenCalledTimes(1);
+      expect(h.deleteAsset).toHaveBeenCalledWith(photoOf(802).publicId);
+
+      // halaman edit menyajikan foto sesuai urutan, lengkap dengan publicId untuk dikirim kembali
+      const edit = await queries.getListingForEdit(r.slug, users.seller.id);
+      expect(edit?.photos.map((p) => p.publicId)).toEqual([photoOf(803).publicId, photoOf(801).publicId, photoOf(804).publicId]);
+      expect(edit?.listing.photoUrl).toBe(photoOf(803).url);
+
+      // di daftar umum yang tampil hanya sampul
+      d = (await queries.getListings(filtersOf())).items.find((i) => i.id === r.id) as any;
+      expect(d?.photoUrl).toBe(photoOf(803).url);
+    });
+
+    it("publicId foto milik tawaran lain tidak dapat diambil alih", async () => {
+      const a = await createListing({ photos: [photoOf(811)] });
+      const b = await createListing({ photos: [photoOf(812)] });
+      const { photos: _omit, ...rest } = newInput();
+      void _omit;
+      as("seller");
+      const hijack = await actions.updateListingAction({ ...rest, listingId: b.id, photos: [photoOf(812), photoOf(811)] });
+      expect(hijack.ok).toBe(false);
+      expect(await prisma.listingPhoto.count({ where: { listingId: a.id } })).toBe(1);
+      expect(await prisma.listingPhoto.count({ where: { listingId: b.id } })).toBe(1);
+    });
+
     it("pembeli tidak dapat mengubah, menonaktifkan, menandai terjual, atau menghapus tawaran orang lain", async () => {
       const r = await createListing();
       as("buyer");
-      const { photo: _omit, ...rest } = newInput({ title: "Dibajak" });
+      const { photos: _omit, ...rest } = newInput({ title: "Dibajak" });
       void _omit;
       expect((await actions.updateListingAction({ ...rest, listingId: r.id })).ok).toBe(false);
       expect((await actions.setListingActiveAction({ listingId: r.id, isActive: false })).ok).toBe(false);
@@ -260,7 +299,7 @@ describe.skipIf(!URL)("Marketplace (database sungguhan)", () => {
       await queries.recordListingView(r.id);
       await queries.recordListingView(r.id);
       expect((await prisma.listing.findUnique({ where: { id: r.id } })).viewCount).toBe(2);
-      const { photo: _omit, ...rest } = newInput({ title: "Judul lain" });
+      const { photos: _omit, ...rest } = newInput({ title: "Judul lain" });
       void _omit;
       as("seller");
       await actions.updateListingAction({ ...rest, listingId: r.id });
