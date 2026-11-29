@@ -59,8 +59,8 @@ export async function createListingAction(
       fieldErrors: collectFieldErrors(parsed.error.issues),
     };
   }
-  const { photo, price, ...data } = parsed.data;
-  if (!isTrustedPhoto(photo)) {
+  const { photos, price, ...data } = parsed.data;
+  if (!photos.every(isTrustedPhoto)) {
     return { ok: false, error: INVALID_PHOTO, fieldErrors: { photo: INVALID_PHOTO } };
   }
 
@@ -76,14 +76,15 @@ export async function createListingAction(
             slug: generateListingSlug(data.title),
             sellerId: user.id,
             photos: {
-              create: {
+              create: photos.map((photo, position) => ({
                 url: photo.url,
                 publicId: photo.publicId,
                 format: photo.format,
                 bytes: photo.bytes,
                 width: photo.width,
                 height: photo.height,
-              },
+                position,
+              })),
             },
           },
           select: { id: true, slug: true },
@@ -102,8 +103,10 @@ export async function createListingAction(
   }
 }
 
-// Mengubah tawaran milik sendiri. `photo` tidak dikirim berarti foto tetap; objek berarti diganti
-// (berkas lama dihapus dari Cloudinary setelah database berhasil diubah). Slug tidak pernah berubah.
+// Mengubah tawaran milik sendiri. `photos` tidak dikirim berarti foto tetap; bila dikirim, itulah daftar
+// akhir berurutan: foto lama yang disertakan dipertahankan (data tersimpan dipakai, bukan kiriman browser),
+// yang tidak disertakan dihapus (berkasnya dihapus dari Cloudinary setelah database berhasil diubah),
+// dan yang baru ditambahkan. Slug tidak pernah berubah.
 export async function updateListingAction(
   input: unknown,
 ): Promise<ActionResult<{ id: number; slug: string }>> {
@@ -117,11 +120,11 @@ export async function updateListingAction(
       fieldErrors: collectFieldErrors(parsed.error.issues),
     };
   }
-  const { listingId, photo, price, ...data } = parsed.data;
+  const { listingId, photos, price, ...data } = parsed.data;
 
   const listing = await prisma.listing.findUnique({
     where: { id: listingId },
-    select: { id: true, slug: true, sellerId: true, isActive: true, photos: { select: { publicId: true } } },
+    select: { id: true, slug: true, sellerId: true, isActive: true, photos: { select: { id: true, publicId: true } } },
   });
   // Tawaran nonaktif milik orang lain disembunyikan (tidak dibedakan dari yang tidak ada).
   if (!listing || (listing.sellerId !== user.id && !listing.isActive)) {
@@ -130,9 +133,13 @@ export async function updateListingAction(
   const blocked = listingManageBlockReason(user, listing);
   if (blocked) return { ok: false, error: blocked };
 
-  if (photo && !isTrustedPhoto(photo)) {
+  const existing = new Map(listing.photos.map((p) => [p.publicId, p.id]));
+  const added = photos?.filter((p) => !existing.has(p.publicId)) ?? [];
+  if (!added.every(isTrustedPhoto)) {
     return { ok: false, error: INVALID_PHOTO, fieldErrors: { photo: INVALID_PHOTO } };
   }
+  const keptIds = new Set(photos?.map((p) => p.publicId));
+  const removed = photos ? listing.photos.filter((p) => !keptIds.has(p.publicId)) : [];
 
   try {
     await prisma.$transaction(async (tx) => {
@@ -140,30 +147,38 @@ export async function updateListingAction(
         where: { id: listingId },
         data: { ...data, price: BigInt(price) },
       });
-      if (photo) {
-        await tx.listingPhoto.deleteMany({ where: { listingId } });
-        await tx.listingPhoto.create({
-          data: {
-            listingId,
-            url: photo.url,
-            publicId: photo.publicId,
-            format: photo.format,
-            bytes: photo.bytes,
-            width: photo.width,
-            height: photo.height,
-          },
-        });
+      if (!photos) return;
+      if (removed.length > 0) {
+        await tx.listingPhoto.deleteMany({ where: { id: { in: removed.map((p) => p.id) } } });
+      }
+      for (const [position, photo] of photos.entries()) {
+        const id = existing.get(photo.publicId);
+        if (id !== undefined) {
+          await tx.listingPhoto.update({ where: { id }, data: { position }, select: { id: true } });
+        } else {
+          await tx.listingPhoto.create({
+            data: {
+              listingId,
+              url: photo.url,
+              publicId: photo.publicId,
+              format: photo.format,
+              bytes: photo.bytes,
+              width: photo.width,
+              height: photo.height,
+              position,
+            },
+          });
+        }
       }
     });
   } catch (error) {
     if (errorCode(error) === "P2025") return { ok: false, error: NOT_FOUND };
+    if (errorCode(error) === "P2002") return { ok: false, error: INVALID_PHOTO, fieldErrors: { photo: INVALID_PHOTO } };
     console.error("[marketplace] Gagal memperbarui tawaran:", (error as Error).message);
     return { ok: false, error: "Gagal menyimpan perubahan, coba lagi" };
   }
 
-  if (photo) {
-    await removeAssets(listing.photos.map((p) => p.publicId).filter((id) => id !== photo.publicId));
-  }
+  await removeAssets(removed.map((p) => p.publicId));
 
   revalidateListing(listing.slug);
   return { ok: true, id: listing.id, slug: listing.slug };

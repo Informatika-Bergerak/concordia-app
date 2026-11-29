@@ -4,6 +4,7 @@ import {
   CATEGORY_OPTIONS,
   CONDITION_OPTIONS,
   MAX_COMMENT_LENGTH,
+  MAX_LISTING_PHOTOS,
   MAX_MESSAGE_LENGTH,
   MAX_PHOTO_BYTES,
   MAX_PRICE,
@@ -56,14 +57,23 @@ const requirePreference = <T extends { allowCod: boolean; allowShipping: boolean
   v.allowCod || v.allowShipping;
 const PREFERENCE_ERROR = { path: ["preference"], message: "Pilih minimal satu preferensi penjualan." };
 
-/** Tawaran baru: cover image wajib. */
+// Daftar foto berurutan (indeks 0 = sampul). Satu berkas tidak boleh muncul dua kali.
+const photoList = z
+  .array(listingPhotoSchema)
+  .max(MAX_LISTING_PHOTOS, `Foto maksimal ${MAX_LISTING_PHOTOS}.`)
+  .refine((list) => new Set(list.map((p) => p.publicId)).size === list.length, { message: "Foto tidak valid" });
+
+/** Tawaran baru: minimal satu foto (sampul). */
 export const createListingInputSchema = listingFields
-  .extend({ photo: listingPhotoSchema })
+  .extend({ photos: photoList.min(1, "Unggah minimal 1 foto.") })
   .refine(requirePreference, PREFERENCE_ERROR);
 
-/** Ubah tawaran: `photo` tidak dikirim berarti foto tetap; objek berarti diganti. Foto tidak boleh dihapus. */
+/**
+ * Ubah tawaran: `photos` tidak dikirim berarti foto tetap; bila dikirim, itulah daftar akhir berurutan
+ * (foto lama yang disertakan dipertahankan, yang tidak disertakan dihapus, yang baru ditambahkan).
+ */
 export const updateListingInputSchema = listingFields
-  .extend({ listingId: z.number().int().positive(), photo: listingPhotoSchema.optional() })
+  .extend({ listingId: z.number().int().positive(), photos: photoList.min(1, "Unggah minimal 1 foto.").optional() })
   .refine(requirePreference, PREFERENCE_ERROR);
 
 export const setListingActiveSchema = z.object({

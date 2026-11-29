@@ -3,14 +3,15 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Bookmark, MessageCircle, Settings2, Share2, Tag } from "lucide-react";
+import { ArrowLeft, Bookmark, MessageCircle, Pencil, Settings2, Share2, Tag } from "lucide-react";
 import { AVAILABILITY_LABELS, MAX_COMMENT_LENGTH } from "@/modules/marketplace/constants";
 import { addCommentAction, deleteCommentAction, setListingSavedAction } from "@/modules/marketplace/engagement-actions";
 import type { CommentItem } from "@/modules/marketplace/engagement-types";
 import { formatRelative, formatRupiah } from "@/modules/marketplace/format";
 import type { ListingDetail } from "@/modules/marketplace/types";
-import { ListingPhoto } from "./listing-photo";
+import { MessageSheet } from "./message-sheet";
 import { OfferSheet } from "./offer-sheet";
+import { PhotoGallery } from "./photo-gallery";
 import styles from "./marketplace.module.css";
 import extra from "./seller.module.css";
 
@@ -28,13 +29,13 @@ export function ListingDetailView({ listing, isOwner, isActive, saved: initialSa
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [offerOpen, setOfferOpen] = useState(false);
+  const [messageOpen, setMessageOpen] = useState(false);
   const [saved, setSaved] = useState(initialSaved);
   const [commentText, setCommentText] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   const [commentError, setCommentError] = useState<string | null>(null);
 
   const sold = listing.availability === "SOLD";
-  const messageHref = conversationId ? `/marketplace/pesan/${conversationId}` : `/marketplace/pesan/baru?listing=${listing.slug}`;
 
   async function handleShare() {
     const url = window.location.href;
@@ -99,7 +100,7 @@ export function ListingDetailView({ listing, isOwner, isActive, saved: initialSa
 
       <div className={styles.detail}>
         <div className={styles.detailMedia}>
-          <ListingPhoto src={listing.photoUrl} alt={`Foto ${listing.title}`} className={styles.detailPhoto} priority />
+          <PhotoGallery photos={listing.photos} title={listing.title} />
         </div>
 
         <div className={styles.detailInfo}>
@@ -118,14 +119,25 @@ export function ListingDetailView({ listing, isOwner, isActive, saved: initialSa
 
           <div className={styles.actions}>
             {isOwner ? (
-              <Link href={`/marketplace/jual/${listing.slug}`} className={styles.primaryBtn}>
-                <Settings2 size={18} aria-hidden="true" /> Kelola Tawaran
-              </Link>
+              <>
+                <Link href={`/marketplace/jual/${listing.slug}`} className={styles.primaryBtn}>
+                  <Settings2 size={18} aria-hidden="true" /> Kelola Tawaran
+                </Link>
+                <Link href={`/marketplace/${listing.slug}/edit`} className={styles.squareBtn} aria-label="Edit tawaran">
+                  <Pencil size={20} aria-hidden="true" />
+                </Link>
+              </>
             ) : (
               <>
-                <Link href={messageHref} className={styles.primaryBtn}>
-                  <MessageCircle size={18} aria-hidden="true" /> Kirim Pesan
-                </Link>
+                {conversationId ? (
+                  <Link href={`/marketplace/pesan/${conversationId}`} className={styles.primaryBtn}>
+                    <MessageCircle size={18} aria-hidden="true" /> Buka Percakapan
+                  </Link>
+                ) : (
+                  <button type="button" className={styles.primaryBtn} onClick={() => setMessageOpen(true)}>
+                    <MessageCircle size={18} aria-hidden="true" /> Kirim Pesan
+                  </button>
+                )}
                 <button type="button" className={styles.squareBtn} onClick={() => setOfferOpen(true)} aria-label="Tawar harga" disabled={sold}>
                   <Tag size={20} aria-hidden="true" />
                 </button>
@@ -148,9 +160,6 @@ export function ListingDetailView({ listing, isOwner, isActive, saved: initialSa
             )}
           </div>
           {notice && <p className={styles.note} role="status">{notice}</p>}
-          {isOwner && (
-            <Link href={`/marketplace/${listing.slug}/edit`} className={styles.linkBtn}>Edit tawaran</Link>
-          )}
 
           <section className={styles.block} aria-labelledby="diskusi">
             <h2 id="diskusi">Komentar dan Diskusi</h2>
@@ -228,6 +237,13 @@ export function ListingDetailView({ listing, isOwner, isActive, saved: initialSa
           </section>
         </div>
       </div>
+
+      {messageOpen && (
+        <MessageSheet
+          target={{ listingId: listing.id, title: listing.title, price: listing.price, photoUrl: listing.photoUrl, sellerName: listing.seller.name }}
+          onClose={() => setMessageOpen(false)}
+        />
+      )}
 
       {offerOpen && (
         <OfferSheet

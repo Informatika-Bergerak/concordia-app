@@ -14,15 +14,16 @@ export default async function EditListingPage({ params }: Props) {
   if (!isValidListingSlug(slug)) notFound();
 
   // Hanya penjual yang dapat mengedit; tawaran orang lain tidak dibedakan dari yang tidak ada.
-  const listing = await getListingForEdit(slug, user.id);
-  if (!listing) notFound();
+  const data = await getListingForEdit(slug, user.id);
+  if (!data) notFound();
+  const { listing, photos } = data;
 
   return (
     <ListingForm
       mode="edit"
       listingId={listing.id}
       cancelHref={`/marketplace/jual/${listing.slug}`}
-      currentPhotoUrl={listing.photoUrl}
+      initialPhotos={photos}
       initialValues={{
         title: listing.title,
         price: String(listing.price),

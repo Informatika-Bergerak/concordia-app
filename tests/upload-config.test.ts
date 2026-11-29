@@ -67,7 +67,7 @@ describe("aturan foto Marketplace mengikuti aturan unggahan", () => {
       allowShipping: false,
     };
     const check = (type: string, size: number) =>
-      "photo" in validateListingForm(values, { type, size }, { requirePhoto: true });
+      "photo" in validateListingForm(values, [{ type, size }]);
 
     for (const mime of UPLOAD_RULES.image.mimes) {
       expect(check(mime, UPLOAD_RULES.image.maxBytes), mime).toBe(false);

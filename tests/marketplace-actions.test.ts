@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // siapa boleh apa, apa yang disimpan, dan efek sampingnya (revalidate, hapus foto di Cloudinary).
 
 const h = vi.hoisted(() => {
-  const state = { listings: [] as any[], photos: [] as any[], nextId: 1, createFailures: 0 };
+  const state = { listings: [] as any[], photos: [] as any[], nextId: 1, photoId: 1, createFailures: 0 };
   const conflict = () => Object.assign(new Error("duplikat"), { code: "P2002" });
   const missing = () => Object.assign(new Error("tidak ada"), { code: "P2025" });
 
@@ -19,13 +19,13 @@ const h = vi.hoisted(() => {
         const id = state.nextId++;
         const { photos, ...rest } = data;
         state.listings.push({ id, isActive: true, ...rest });
-        if (photos?.create) state.photos.push({ listingId: id, ...photos.create });
+        for (const photo of photos?.create ?? []) state.photos.push({ id: state.photoId++, listingId: id, ...photo });
         return { id, slug: rest.slug };
       }),
       findUnique: vi.fn(async ({ where }: any) => {
         const l = state.listings.find((x) => x.id === where.id);
         if (!l) return null;
-        return { ...l, photos: state.photos.filter((p) => p.listingId === l.id).map((p) => ({ publicId: p.publicId })) };
+        return { ...l, photos: state.photos.filter((p) => p.listingId === l.id).map((p) => ({ id: p.id, publicId: p.publicId })) };
       }),
       update: vi.fn(async ({ where, data }: any) => {
         const l = state.listings.find((x) => x.id === where.id);
@@ -42,10 +42,14 @@ const h = vi.hoisted(() => {
     },
     listingPhoto: {
       deleteMany: vi.fn(async ({ where }: any) => {
-        state.photos = state.photos.filter((p) => p.listingId !== where.listingId);
+        state.photos = state.photos.filter((p) => !(where.id?.in ? where.id.in.includes(p.id) : p.listingId === where.listingId));
+      }),
+      update: vi.fn(async ({ where, data }: any) => {
+        Object.assign(state.photos.find((p) => p.id === where.id), data);
+        return { id: where.id };
       }),
       create: vi.fn(async ({ data }: any) => {
-        state.photos.push({ ...data });
+        state.photos.push({ id: state.photoId++, ...data });
       }),
     },
     $transaction: vi.fn(async (fn: any) => fn(db)),
@@ -81,7 +85,7 @@ const input = {
   location: "Kampus Bandung",
   allowCod: true,
   allowShipping: false,
-  photo: photoOf(1),
+  photos: [photoOf(1)],
 };
 
 const seller = { id: 7, role: "USER" as const };
@@ -91,7 +95,7 @@ const asUser = (user: { id: number; role: "USER" | "MODERATOR" | "ADMIN" }) => h
 function seed(overrides: Record<string, unknown> = {}) {
   const id = h.state.nextId++;
   h.state.listings.push({ id, slug: "iphone-12-k3x9ab", sellerId: 7, isActive: true, title: "Lama", price: 1000n, ...overrides });
-  h.state.photos.push({ listingId: id, ...photoOf(50) });
+  h.state.photos.push({ id: h.state.photoId++, listingId: id, ...photoOf(50) });
   return id;
 }
 
@@ -135,7 +139,8 @@ describe("createListingAction", () => {
     expect(row.price).toBe(9_200_000_000n);
     expect(row.category).toBe("ELECTRONICS");
     expect(h.state.photos).toHaveLength(1);
-    expect(h.state.photos[0].publicId).toBe(input.photo.publicId);
+    expect(h.state.photos[0].publicId).toBe(input.photos[0].publicId);
+    expect(h.state.photos[0].position).toBe(0);
   });
 
   it("memicu revalidate daftar, detail, dan Menu Jual", async () => {
@@ -168,21 +173,36 @@ describe("createListingAction", () => {
     if (!r.ok) expect(r.fieldErrors?.preference).toBeTruthy();
   });
 
+  it("menyimpan beberapa foto berurutan; foto pertama menjadi sampul", async () => {
+    const r = await createListingAction({ ...input, photos: [photoOf(1), photoOf(2), photoOf(3)] });
+    expect(r.ok).toBe(true);
+    expect(h.state.photos.map((p) => [p.publicId, p.position])).toEqual([
+      [photoOf(1).publicId, 0],
+      [photoOf(2).publicId, 1],
+      [photoOf(3).publicId, 2],
+    ]);
+  });
+
+  it("lebih dari 10 foto atau foto kembar ditolak", async () => {
+    const eleven = Array.from({ length: 11 }, (_, i) => photoOf(i + 1));
+    expect((await createListingAction({ ...input, photos: eleven })).ok).toBe(false);
+    expect((await createListingAction({ ...input, photos: [photoOf(1), photoOf(1)] })).ok).toBe(false);
+    expect(h.state.listings).toHaveLength(0);
+  });
+
   it("foto wajib saat membuat", async () => {
-    const { photo: _omit, ...withoutPhoto } = input;
-    void _omit;
-    const r = await createListingAction(withoutPhoto);
+    const r = await createListingAction({ ...input, photos: [] });
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.fieldErrors?.photo).toBeTruthy();
+    if (!r.ok) expect(r.fieldErrors?.photos).toBeTruthy();
     expect(h.state.listings).toHaveLength(0);
   });
 
   it("foto dari akun Cloudinary lain ditolak bila nama cloud dikonfigurasi", async () => {
     process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME = "demo";
-    const r = await createListingAction({ ...input, photo: photoOf(1, "orang-lain") });
+    const r = await createListingAction({ ...input, photos: [photoOf(1, "orang-lain")] });
     expect(r).toMatchObject({ ok: false, error: "Foto tidak valid" });
     expect(h.state.listings).toHaveLength(0);
-    expect((await createListingAction({ ...input, photo: photoOf(2, "demo") })).ok).toBe(true);
+    expect((await createListingAction({ ...input, photos: [photoOf(2, "demo")] })).ok).toBe(true);
   });
 
   it("slug bentrok: mencoba lagi sampai berhasil", async () => {
@@ -210,7 +230,7 @@ describe("createListingAction", () => {
 
 describe("updateListingAction", () => {
   const update = (id: number, patch: Record<string, unknown> = {}) => {
-    const { photo: _omit, ...rest } = input;
+    const { photos: _omit, ...rest } = input;
     void _omit;
     return updateListingAction({ ...rest, listingId: id, ...patch });
   };
@@ -229,7 +249,7 @@ describe("updateListingAction", () => {
 
   it("mengganti foto: foto lama dihapus dari database dan Cloudinary", async () => {
     const id = seed();
-    const r = await update(id, { photo: photoOf(2) });
+    const r = await update(id, { photos: [photoOf(2)] });
     expect(r.ok).toBe(true);
     expect(h.state.photos.map((p) => p.publicId)).toEqual([photoOf(2).publicId]);
     expect(h.deleteAsset).toHaveBeenCalledWith(photoOf(50).publicId);
@@ -238,13 +258,14 @@ describe("updateListingAction", () => {
 
   it("mengirim ulang foto yang sama tidak menghapus berkasnya di Cloudinary", async () => {
     const id = seed();
-    await update(id, { photo: photoOf(50) });
+    await update(id, { photos: [photoOf(50)] });
     expect(h.deleteAsset).not.toHaveBeenCalled();
+    expect(h.state.photos).toHaveLength(1);
   });
 
-  it("foto tidak boleh dihapus (null ditolak)", async () => {
+  it("foto tidak boleh dikosongkan (daftar kosong ditolak)", async () => {
     const id = seed();
-    const r = await update(id, { photo: null });
+    const r = await update(id, { photos: [] });
     expect(r.ok).toBe(false);
     expect(h.state.photos).toHaveLength(1);
   });
@@ -288,15 +309,44 @@ describe("updateListingAction", () => {
   it("foto dari akun Cloudinary lain ditolak", async () => {
     process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME = "demo";
     const id = seed();
-    expect(await update(id, { photo: photoOf(2, "orang-lain") })).toMatchObject({ ok: false, error: "Foto tidak valid" });
+    expect(await update(id, { photos: [photoOf(2, "orang-lain")] })).toMatchObject({ ok: false, error: "Foto tidak valid" });
     expect(h.state.photos.map((p) => p.publicId)).toEqual([photoOf(50).publicId]);
   });
 
   it("gagal menghapus foto lama di Cloudinary tidak menggagalkan perubahan", async () => {
     const id = seed();
     h.deleteAsset.mockRejectedValue(new Error("cloudinary mati"));
-    expect((await update(id, { photo: photoOf(2) })).ok).toBe(true);
+    expect((await update(id, { photos: [photoOf(2)] })).ok).toBe(true);
     expect(h.state.photos.map((p) => p.publicId)).toEqual([photoOf(2).publicId]);
+  });
+
+  it("menambah foto: foto lama tetap, yang baru ikut, urutan mengikuti daftar kiriman", async () => {
+    const id = seed();
+    const r = await update(id, { photos: [photoOf(3), photoOf(50), photoOf(4)] });
+    expect(r.ok).toBe(true);
+    const byPosition = [...h.state.photos].sort((a, b) => a.position - b.position).map((p) => p.publicId);
+    expect(byPosition).toEqual([photoOf(3).publicId, photoOf(50).publicId, photoOf(4).publicId]);
+    expect(h.deleteAsset).not.toHaveBeenCalled();
+  });
+
+  it("menghapus satu dari beberapa foto: hanya yang tidak disertakan dihapus di Cloudinary", async () => {
+    const id = seed();
+    await update(id, { photos: [photoOf(50), photoOf(3)] });
+    h.deleteAsset.mockClear();
+    const r = await update(id, { photos: [photoOf(3)] });
+    expect(r.ok).toBe(true);
+    expect(h.state.photos.map((p) => p.publicId)).toEqual([photoOf(3).publicId]);
+    expect(h.deleteAsset).toHaveBeenCalledTimes(1);
+    expect(h.deleteAsset).toHaveBeenCalledWith(photoOf(50).publicId);
+  });
+
+  it("foto lama memakai data tersimpan: url kiriman browser untuk foto lama diabaikan", async () => {
+    process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME = "demo";
+    const id = seed();
+    const forged = { ...photoOf(50), url: photoOf(50, "orang-lain").url };
+    const r = await update(id, { photos: [forged] });
+    expect(r.ok).toBe(true);
+    expect(h.state.photos[0].url).toBe(photoOf(50).url);
   });
 
   it("tawaran terhapus di tengah proses dilaporkan sebagai tidak ditemukan", async () => {

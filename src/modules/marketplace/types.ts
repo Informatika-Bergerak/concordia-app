@@ -32,6 +32,8 @@ export type ListingSeller = {
 export type ListingDetailItem = { label: string; value: string };
 
 export type ListingDetail = ListingSummary & {
+  /** Semua foto berurutan; indeks 0 = sampul (sama dengan photoUrl). */
+  photos: string[];
   description: string;
   specs: ListingDetailItem[];
   details: ListingDetailItem[];
