@@ -4,32 +4,21 @@ import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth/guards";
 import { deleteAsset } from "@/lib/cloudinary/upload";
 import { prisma } from "@/lib/db";
+import { type ActionResult, collectFieldErrors, errorCode, INVALID_REQUEST, NOT_FOUND } from "./action-result";
 import { listingManageBlockReason } from "./rules";
 import {
   createListingInputSchema,
   deleteListingSchema,
   setListingActiveSchema,
+  setListingAvailabilitySchema,
   updateListingInputSchema,
 } from "./schemas";
 import { generateListingSlug } from "./slug";
+import type { ListingAvailability } from "./types";
 
-export type ActionResult<T extends object = object> =
-  | ({ ok: true } & T)
-  | { ok: false; error: string; fieldErrors?: Record<string, string> };
+export type { ActionResult } from "./action-result";
 
-const NOT_FOUND = "Tawaran tidak ditemukan";
 const INVALID_PHOTO = "Foto tidak valid";
-
-function collectFieldErrors(issues: { path: PropertyKey[]; message: string }[]) {
-  const fieldErrors: Record<string, string> = {};
-  for (const issue of issues) {
-    const key = String(issue.path[0] ?? "form");
-    fieldErrors[key] ??= issue.message;
-  }
-  return fieldErrors;
-}
-
-const errorCode = (error: unknown) => (error as { code?: string }).code;
 
 /** Bila nama cloud dikonfigurasi, foto harus berasal dari akun Cloudinary kita. */
 function isTrustedPhoto(photo: { url: string }): boolean {
@@ -188,7 +177,7 @@ export async function setListingActiveAction(
   const { user } = await requireRole(["USER", "MODERATOR"]);
 
   const parsed = setListingActiveSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: "Permintaan tidak valid" };
+  if (!parsed.success) return { ok: false, error: INVALID_REQUEST };
   const { listingId, isActive } = parsed.data;
 
   const listing = await prisma.listing.findUnique({
@@ -218,7 +207,7 @@ export async function deleteListingAction(input: unknown): Promise<ActionResult>
   const { user } = await requireRole(["USER", "MODERATOR"]);
 
   const parsed = deleteListingSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: "Permintaan tidak valid" };
+  if (!parsed.success) return { ok: false, error: INVALID_REQUEST };
   const { listingId } = parsed.data;
 
   const listing = await prisma.listing.findUnique({
@@ -243,4 +232,36 @@ export async function deleteListingAction(input: unknown): Promise<ActionResult>
 
   revalidateListing(listing.slug);
   return { ok: true };
+}
+
+// Mengubah ketersediaan dengan satu ketukan (mis. "Tandai Terjual") tanpa membuka form edit.
+export async function setListingAvailabilityAction(
+  input: unknown,
+): Promise<ActionResult<{ availability: ListingAvailability }>> {
+  const { user } = await requireRole(["USER", "MODERATOR"]);
+
+  const parsed = setListingAvailabilitySchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: INVALID_REQUEST };
+  const { listingId, availability } = parsed.data;
+
+  const listing = await prisma.listing.findUnique({
+    where: { id: listingId },
+    select: { id: true, slug: true, sellerId: true, isActive: true },
+  });
+  if (!listing || (listing.sellerId !== user.id && !listing.isActive)) {
+    return { ok: false, error: NOT_FOUND };
+  }
+  const blocked = listingManageBlockReason(user, listing);
+  if (blocked) return { ok: false, error: blocked };
+
+  try {
+    await prisma.listing.update({ where: { id: listingId }, data: { availability } });
+  } catch (error) {
+    if (errorCode(error) === "P2025") return { ok: false, error: NOT_FOUND };
+    console.error("[marketplace] Gagal mengubah ketersediaan:", (error as Error).message);
+    return { ok: false, error: "Gagal mengubah ketersediaan, coba lagi" };
+  }
+
+  revalidateListing(listing.slug);
+  return { ok: true, availability };
 }

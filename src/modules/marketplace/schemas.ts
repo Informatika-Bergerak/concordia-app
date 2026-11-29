@@ -3,6 +3,8 @@ import {
   AVAILABILITY_OPTIONS,
   CATEGORY_OPTIONS,
   CONDITION_OPTIONS,
+  MAX_COMMENT_LENGTH,
+  MAX_MESSAGE_LENGTH,
   MAX_PHOTO_BYTES,
   MAX_PRICE,
 } from "./constants";
@@ -71,6 +73,47 @@ export const setListingActiveSchema = z.object({
 
 export const deleteListingSchema = z.object({
   listingId: z.number().int().positive(),
+});
+
+export const setListingAvailabilitySchema = z.object({
+  listingId: z.number().int().positive(),
+  availability: z.enum(AVAILABILITY_VALUES),
+});
+
+const id = () => z.number().int().positive();
+
+export const setListingSavedSchema = z.object({ listingId: id(), saved: z.boolean() });
+
+export const addCommentSchema = z.object({
+  listingId: id(),
+  parentId: id().optional(),
+  text: z
+    .string()
+    .max(MAX_COMMENT_LENGTH, `Komentar maksimal ${MAX_COMMENT_LENGTH} karakter.`)
+    .trim()
+    .min(1, "Tulis komentar terlebih dahulu."),
+});
+
+export const deleteCommentSchema = z.object({ commentId: id() });
+
+const messageText = z
+  .string()
+  .max(MAX_MESSAGE_LENGTH, `Pesan maksimal ${MAX_MESSAGE_LENGTH} karakter.`)
+  .trim()
+  .min(1, "Tulis pesan terlebih dahulu.");
+
+/** Pesan pertama ke penjual; percakapan dibuat bersamaan dengan pesan ini. */
+export const startConversationSchema = z.object({ listingId: id(), text: messageText });
+
+export const sendMessageSchema = z.object({ conversationId: id(), text: messageText });
+
+export const makeOfferSchema = z.object({
+  listingId: id(),
+  amount: z
+    .number({ message: "Masukkan nominal tawaran lebih dari 0." })
+    .int("Nominal harus bilangan bulat.")
+    .positive("Masukkan nominal tawaran lebih dari 0.")
+    .max(MAX_PRICE, "Nominal tawaran terlalu besar."),
 });
 
 export type CreateListingInput = z.infer<typeof createListingInputSchema>;

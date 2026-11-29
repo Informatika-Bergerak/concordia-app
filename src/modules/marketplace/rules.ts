@@ -34,3 +34,47 @@ export function canViewListing(
 export function isPubliclyListed(listing: { isActive: boolean }): boolean {
   return listing.isActive;
 }
+
+// ── Percakapan, tawaran langsung, dan komentar ───────────────
+
+/** Alasan pengguna tidak boleh memulai percakapan atau menawar tawaran ini; null bila boleh. */
+export function conversationStartBlockReason(
+  viewer: { id: number; role: ViewerRole },
+  listing: { sellerId: number; isActive: boolean },
+): string | null {
+  if (!canUseMarketplace(viewer.role)) return "Admin tidak memakai Marketplace";
+  if (listing.sellerId === viewer.id) return "Anda tidak dapat mengirim pesan ke tawaran sendiri";
+  if (!listing.isActive) return "Tawaran ini tidak aktif";
+  return null;
+}
+
+/** Tawaran harga tidak dapat diajukan untuk barang yang sudah terjual. */
+export function offerBlockReason(listing: { availability: "AVAILABLE" | "LIMITED" | "SOLD" }): string | null {
+  return listing.availability === "SOLD" ? "Barang ini sudah terjual" : null;
+}
+
+/** Hanya pembeli dan penjual tawaran tersebut yang boleh membuka dan membalas percakapan. */
+export function isConversationParticipant(
+  viewerId: number,
+  conversation: { buyerId: number; listing: { sellerId: number } },
+): boolean {
+  return conversation.buyerId === viewerId || conversation.listing.sellerId === viewerId;
+}
+
+/** Komentar boleh dihapus penulisnya atau penjual tawaran tersebut (moderasi halaman sendiri). */
+export function canDeleteComment(viewerId: number, comment: { authorId: number }, listing: { sellerId: number }): boolean {
+  return comment.authorId === viewerId || listing.sellerId === viewerId;
+}
+
+/** Balasan komentar hanya dari penjual, dan hanya untuk komentar tingkat atas. */
+export function commentReplyBlockReason(
+  viewerId: number,
+  listing: { sellerId: number },
+  parent: { parentId: number | null; listingId: number },
+  listingId: number,
+): string | null {
+  if (parent.listingId !== listingId) return "Komentar tidak ditemukan";
+  if (parent.parentId !== null) return "Balasan tidak dapat dibalas lagi";
+  if (listing.sellerId !== viewerId) return "Hanya penjual yang dapat membalas komentar";
+  return null;
+}

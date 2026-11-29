@@ -1,4 +1,5 @@
 import { AVAILABILITY_LABELS, CATEGORY_LABELS, CONDITION_LABELS } from "./constants";
+import type { ChatMessage, CommentItem, CommentReply, ConversationSummary } from "./engagement-types";
 import type { SellerListing, SellerStats } from "./seller-types";
 import type {
   ListingAvailability,
@@ -87,11 +88,121 @@ export function toSellerListing(row: ListingRow, views = 0): SellerListing {
 /**
  * Ringkasan Dashbor Penjual. Setiap tawaran masuk tepat satu kelompok:
  * terjual (availability SOLD), aktif (dipublikasikan dan belum terjual), atau nonaktif.
- * Obrolan dan penjualan belum punya data, jadi `pendingChats` dan `needsAttention` bernilai 0.
+ * `pendingChats` = percakapan yang menunggu jawaban penjual (dihitung di query).
  */
-export function computeSellerStats(rows: { availability: ListingAvailability; isActive: boolean }[]): SellerStats {
+export function computeSellerStats(
+  rows: { availability: ListingAvailability; isActive: boolean }[],
+  pendingChats = 0,
+): SellerStats {
   const soldCount = rows.filter((r) => r.availability === "SOLD").length;
   const activeCount = rows.filter((r) => r.availability !== "SOLD" && r.isActive).length;
   const inactiveCount = rows.length - soldCount - activeCount;
-  return { pendingChats: 0, totalSales: soldCount, needsAttention: 0, activeCount, soldCount, inactiveCount };
+  return { pendingChats, totalSales: soldCount, activeCount, soldCount, inactiveCount };
+}
+
+// ── Pengguna, komentar, dan percakapan ──────────────────────
+
+/** Nama tampilan: nama panggilan bila ada, selain itu nama resmi (sama dengan getCurrentUser). */
+export function displayName(user: { name: string; nickname?: string | null }): string {
+  return user.nickname?.trim() || user.name;
+}
+
+type NamedUser = { name: string; nickname?: string | null };
+
+export type CommentRow = {
+  id: number;
+  text: string;
+  createdAt: Date;
+  authorId: number;
+  author: NamedUser;
+};
+
+export function toCommentReply(row: CommentRow, viewerId: number, sellerId: number): CommentReply {
+  return {
+    id: row.id,
+    authorName: displayName(row.author),
+    text: row.text,
+    createdAt: row.createdAt.toISOString(),
+    isOwn: row.authorId === viewerId,
+    isSeller: row.authorId === sellerId,
+  };
+}
+
+export function toCommentItem(
+  row: CommentRow & { replies: CommentRow[] },
+  viewerId: number,
+  sellerId: number,
+): CommentItem {
+  return {
+    ...toCommentReply(row, viewerId, sellerId),
+    replies: row.replies.map((reply) => toCommentReply(reply, viewerId, sellerId)),
+  };
+}
+
+export type MessageRow = {
+  id: number;
+  senderId: number;
+  sender: NamedUser;
+  kind: "TEXT" | "OFFER";
+  text: string | null;
+  offerAmount: bigint | number | null;
+  createdAt: Date;
+};
+
+export function toChatMessage(row: MessageRow, viewerId: number): ChatMessage {
+  return {
+    id: row.id,
+    isMine: row.senderId === viewerId,
+    senderName: displayName(row.sender),
+    kind: row.kind,
+    text: row.text,
+    offerAmount: row.offerAmount === null ? null : priceToNumber(row.offerAmount),
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+export type ConversationRow = {
+  id: number;
+  buyerId: number;
+  lastMessageAt: Date;
+  buyerUnread: number;
+  sellerUnread: number;
+  buyer: NamedUser;
+  listing: {
+    slug: string;
+    title: string;
+    price: bigint | number;
+    availability: ListingAvailability;
+    sellerId: number;
+    seller: NamedUser;
+    photos: { url: string }[];
+  };
+  /** Pesan terakhir saja. */
+  messages: { kind: "TEXT" | "OFFER"; text: string | null; offerAmount: bigint | number | null }[];
+};
+
+export function describeLastMessage(message: ConversationRow["messages"][number] | undefined): string {
+  if (!message) return "Belum ada pesan";
+  if (message.kind === "OFFER" && message.offerAmount !== null) {
+    return `Tawaran Rp. ${priceToNumber(message.offerAmount).toLocaleString("id-ID")}`;
+  }
+  return message.text ?? "";
+}
+
+export function toConversationSummary(row: ConversationRow, viewerId: number): ConversationSummary {
+  const viewerIsSeller = row.listing.sellerId === viewerId;
+  return {
+    id: row.id,
+    partnerName: displayName(viewerIsSeller ? row.buyer : row.listing.seller),
+    listing: {
+      slug: row.listing.slug,
+      title: row.listing.title,
+      price: priceToNumber(row.listing.price),
+      photoUrl: row.listing.photos[0]?.url ?? null,
+      availability: row.listing.availability,
+    },
+    lastMessage: describeLastMessage(row.messages[0]),
+    lastMessageAt: row.lastMessageAt.toISOString(),
+    unread: viewerIsSeller ? row.sellerUnread : row.buyerUnread,
+  };
 }
