@@ -12,6 +12,7 @@ export async function GET(request: Request) {
     where: {
       id: { not: viewer.id },
       isActive: true,
+      role: { not: "ADMIN" },
       ...(query
         ? {
             OR: [

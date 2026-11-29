@@ -16,6 +16,10 @@ export type FeedComment = {
   authorTrustScore?: number;
   timeAgo: string;
   text: string;
+  gifUrl?: string;
+  isEdited: boolean;
+  likes: number;
+  likedByViewer?: boolean;
   mentions: FeedMention[];
   replies: FeedComment[];
 };
@@ -24,12 +28,15 @@ export type FeedPost = {
   id: string;
   authorId: number;
   authorName: string;
+  authorPhoto?: string | null;
   authorRole?: Role;
   authorType?: UserType | null;
   authorTrustScore?: number;
   authorMajor: string;
   timeAgo: string;
   text: string;
+  gifUrl?: string;
+  isEdited: boolean;
   hashtags: string[];
   mentions: FeedMention[];
   location?: { label: string; url?: string; latitude?: number; longitude?: number };

@@ -221,8 +221,7 @@ export function Composer({ user, events = [] }: ComposerProps) {
       if (imageInputRef.current) imageInputRef.current.value = "";
       if (audioInputRef.current) audioInputRef.current.value = "";
       setNotice("Postingan berhasil dikirim.");
-      window.setTimeout(closeComposer, 500);
-      window.location.reload();
+      window.setTimeout(closeComposer, 350);
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : "Gagal mengirim postingan, coba lagi");
     } finally {

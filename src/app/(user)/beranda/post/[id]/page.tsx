@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { ForumPostDetail } from "@/components/forum/forum-post-detail";
+import { ForumPostDetailLive } from "@/components/forum/forum-post-detail-live";
 import { requireRole } from "@/lib/auth/guards";
 import { getPostById } from "@/modules/forum/queries";
 
@@ -12,5 +12,5 @@ export default async function ForumPostPage({ params }: { params: Promise<{ id: 
   const post = await getPostById(postId);
   if (!post) notFound();
 
-  return <ForumPostDetail post={post} viewerRole={user.role} viewerId={user.id} />;
+  return <ForumPostDetailLive initialPost={post} viewerRole={user.role} viewerId={user.id} />;
 }

@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/auth/guards";
 import { ProfilePage } from "@/components/profile/profile-page";
 import { getPostsByAuthor, getLikedPostsByUser, getRepliesByAuthor } from "@/modules/forum/queries";
 import { getPublicGroupsByUser } from "@/modules/group/queries";
+import { getProfileRecommendations } from "@/modules/profile/queries";
 
 const VALID_TABS = ["threads", "liked", "replies", "groups"] as const;
 type Tab = (typeof VALID_TABS)[number];
@@ -15,15 +16,17 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
   const rawTab = params.tab ?? "threads";
   const tab: Tab = (VALID_TABS as readonly string[]).includes(rawTab) ? (rawTab as Tab) : "threads";
 
-  const [threads, liked, replies, groups] = await Promise.all([
+  const [threads, liked, replies, groups, recommendations] = await Promise.all([
     tab === "threads" ? getPostsByAuthor(user.id) : Promise.resolve([]),
     tab === "liked" ? getLikedPostsByUser(user.id) : Promise.resolve([]),
     tab === "replies" ? getRepliesByAuthor(user.id) : Promise.resolve([]),
     tab === "groups" ? getPublicGroupsByUser(user.id) : Promise.resolve([]),
+    getProfileRecommendations(user.id),
   ]);
 
   return (
     <ProfilePage
+      recommendations={recommendations}
       user={{
         id: user.id,
         username: user.username,

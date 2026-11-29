@@ -138,6 +138,13 @@
     background: var(--surface-search);
     color: var(--ink-muted);
     font-size: 14px;
+    transition: border-color var(--transition-fast), background var(--transition-fast), color var(--transition-fast);
+  }
+
+  .desktopSearch:hover {
+    border-color: var(--brand-soft);
+    background: var(--surface);
+    color: var(--ink);
   }
 
   .mobileSearch {

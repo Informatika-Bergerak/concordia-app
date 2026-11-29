@@ -94,6 +94,28 @@ export async function getReportSlugById(id: number): Promise<string | null> {
 
 // Daftar untuk panel verifikasi: hanya admin. Semua laporan termasuk Private, dengan
 // identitas pelapor dan penanda laporan dari dosen dan moderator.
+export async function getForumPostReports(): Promise<AdminReportItem[]> {
+  const user = await getCurrentUser();
+  if (!user || (user.role !== "MODERATOR" && user.role !== "ADMIN")) return [];
+
+  const rows = await prisma.report.findMany({
+    where: { category: "KONTEN_FORUM" },
+    orderBy: { createdAt: "desc" },
+    take: 200,
+    select: {
+      ...listSelect,
+      rejectionReason: true,
+      createdAt: true,
+      forumPostId: true,
+      forumPost: { select: { text: true, author: { select: { name: true, nickname: true } } } },
+      author: { select: { name: true, username: true, userType: true, role: true } },
+      _count: { select: { supports: true } },
+    },
+  });
+
+  return rows.map((row) => toAdminReportItem(row, user.id));
+}
+
 export async function getAdminReports(
   status?: ReportStatus,
   sort: "newest" | "support" = "newest",
@@ -112,6 +134,8 @@ export async function getAdminReports(
       ...listSelect,
       rejectionReason: true,
       createdAt: true,
+      forumPostId: true,
+      forumPost: { select: { text: true, author: { select: { name: true, nickname: true } } } },
       author: { select: { name: true, username: true, userType: true, role: true } },
       _count: { select: { supports: true } },
     },

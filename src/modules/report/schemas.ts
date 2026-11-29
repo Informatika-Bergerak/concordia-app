@@ -74,6 +74,19 @@ export const supportReportSchema = z.object({
   reportId: z.number().int().positive(),
 });
 
+export const forumPostReportSchema = z.object({
+  postId: z.number().int().positive(),
+  reason: z.enum([
+    "Konten tidak pantas",
+    "Spam atau promosi berlebihan",
+    "Penipuan",
+    "Pelecehan atau perundungan",
+    "Informasi menyesatkan",
+    "Pelanggaran lainnya",
+  ]),
+  details: z.string().trim().max(1000, "Keterangan maksimal 1000 karakter").optional(),
+});
+
 // Mengubah laporan. `photo`: tidak dikirim = foto tetap, null = hapus foto, objek = ganti foto.
 export const updateReportInputSchema = createReportInputSchema.extend({
   reportId: z.number().int().positive(),

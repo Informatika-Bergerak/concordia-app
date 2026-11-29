@@ -16,6 +16,13 @@ function detectMime(b: Buffer): string | null {
     return "image/webp";
   }
 
+  if (
+    b.length >= 6 &&
+    (b.toString("ascii", 0, 6) === "GIF87a" || b.toString("ascii", 0, 6) === "GIF89a")
+  ) {
+    return "image/gif";
+  }
+
   if (b.length >= 5 && b.toString("ascii", 0, 5) === "%PDF-") return "application/pdf";
 
   if (b.length >= 3 && b.toString("ascii", 0, 3) === "ID3") return "audio/mpeg";

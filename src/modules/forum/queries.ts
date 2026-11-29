@@ -21,9 +21,13 @@ type CommentRow = {
   parentId: number | null;
   authorId: number;
   text: string;
+  gifUrl: string | null;
+  isEdited: boolean;
   createdAt: Date;
   author: { name: string; nickname: string | null; role: FeedPost["authorRole"]; userType: FeedPost["authorType"]; trustScore: number };
   mentions: { userId: number; user: { name: string; nickname: string | null; username: string } }[];
+  _count: { likes: number };
+  likes: { id: number }[];
 };
 
 function mapComment(comment: CommentRow): FeedPost["comments"][number] {
@@ -37,6 +41,10 @@ function mapComment(comment: CommentRow): FeedPost["comments"][number] {
     authorTrustScore: comment.author.trustScore,
     timeAgo: timeAgo(comment.createdAt),
     text: comment.text,
+    gifUrl: comment.gifUrl ?? undefined,
+    isEdited: comment.isEdited,
+    likes: comment._count.likes,
+    likedByViewer: comment.likes.length > 0,
     mentions: comment.mentions.map((mention) => ({
       userId: mention.userId,
       name: getDisplayName(mention.user.nickname, mention.user.name),
@@ -50,6 +58,7 @@ function mapPost(post: {
   id: number;
   authorId: number;
   text: string;
+  isEdited: boolean;
   mentions: { userId: number; user: { name: string; nickname: string | null; username: string } }[];
   locationLabel: string | null;
   locationUrl: string | null;
@@ -62,7 +71,7 @@ function mapPost(post: {
   eventUrl: string | null;
   poll: { id: number; question: string; options: { id: number; text: string; _count: { votes: number } }[] } | null;
   createdAt: Date;
-  author: { name: string; nickname: string | null; role: FeedPost["authorRole"]; userType: FeedPost["authorType"]; trustScore: number; jurusan: string | null };
+  author: { name: string; nickname: string | null; role: FeedPost["authorRole"]; userType: FeedPost["authorType"]; trustScore: number; jurusan: string | null; fotoProfil: string | null };
   images: { url: string }[];
   audios: { url: string }[];
   _count: { likes: number; comments: number };
@@ -73,12 +82,14 @@ function mapPost(post: {
     id: String(post.id),
     authorId: post.authorId,
     authorName: getDisplayName(post.author.nickname, post.author.name),
+    authorPhoto: post.author.fotoProfil,
     authorRole: post.author.role,
     authorType: post.author.userType,
     authorTrustScore: post.author.trustScore,
     authorMajor: post.author.jurusan ?? "ConCordia",
     timeAgo: timeAgo(post.createdAt),
     text: post.text,
+    isEdited: post.isEdited,
     hashtags: parseHashtags(post.text).map((hashtag) => hashtag.value),
     mentions: post.mentions.map((mention) => ({
       userId: mention.userId,
@@ -107,56 +118,64 @@ function mapPost(post: {
   };
 }
 
-const postSelect = {
-  id: true,
-  authorId: true,
-  text: true,
-  mentions: {
-    select: { userId: true, user: { select: { name: true, nickname: true, username: true } } },
-    orderBy: { id: "asc" as const },
-  },
-  locationLabel: true,
-  locationUrl: true,
-  latitude: true,
-  longitude: true,
-  eventTitle: true,
-  eventDate: true,
-  eventTime: true,
-  eventLocation: true,
-  eventUrl: true,
-  poll: {
-    select: {
-      id: true,
-      question: true,
-      options: { select: { id: true, text: true, _count: { select: { votes: true } } }, orderBy: { id: "asc" as const } },
+function buildPostSelect(viewerId: number) {
+  return {
+    id: true,
+    authorId: true,
+    text: true,
+    isEdited: true,
+    mentions: {
+      select: { userId: true, user: { select: { name: true, nickname: true, username: true } } },
+      orderBy: { id: "asc" as const },
     },
-  },
-  createdAt: true,
-  author: { select: { name: true, nickname: true, role: true, userType: true, trustScore: true, jurusan: true } },
-  images: { select: { url: true }, orderBy: { id: "asc" as const }, take: 1 },
-  audios: { select: { url: true }, orderBy: { id: "asc" as const }, take: 1 },
-  _count: { select: { likes: true, comments: true } },
-  comments: {
-    orderBy: { createdAt: "asc" as const },
-    take: 20,
-    select: {
-      id: true,
-      parentId: true,
-      authorId: true,
-      text: true,
-      createdAt: true,
-      author: { select: { name: true, nickname: true, role: true, userType: true, trustScore: true } },
-      mentions: { select: { userId: true, user: { select: { name: true, nickname: true, username: true } } } },
+    locationLabel: true,
+    locationUrl: true,
+    latitude: true,
+    longitude: true,
+    eventTitle: true,
+    eventDate: true,
+    eventTime: true,
+    eventLocation: true,
+    eventUrl: true,
+    poll: {
+      select: {
+        id: true,
+        question: true,
+        options: { select: { id: true, text: true, _count: { select: { votes: true } } }, orderBy: { id: "asc" as const } },
+      },
     },
-  },
-} as const;
+    createdAt: true,
+    author: { select: { name: true, nickname: true, role: true, userType: true, trustScore: true, jurusan: true, fotoProfil: true } },
+    images: { select: { url: true }, orderBy: { id: "asc" as const }, take: 1 },
+    audios: { select: { url: true }, orderBy: { id: "asc" as const }, take: 1 },
+    _count: { select: { likes: true, comments: true } },
+    likes: { where: { userId: viewerId }, select: { id: true }, take: 1 },
+    comments: {
+      orderBy: { createdAt: "asc" as const },
+      take: 200,
+      select: {
+        id: true,
+        parentId: true,
+        authorId: true,
+        text: true,
+        gifUrl: true,
+        isEdited: true,
+        createdAt: true,
+        author: { select: { name: true, nickname: true, role: true, userType: true, trustScore: true } },
+        mentions: { select: { userId: true, user: { select: { name: true, nickname: true, username: true } } } },
+        _count: { select: { likes: true } },
+        likes: { where: { userId: viewerId }, select: { id: true }, take: 1 },
+      },
+    },
+  };
+}
 
 export async function getFeed(): Promise<FeedPost[]> {
   const user = await getCurrentUser();
   if (!user) return [];
   const rows = await prisma.forumPost.findMany({
     where: {}, orderBy: { createdAt: "desc" }, take: 100,
-    select: { ...postSelect, likes: { where: { userId: user.id }, select: { id: true }, take: 1 } },
+    select: buildPostSelect(user.id),
   });
   return rows.map(mapPost);
 }
@@ -170,7 +189,7 @@ export async function searchPosts(query: string): Promise<FeedPost[]> {
   const rows = await prisma.forumPost.findMany({
     where: hashtag ? { text: { contains: `#${hashtag}`, mode: "insensitive" } } : { text: { contains: normalized, mode: "insensitive" } },
     orderBy: { createdAt: "desc" }, take: 50,
-    select: { ...postSelect, likes: { where: { userId: user.id }, select: { id: true }, take: 1 } },
+    select: buildPostSelect(user.id),
   });
   return rows.map(mapPost);
 }
@@ -180,7 +199,7 @@ export async function getLikedPosts(): Promise<FeedPost[]> {
   if (!user) return [];
   const rows = await prisma.forumPost.findMany({
     where: { likes: { some: { userId: user.id } } }, orderBy: { createdAt: "desc" }, take: 100,
-    select: { ...postSelect, likes: { where: { userId: user.id }, select: { id: true }, take: 1 } },
+    select: buildPostSelect(user.id),
   });
   return rows.map(mapPost);
 }
@@ -192,7 +211,7 @@ export async function getPostsByAuthor(authorId: number): Promise<FeedPost[]> {
     where: { authorId },
     orderBy: { createdAt: "desc" },
     take: 100,
-    select: { ...postSelect, likes: { where: { userId: viewer.id }, select: { id: true }, take: 1 } },
+    select: buildPostSelect(viewer.id),
   });
   return rows.map(mapPost);
 }
@@ -204,12 +223,12 @@ export async function getLikedPostsByUser(userId: number): Promise<FeedPost[]> {
     where: { likes: { some: { userId } } },
     orderBy: { createdAt: "desc" },
     take: 100,
-    select: { ...postSelect, likes: { where: { userId: viewer.id }, select: { id: true }, take: 1 } },
+    select: buildPostSelect(viewer.id),
   });
   return rows.map(mapPost);
 }
 
-export async function getRepliesByAuthor(authorId: number): Promise<{ id: number; postId: number; text: string; createdAt: Date; post: { id: number; text: string; author: { name: string; nickname: string | null } } }[]> {
+export async function getRepliesByAuthor(authorId: number): Promise<{ id: number; postId: number; text: string; gifUrl: string | null; createdAt: Date; post: { id: number; text: string; author: { name: string; nickname: string | null } } }[]> {
   const viewer = await getCurrentUser();
   if (!viewer) return [];
   return prisma.forumComment.findMany({
@@ -220,6 +239,7 @@ export async function getRepliesByAuthor(authorId: number): Promise<{ id: number
       id: true,
       postId: true,
       text: true,
+      gifUrl: true,
       createdAt: true,
       post: { select: { id: true, text: true, author: { select: { name: true, nickname: true } } } },
     },
@@ -230,7 +250,16 @@ export async function getPostById(postId: number): Promise<FeedPost | null> {
   const user = await getCurrentUser();
   if (!user) return null;
   const post = await prisma.forumPost.findUnique({
-    where: { id: postId }, select: { ...postSelect, likes: { where: { userId: user.id }, select: { id: true }, take: 1 } },
+    where: { id: postId }, select: buildPostSelect(user.id),
+  });
+  return post ? mapPost(post) : null;
+}
+
+/** Fetch a post shaped for WebSocket broadcast with viewer-neutral like state. */
+export async function getPostByIdForBroadcast(postId: number): Promise<FeedPost | null> {
+  const post = await prisma.forumPost.findUnique({
+    where: { id: postId },
+    select: buildPostSelect(-1),
   });
   return post ? mapPost(post) : null;
 }

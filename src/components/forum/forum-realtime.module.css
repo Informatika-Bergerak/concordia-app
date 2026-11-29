@@ -1,0 +1,69 @@
+.newPostsBanner {
+  position: sticky;
+  top: 10px;
+  z-index: 12;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--brand-gradient);
+  color: #ffffff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(184, 14, 14, 0.28);
+  transition: transform var(--transition-fast), filter var(--transition-fast);
+}
+
+.newPostsBanner:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.newPostsBanner:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 2px;
+}
+
+.deletedCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 28px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  color: var(--ink);
+}
+
+.deletedCard p {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 14px;
+}
+
+.backHomeLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: var(--brand-primary);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .newPostsBanner {
+    transition: none;
+  }
+}

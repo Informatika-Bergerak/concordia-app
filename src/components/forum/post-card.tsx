@@ -10,6 +10,8 @@ import { PostLikeButton } from "./post-like-button";
 import { PostComments } from "./post-comments";
 import { PostShareButton } from "./post-share-button";
 import { DeletePostButton } from "./delete-post-button";
+import { EditPostButton } from "./edit-post-button";
+import { ReportPostButton } from "./report-post-button";
 import styles from "./post-card.module.css";
 
 function renderPostText(text: string) {
@@ -20,29 +22,47 @@ function renderPostText(text: string) {
   ) : <span key={`text-${index}`}>{part.text}</span>);
 }
 
-export function PostCard({ post, viewerRole, viewerId }: { post: FeedPost; viewerRole?: Role; viewerId?: number }) {
+export function PostCard({
+  post,
+  viewerRole,
+  viewerId,
+  previewCommentLimit,
+}: {
+  post: FeedPost;
+  viewerRole?: Role;
+  viewerId?: number;
+  previewCommentLimit?: number;
+}) {
   const canDelete = viewerId === post.authorId || viewerRole === "MODERATOR" || viewerRole === "ADMIN";
+  const canEdit = viewerId === post.authorId;
 
   return (
     <article className={styles.card}>
       <header className={styles.head}>
-        <Avatar name={post.authorName} size={42} />
-        <div className={styles.who}>
+        <Link href={`/profil/${post.authorId}`} className={styles.authorLink} aria-label={`Lihat profil ${post.authorName}`}>
+          <Avatar name={post.authorName} size={42} />
+          <div className={styles.who}>
           <div className={styles.authorName}>
             <strong>{post.authorName}</strong>
             <TrustLevelBadge role={post.authorRole ?? "USER"} trustScore={post.authorTrustScore ?? 0} />
             <RoleBadge role={post.authorRole ?? "USER"} userType={post.authorType} />
           </div>
           <span>{post.authorMajor}</span>
-          <span className={styles.time}>{post.timeAgo}</span>
-        </div>
-        {canDelete ? (
+            <span className={styles.time}>{post.timeAgo}{post.isEdited && <span className={styles.editedBadge}> (diedit)</span>}</span>
+          </div>
+        </Link>
+        {(canDelete || canEdit) ? (
           <details className={styles.moreMenu}>
             <summary className={styles.more} aria-label="Opsi postingan"><MoreVertical size={18} /></summary>
-            <DeletePostButton postId={Number(post.id)} />
+            {canEdit && <EditPostButton postId={Number(post.id)} currentText={post.text} />}
+            {canDelete && <DeletePostButton postId={Number(post.id)} />}
+            {viewerId !== post.authorId && <ReportPostButton postId={Number(post.id)} />}
           </details>
         ) : (
-          <button type="button" className={styles.more} aria-label="Opsi postingan"><MoreVertical size={18} /></button>
+          <details className={styles.moreMenu}>
+            <summary className={styles.more} aria-label="Opsi postingan"><MoreVertical size={18} /></summary>
+            <ReportPostButton postId={Number(post.id)} />
+          </details>
         )}
       </header>
 
@@ -50,7 +70,11 @@ export function PostCard({ post, viewerRole, viewerId }: { post: FeedPost; viewe
       {post.mentions.length > 0 && (
         <div className={styles.taggedPeople}>
           <span className={styles.mentionList}>
-            {post.mentions.map((mention) => <span className={styles.mention} key={mention.userId}>@{mention.name}</span>)}
+            {post.mentions.map((mention) => (
+              <Link className={styles.mention} href={`/profil/${mention.userId}`} key={mention.userId}>
+                @{mention.name}
+              </Link>
+            ))}
           </span>
         </div>
       )}
@@ -97,6 +121,7 @@ export function PostCard({ post, viewerRole, viewerId }: { post: FeedPost; viewe
         initialCount={post.commentCount}
         viewerId={viewerId}
         viewerRole={viewerRole}
+        previewLimit={previewCommentLimit}
       />
     </article>
   );

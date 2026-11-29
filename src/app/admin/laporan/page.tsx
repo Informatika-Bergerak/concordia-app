@@ -23,6 +23,7 @@ function AdminReportCard({ r }: { r: AdminReportItem }) {
         <div className={styles.adminTitleBlock}>
           <div className={styles.adminTags}>
             <span className={styles.category}>{CATEGORY_LABELS[r.category]}</span>
+            {r.forumPostId !== null && <span className={styles.lecturerTag}>Konten forum</span>}
             {r.fromLecturer && <span className={styles.lecturerTag}>Laporan dari dosen</span>}
             {r.fromModerator && <span className={styles.lecturerTag}>Laporan dari moderator</span>}
             {r.visibility === "ANONYMOUS" && <span className={styles.anonTag}>Anonymous ke publik</span>}
@@ -44,6 +45,7 @@ function AdminReportCard({ r }: { r: AdminReportItem }) {
           <p className={styles.adminDesc}>{r.description}</p>
 
           {r.groupName && <p className={styles.adminDesc}><strong>Grup yang dilaporkan:</strong> {r.groupName}</p>}
+          {r.forumPostId !== null && <p className={styles.adminDesc}><strong>Postingan yang dilaporkan:</strong> {r.forumPostText ?? "Postingan sudah dihapus"} {r.forumPostId && <Link href={`/beranda/post/${r.forumPostId}`} className={styles.cardLink}>Lihat postingan</Link>}</p>}
           {r.status === "REJECTED" && r.rejectionReason && (
             <p className={styles.reason}><strong>Alasan penolakan:</strong> {r.rejectionReason}</p>
           )}

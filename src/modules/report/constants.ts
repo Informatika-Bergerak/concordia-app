@@ -9,6 +9,7 @@ export const CATEGORY_LABELS: Record<ReportCategory, string> = {
   LAINNYA: "Lainnya",
   LAPORAN_GRUP: "Laporan Grup",
   LAPORAN_EVENT: "Laporan Event",
+  KONTEN_FORUM: "Konten Forum",
 };
 
 // Label mengikuti desain Figma. Samakan dengan Adrian bila istilah status berubah.

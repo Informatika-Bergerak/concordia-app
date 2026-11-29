@@ -64,10 +64,51 @@ export const forumAudioSchema = audioSchema;
 export const postIdSchema = z.object({ postId: z.number().int().positive() });
 export const commentIdSchema = z.object({ commentId: z.number().int().positive() });
 
+export const editPostSchema = z.object({
+  postId: z.number().int().positive(),
+  text: z.string().trim().min(1, "Postingan tidak boleh kosong.").max(2000),
+});
+
+export const editCommentSchema = z.object({
+  commentId: z.number().int().positive(),
+  text: z.string().trim().max(500),
+});
+
+const GIPHY_URL_PATTERN = /^https:\/\/([a-z0-9-]+\.)?giphy\.com\//i;
+
+const giphyCommentGifSchema = z.object({
+  provider: z.literal("giphy"),
+  id: z.string().trim().min(1).max(100),
+  url: z.string().url().max(500).refine((url) => GIPHY_URL_PATTERN.test(url), "URL GIF Giphy tidak valid"),
+  title: z.string().trim().max(200).optional(),
+  width: z.number().int().positive().optional(),
+  height: z.number().int().positive().optional(),
+});
+
+const uploadedCommentGifSchema = z.object({
+  url: z.string().url(),
+  publicId: z.string().regex(/^concordia\/forumComments\/[A-Za-z0-9-]+$/, "GIF komentar tidak valid"),
+  format: z.string().max(20).optional(),
+  bytes: z.number().int().positive().max(4 * 1024 * 1024).optional(),
+  width: z.number().int().positive().optional(),
+  height: z.number().int().positive().optional(),
+}).refine((media) => media.url.includes(media.publicId), "GIF komentar tidak valid");
+
+const commentGifSchema = z.union([giphyCommentGifSchema, uploadedCommentGifSchema]);
+
 export const createCommentSchema = postIdSchema.extend({
-  text: z.string().trim().min(1, "Komentar tidak boleh kosong.").max(500),
+  text: z.string().trim().max(500).default(""),
   parentId: z.number().int().positive().nullable().optional(),
   mentionUserIds: z.array(z.number().int().positive()).max(10).default([]),
+  gif: commentGifSchema.nullish(),
+}).superRefine((value, ctx) => {
+  if (!value.text && !value.gif) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["text"],
+      message: "Komentar atau GIF tidak boleh kosong.",
+    });
+  }
 });
 
 export type CreatePostInput = z.infer<typeof createPostSchema>;
