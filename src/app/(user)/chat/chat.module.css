@@ -61,7 +61,7 @@
 }
 
 @media (min-width: 1024px) {
-  .chat { max-width: 680px; }
+  .chat { max-width: 100%; }
   .groupGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .fab { right: 48px; }
 }

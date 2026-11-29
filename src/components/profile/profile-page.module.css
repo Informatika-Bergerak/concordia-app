@@ -108,9 +108,84 @@
 .tabActive:focus-visible { outline: 3px solid #c90008; outline-offset: 2px; }
 
 @media (min-width: 768px) {
-  .page { max-width: 640px; margin: 0 auto; }
-  .cover { height: 240px; }
+  .page { max-width: var(--content-max); margin: 0 auto; }
+  .cover { height: 240px; margin: 0; border-radius: var(--radius-card) var(--radius-card) 0 0; }
+  .profileCard { border-radius: var(--radius-card); }
   .profileBody { padding-left: 28px; padding-right: 28px; }
+}
+
+@media (min-width: 1024px) {
+  .page { max-width: 100%; margin: 0; }
+  .header {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    border-radius: var(--radius-card) var(--radius-card) 0 0;
+    margin-bottom: 0;
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line);
+  }
+  .profileCard {
+    border-radius: 0 0 var(--radius-card) var(--radius-card);
+    box-shadow: var(--shadow-card);
+    overflow: hidden;
+  }
+  .cover { height: 260px; margin: 0; border-radius: 0; }
+  .profileBody {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas:
+      "top top"
+      "ident trust";
+    gap: 12px 32px;
+    align-items: start;
+    padding: 0 32px 28px;
+  }
+  .profileTopRow {
+    grid-area: top;
+    min-height: 110px;
+  }
+  .avatar { width: 160px; height: 160px; top: -80px; }
+  .identity {
+    grid-area: ident;
+  }
+  .identity h1 { font-size: 28px; }
+  .trustSection {
+    grid-area: trust;
+    margin-top: 0;
+    padding: 18px 20px;
+    background: var(--surface-muted);
+    border-radius: var(--radius-card);
+    border: 1px solid var(--line);
+  }
+  .tabs {
+    border-radius: 0;
+    background: var(--surface);
+  }
+  .postList {
+    padding: 20px;
+    gap: 16px;
+  }
+  .groupList {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    padding: 16px 20px;
+  }
+  .groupItem {
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+  }
+  .replyList {
+    padding: 8px 16px;
+  }
+  .replyItem {
+    border-radius: var(--radius-field);
+  }
+  .replyItem:hover {
+    background: var(--surface-muted);
+  }
 }
 
 @media (max-width: 380px) {

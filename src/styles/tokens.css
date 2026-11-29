@@ -31,7 +31,9 @@
   /* Layout widths */
   --content-max: 720px;
   --sidebar-width: 280px;
+  --right-sidebar-width: 340px;
   --desktop-content-max: 680px;
+  --shell-max: 1280px;
 
   /* Touch target */
   --touch-min: 44px;

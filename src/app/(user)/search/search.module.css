@@ -952,6 +952,12 @@
   }
 }
 
+@media (min-width: 1024px) {
+  .page {
+    max-width: 100%;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .spinner {
     animation: none;
