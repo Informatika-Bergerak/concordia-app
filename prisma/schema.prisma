@@ -100,6 +100,11 @@ model User {
 
   reports       Report[]
   reportSupports ReportSupport[]
+  listings       Listing[]
+  listingSaves   ListingSave[]
+  listingComments ListingComment[]
+  listingConversations ListingConversation[] @relation("ListingConversationBuyer")
+  listingMessages ListingMessage[]
   createdGroups Group[] @relation("GroupCreator")
   groupMemberships GroupMember[] @relation("GroupMembershipUser")
   groupJoinRequests GroupJoinRequest[] @relation("GroupJoinRequestUser")
@@ -612,4 +617,149 @@ model EventInterest {
 
   @@id([eventId, userId])
   @@index([userId])
+}
+
+// ── Marketplace (Forum Jual Beli) ───────────────────────────
+
+enum ListingCategory {
+  BOOKS
+  ELECTRONICS
+  FASHION
+  VEHICLES
+  BOARDING_HOUSE
+  SERVICES
+  FOOD
+  OTHER
+}
+
+enum ListingCondition {
+  NEW
+  USED
+}
+
+enum ListingAvailability {
+  AVAILABLE
+  LIMITED
+  SOLD
+}
+
+model Listing {
+  id            Int                 @id @default(autoincrement())
+  // Alamat halaman tawaran (/marketplace/<slug>); judul + akhiran acak, tidak berubah saat judul diedit.
+  slug          String              @unique
+  title         String
+  description   String
+  // Rupiah utuh. BigInt karena batas harga aplikasi (100 miliar) melebihi batas Int 32-bit PostgreSQL (2,1 miliar).
+  price         BigInt
+  category      ListingCategory
+  condition     ListingCondition
+  availability  ListingAvailability @default(AVAILABLE)
+  location      String
+  // Preferensi penjualan; minimal salah satu harus true (dijaga constraint di database).
+  allowCod      Boolean             @default(true)
+  allowShipping Boolean             @default(false)
+  // false = dinonaktifkan penjual: tidak tampil di daftar umum, tetap ada di Menu Jual.
+  isActive      Boolean             @default(true)
+  // Jumlah kunjungan halaman detail oleh pengguna selain penjual (seumur tawaran).
+  viewCount     Int                 @default(0)
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  sellerId Int
+  seller   User @relation(fields: [sellerId], references: [id], onDelete: Restrict)
+
+  photos        ListingPhoto[]
+  saves         ListingSave[]
+  comments      ListingComment[]
+  conversations ListingConversation[]
+
+  @@index([sellerId])
+  @@index([isActive, createdAt])
+  @@index([category])
+}
+
+model ListingPhoto {
+  id        Int      @id @default(autoincrement())
+  listingId Int
+  listing   Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  url       String
+  publicId  String   @unique
+  format    String?
+  bytes     Int?
+  width     Int?
+  height    Int?
+  createdAt DateTime @default(now())
+
+  @@index([listingId])
+}
+
+// Tawaran yang disimpan pengguna (tombol Simpan).
+model ListingSave {
+  listingId Int
+  listing   Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([listingId, userId])
+  @@index([userId, createdAt])
+}
+
+// Komentar publik pada halaman tawaran. `parentId` terisi untuk balasan (satu tingkat).
+model ListingComment {
+  id        Int              @id @default(autoincrement())
+  listingId Int
+  listing   Listing          @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  authorId  Int
+  author    User             @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parentId  Int?
+  parent    ListingComment?  @relation("ListingCommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies   ListingComment[] @relation("ListingCommentReplies")
+  text      String
+  createdAt DateTime         @default(now())
+
+  @@index([listingId, createdAt])
+  @@index([parentId])
+}
+
+enum ListingMessageKind {
+  TEXT
+  OFFER
+}
+
+// Satu percakapan per pasangan (tawaran, pembeli); penjual selalu penjual tawaran tersebut.
+model ListingConversation {
+  id            Int       @id @default(autoincrement())
+  listingId     Int
+  listing       Listing   @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  buyerId       Int
+  buyer         User      @relation("ListingConversationBuyer", fields: [buyerId], references: [id], onDelete: Cascade)
+  createdAt     DateTime  @default(now())
+  // Waktu pesan terakhir; dipakai mengurutkan daftar percakapan.
+  lastMessageAt DateTime  @default(now())
+  // Jumlah pesan yang belum dibuka tiap pihak; bertambah saat lawan bicara mengirim, nol saat percakapan dibuka.
+  buyerUnread   Int       @default(0)
+  sellerUnread  Int       @default(0)
+
+  messages ListingMessage[]
+
+  @@unique([listingId, buyerId])
+  @@index([buyerId, lastMessageAt])
+  @@index([listingId, lastMessageAt])
+}
+
+model ListingMessage {
+  id             Int                 @id @default(autoincrement())
+  conversationId Int
+  conversation   ListingConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId       Int
+  sender         User                @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  kind           ListingMessageKind  @default(TEXT)
+  text           String?
+  // Rupiah utuh; hanya untuk kind OFFER. BigInt mengikuti Listing.price.
+  offerAmount    BigInt?
+  createdAt      DateTime            @default(now())
+
+  @@index([conversationId, createdAt])
+  @@index([senderId, kind])
 }

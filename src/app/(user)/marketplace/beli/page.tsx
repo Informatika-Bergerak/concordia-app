@@ -1,10 +1,11 @@
 import { requireRole } from "@/lib/auth/guards";
 import { BuyMenu } from "@/components/marketplace/buy-menu";
-import { getMockOffers, getMockSaved } from "@/modules/marketplace/mock-data";
-import { getBuyerNotifications } from "@/modules/marketplace/seller-mock-data";
+import { getBuyerDashboard } from "@/modules/marketplace/queries";
+
+export const metadata = { title: "Menu Beli" };
 
 export default async function BuyMenuPage() {
-  await requireRole(["USER", "MODERATOR"]);
-  // TODO: ganti dengan data milik pengguna dari database.
-  return <BuyMenu offers={getMockOffers()} saved={getMockSaved()} notifications={getBuyerNotifications()} />;
+  const { user } = await requireRole(["USER", "MODERATOR"]);
+  const { offers, saved, conversations } = await getBuyerDashboard(user.id);
+  return <BuyMenu offers={offers} saved={saved} conversations={conversations} />;
 }

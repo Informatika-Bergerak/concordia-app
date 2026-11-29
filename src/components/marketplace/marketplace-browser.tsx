@@ -1,57 +1,68 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Filter, Plus, Search, ShoppingCart } from "lucide-react";
-import { CATEGORY_OPTIONS, CONDITION_OPTIONS } from "@/modules/marketplace/constants";
+import { CATEGORY_OPTIONS, CONDITION_OPTIONS, LISTING_PAGE_SIZE } from "@/modules/marketplace/constants";
+import { buildListingSearch, hasActiveFilters, type ListingFilters } from "@/modules/marketplace/filters";
 import { parseDigits } from "@/modules/marketplace/format";
-import type { ListingCategory, ListingCondition, ListingSummary } from "@/modules/marketplace/types";
+import type { ListingSummary } from "@/modules/marketplace/types";
 import { ListingCard } from "./listing-card";
 import styles from "./marketplace.module.css";
 
-type Filters = {
-  category: ListingCategory | "ALL";
-  condition: ListingCondition | "ALL";
-  min: string;
-  max: string;
+type Props = {
+  listings: ListingSummary[];
+  filters: ListingFilters;
+  hasMore: boolean;
 };
 
-const EMPTY_FILTERS: Filters = { category: "ALL", condition: "ALL", min: "", max: "" };
-
-export function MarketplaceBrowser({ listings }: { listings: ListingSummary[] }) {
-  const [query, setQuery] = useState("");
-  const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
+export function MarketplaceBrowser({ listings, filters, hasMore }: Props) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  // Isian yang belum diterapkan; alamat (filters dari server) tetap satu-satunya sumber kebenaran.
+  const [query, setQuery] = useState(filters.q);
+  const [condition, setCondition] = useState(filters.condition ?? "");
+  const [min, setMin] = useState(filters.min?.toString() ?? "");
+  const [max, setMax] = useState(filters.max?.toString() ?? "");
   const [panelOpen, setPanelOpen] = useState(false);
 
-  const activeFilterCount =
-    (filters.category !== "ALL" ? 1 : 0) +
-    (filters.condition !== "ALL" ? 1 : 0) +
-    (filters.min !== "" ? 1 : 0) +
-    (filters.max !== "" ? 1 : 0);
-  const isFiltering = query.trim() !== "" || activeFilterCount > 0;
+  const panelFilterCount = (filters.condition ? 1 : 0) + (filters.min !== null ? 1 : 0) + (filters.max !== null ? 1 : 0);
+  const filtering = hasActiveFilters(filters);
 
-  const visible = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const min = parseDigits(filters.min);
-    const max = parseDigits(filters.max);
-    return listings.filter(
-      (item) =>
-        (q === "" || item.title.toLowerCase().includes(q) || item.location.toLowerCase().includes(q)) &&
-        (filters.category === "ALL" || item.category === filters.category) &&
-        (filters.condition === "ALL" || item.condition === filters.condition) &&
-        (min === null || item.price >= min) &&
-        (max === null || item.price <= max),
-    );
-  }, [listings, query, filters]);
+  function go(next: Partial<ListingFilters>) {
+    const target = `/marketplace${buildListingSearch({ ...filters, limit: LISTING_PAGE_SIZE, ...next })}`;
+    startTransition(() => router.push(target, { scroll: false }));
+  }
 
-  function updateFilter<K extends keyof Filters>(key: K, value: Filters[K]) {
-    setFilters((prev) => ({ ...prev, [key]: value }));
+  function applyPanel() {
+    go({
+      q: query,
+      condition: CONDITION_OPTIONS.find((o) => o.value === condition)?.value ?? null,
+      min: parseDigits(min),
+      max: parseDigits(max),
+    });
+  }
+
+  function resetAll() {
+    setQuery("");
+    setCondition("");
+    setMin("");
+    setMax("");
+    startTransition(() => router.push("/marketplace", { scroll: false }));
   }
 
   return (
     <>
       <div className={styles.page}>
-        <form className={styles.searchBar} role="search" onSubmit={(event) => event.preventDefault()}>
+        <form
+          className={styles.searchBar}
+          role="search"
+          onSubmit={(event) => {
+            event.preventDefault();
+            go({ q: query });
+          }}
+        >
           <label className={styles.searchField}>
             <Search size={18} aria-hidden="true" />
             <input
@@ -60,6 +71,7 @@ export function MarketplaceBrowser({ listings }: { listings: ListingSummary[] })
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Telusuri market place"
               aria-label="Telusuri market place"
+              maxLength={100}
             />
           </label>
           <button type="submit" className={styles.iconBtn} aria-label="Cari">
@@ -68,7 +80,7 @@ export function MarketplaceBrowser({ listings }: { listings: ListingSummary[] })
           <button
             type="button"
             className={styles.iconBtn}
-            aria-label={activeFilterCount > 0 ? `Filter, ${activeFilterCount} aktif` : "Filter"}
+            aria-label={panelFilterCount > 0 ? `Filter, ${panelFilterCount} aktif` : "Filter"}
             aria-expanded={panelOpen}
             aria-controls="marketplace-filter"
             onClick={() => setPanelOpen((open) => !open)}
@@ -77,52 +89,86 @@ export function MarketplaceBrowser({ listings }: { listings: ListingSummary[] })
           </button>
         </form>
 
+        <div className={styles.chipRow} role="group" aria-label="Kategori">
+          <button type="button" className={`${styles.chip} ${filters.category === null ? styles.chipActive : ""}`} aria-pressed={filters.category === null} onClick={() => go({ category: null })}>
+            Semua
+          </button>
+          {CATEGORY_OPTIONS.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              className={`${styles.chip} ${filters.category === option.value ? styles.chipActive : ""}`}
+              aria-pressed={filters.category === option.value}
+              onClick={() => go({ category: filters.category === option.value ? null : option.value })}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+
         {panelOpen && (
           <div id="marketplace-filter" className={styles.filterPanel}>
             <label className={styles.filterField}>
-              <span>Kategori</span>
-              <select className={styles.select} value={filters.category} onChange={(event) => updateFilter("category", event.target.value as Filters["category"])}>
-                <option value="ALL">Semua kategori</option>
-                {CATEGORY_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>{option.label}</option>
-                ))}
-              </select>
-            </label>
-            <label className={styles.filterField}>
               <span>Kondisi</span>
-              <select className={styles.select} value={filters.condition} onChange={(event) => updateFilter("condition", event.target.value as Filters["condition"])}>
-                <option value="ALL">Semua kondisi</option>
+              <select className={styles.select} value={condition} onChange={(event) => setCondition(event.target.value as typeof condition)}>
+                <option value="">Semua kondisi</option>
                 {CONDITION_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>{option.label}</option>
                 ))}
               </select>
             </label>
+            <span />
             <label className={styles.filterField}>
               <span>Harga minimum</span>
-              <input className={styles.input} inputMode="numeric" placeholder="Rp. 0" value={filters.min} onChange={(event) => updateFilter("min", event.target.value.replace(/\D/g, ""))} />
+              <input className={styles.input} inputMode="numeric" placeholder="Rp. 0" value={min} onChange={(event) => setMin(event.target.value.replace(/\D/g, ""))} />
             </label>
             <label className={styles.filterField}>
               <span>Harga maksimum</span>
-              <input className={styles.input} inputMode="numeric" placeholder="Tanpa batas" value={filters.max} onChange={(event) => updateFilter("max", event.target.value.replace(/\D/g, ""))} />
+              <input className={styles.input} inputMode="numeric" placeholder="Tanpa batas" value={max} onChange={(event) => setMax(event.target.value.replace(/\D/g, ""))} />
             </label>
-            <button type="button" className={styles.linkBtn} onClick={() => setFilters(EMPTY_FILTERS)} disabled={activeFilterCount === 0}>
-              Reset filter
-            </button>
+            <div className={styles.filterActions}>
+              <button type="button" className={styles.linkBtn} onClick={resetAll} disabled={!filtering}>
+                Reset filter
+              </button>
+              <button type="button" className={styles.smallPrimaryBtn} onClick={applyPanel}>
+                Terapkan
+              </button>
+            </div>
           </div>
         )}
 
-        <h1 className={styles.sectionTitle}>{isFiltering ? `Hasil penelusuran (${visible.length})` : "Rekomendasi Hari Ini"}</h1>
+        <h1 className={styles.sectionTitle} aria-live="polite">
+          {filtering ? `Hasil penelusuran (${listings.length}${hasMore ? "+" : ""})` : "Rekomendasi Hari Ini"}
+          {pending ? " …" : ""}
+        </h1>
 
-        {visible.length === 0 ? (
-          <p className={styles.empty}>Tidak ada penawaran yang cocok. Ubah kata kunci atau filter.</p>
+        {listings.length === 0 ? (
+          filtering ? (
+            <p className={styles.empty}>
+              Tidak ada penawaran yang cocok. Ubah kata kunci atau filter,{" "}
+              <button type="button" className={styles.linkBtn} onClick={resetAll}>tampilkan semua</button>.
+            </p>
+          ) : (
+            <p className={styles.empty}>
+              Belum ada tawaran di Marketplace. <Link href="/marketplace/baru" className={styles.linkBtn}>Jadilah yang pertama menjual</Link>.
+            </p>
+          )
         ) : (
           <ul className={styles.grid}>
-            {visible.map((item) => (
+            {listings.map((item) => (
               <li key={item.id}>
                 <ListingCard listing={item} />
               </li>
             ))}
           </ul>
+        )}
+
+        {hasMore && (
+          <div className={styles.loadMoreRow}>
+            <button type="button" className={styles.smallSoftBtn} disabled={pending} onClick={() => go({ limit: filters.limit + LISTING_PAGE_SIZE })}>
+              {pending ? "Memuat…" : "Muat lebih banyak"}
+            </button>
+          </div>
         )}
       </div>
 

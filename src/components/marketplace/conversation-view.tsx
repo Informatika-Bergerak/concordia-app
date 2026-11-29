@@ -1,30 +1,41 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { ArrowLeft, Mic, MoreVertical, Plus, Search, Send, Smile } from "lucide-react";
-import { AVAILABILITY_LABELS } from "@/modules/marketplace/constants";
-import { formatDate, formatRupiah } from "@/modules/marketplace/format";
-import type { ChatMessage, ConversationDetail } from "@/modules/marketplace/seller-types";
-import type { ListingSummary } from "@/modules/marketplace/types";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, Send } from "lucide-react";
+import { AVAILABILITY_LABELS, MAX_MESSAGE_LENGTH } from "@/modules/marketplace/constants";
+import { sendMessageAction, startConversationAction } from "@/modules/marketplace/chat-actions";
+import type { ConversationDetail } from "@/modules/marketplace/engagement-types";
+import { dayKey, formatLongDate, formatRupiah, formatTime } from "@/modules/marketplace/format";
 import { ListingPhoto } from "./listing-photo";
 import base from "./marketplace.module.css";
 import styles from "./seller.module.css";
 
 type Props = {
   conversation: ConversationDetail;
-  listing: ListingSummary | null;
   backHref: string;
 };
 
-function nowLabel() {
-  return new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }).replace(":", ".");
-}
+/** Selang pembaruan otomatis percakapan (milidetik); berhenti saat tab tidak terlihat. */
+const REFRESH_INTERVAL = 6000;
 
-export function ConversationView({ conversation, listing, backHref }: Props) {
-  const [messages, setMessages] = useState<ChatMessage[]>(conversation.messages);
+export function ConversationView({ conversation, backHref }: Props) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
   const [draft, setDraft] = useState("");
+  const [error, setError] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  const { listing, messages } = conversation;
+
+  // Pesan baru dari lawan bicara: muat ulang data server secara berkala selama tab terlihat.
+  useEffect(() => {
+    if (conversation.id === null) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") router.refresh();
+    }, REFRESH_INTERVAL);
+    return () => window.clearInterval(timer);
+  }, [conversation.id, router]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: "end" });
@@ -32,10 +43,28 @@ export function ConversationView({ conversation, listing, backHref }: Props) {
 
   function send() {
     const text = draft.trim();
-    if (text === "") return;
-    // TODO: kirim lewat server action / modul chat saat backend selesai.
-    setMessages((prev) => [...prev, { id: prev.length + 1, sender: "me", name: "Anda", time: nowLabel(), kind: "text", text }]);
-    setDraft("");
+    if (text === "" || pending) return;
+    setError(null);
+    startTransition(async () => {
+      if (conversation.id === null) {
+        // Percakapan dibuat bersamaan dengan pesan pertama, lalu halaman berpindah ke alamat percakapan.
+        const result = await startConversationAction({ listingId: listing.id, text });
+        if (!result.ok) {
+          setError(result.error);
+          return;
+        }
+        setDraft("");
+        router.replace(`/marketplace/pesan/${result.conversationId}`);
+        return;
+      }
+      const result = await sendMessageAction({ conversationId: conversation.id, text });
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      setDraft("");
+      router.refresh();
+    });
   }
 
   return (
@@ -47,61 +76,62 @@ export function ConversationView({ conversation, listing, backHref }: Props) {
           </Link>
           <span className={styles.avatarLg} aria-hidden="true">{conversation.partnerName.charAt(0)}</span>
           <h1 className={styles.chatTitle}>{conversation.partnerName}</h1>
-          <button type="button" className={base.iconBtn} aria-label="Cari di percakapan" disabled>
-            <Search size={16} aria-hidden="true" />
-          </button>
-          <button type="button" className={styles.composerBtn} aria-label="Menu lainnya" disabled>
-            <MoreVertical size={20} aria-hidden="true" />
-          </button>
         </header>
 
         <div className={styles.chatBody} role="log" aria-live="polite" aria-label="Percakapan">
-          <div className={styles.dateDivider}>{conversation.dateLabel}</div>
-          {messages.map((message) => (
-            <div key={message.id} className={styles.msgRow}>
-              <span className={styles.avatarLg} aria-hidden="true">{message.name.charAt(0)}</span>
-              <div className={styles.msgMain}>
-                <div className={styles.msgMeta}>
-                  <span className={styles.msgName}>{message.name}</span>
-                  <span className={styles.msgTime}>{message.time}</span>
-                </div>
-                {message.kind === "text" && <p className={styles.msgText}>{message.text}</p>}
-                {message.kind === "offer" && message.offerAmount !== undefined && (
-                  <p className={styles.offerBubble}>
-                    <strong>{formatRupiah(message.offerAmount)}</strong> {message.text}
-                  </p>
-                )}
-                {(message.kind === "listing" || message.kind === "offer") && listing && (
-                  <Link href={`/marketplace/${listing.slug}`} className={styles.embedCard}>
-                    <ListingPhoto src={listing.photoUrl} alt={`Foto ${listing.title}`} className={base.historyThumb} />
-                    <div className={base.historyBody}>
-                      <p className={base.historyTitle}>{listing.title}</p>
-                      <p className={base.historyPrice}>{formatRupiah(listing.price)}</p>
-                      <p className={base.historyMeta}>{listing.location}</p>
-                      <p className={base.historyMeta}>{AVAILABILITY_LABELS[listing.availability]}</p>
-                    </div>
-                  </Link>
-                )}
-              </div>
+          <Link href={conversation.viewerIsSeller ? `/marketplace/jual/${listing.slug}` : `/marketplace/${listing.slug}`} className={styles.embedCard}>
+            <ListingPhoto src={listing.photoUrl} alt={`Foto ${listing.title}`} className={base.historyThumb} />
+            <div className={base.historyBody}>
+              <p className={base.historyTitle}>{listing.title}</p>
+              <p className={base.historyPrice}>{formatRupiah(listing.price)}</p>
+              <p className={base.historyMeta}>{listing.location}</p>
+              <p className={base.historyMeta}>{AVAILABILITY_LABELS[listing.availability]}</p>
             </div>
-          ))}
+          </Link>
+
+          {messages.length === 0 && (
+            <p className={base.note}>Mulai percakapan dengan {conversation.partnerName}. Tanyakan kondisi barang atau atur pertemuan.</p>
+          )}
+
+          {messages.map((message, index) => {
+            const newDay = index === 0 || dayKey(messages[index - 1].createdAt) !== dayKey(message.createdAt);
+            return (
+              <div key={message.id} style={{ display: "contents" }}>
+                {newDay && <div className={styles.dateDivider}>{formatLongDate(message.createdAt)}</div>}
+                <div className={styles.msgRow}>
+                  <span className={styles.avatarLg} aria-hidden="true">{message.senderName.charAt(0)}</span>
+                  <div className={styles.msgMain}>
+                    <div className={styles.msgMeta}>
+                      <span className={styles.msgName}>{message.isMine ? "Anda" : message.senderName}</span>
+                      <span className={styles.msgTime}>{formatTime(message.createdAt)}</span>
+                    </div>
+                    {message.kind === "OFFER" && message.offerAmount !== null ? (
+                      <p className={styles.offerBubble}>
+                        Tawaran harga <strong>{formatRupiah(message.offerAmount)}</strong>
+                      </p>
+                    ) : (
+                      <p className={styles.msgText}>{message.text}</p>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
           <div ref={endRef} />
         </div>
 
-        <p className={styles.demoNote}>Tampilan demo: pesan belum terhubung ke backend atau modul chat.</p>
+        {error && <p className={base.error} role="alert" style={{ padding: "0 14px" }}>{error}</p>}
 
         <form className={styles.composer} onSubmit={(event) => { event.preventDefault(); send(); }}>
-          <button type="button" className={styles.composerBtn} aria-label="Lampirkan" disabled>
-            <Plus size={20} aria-hidden="true" />
-          </button>
-          <input className={styles.composerInput} value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Ketik Pesan" aria-label="Ketik pesan" />
-          <button type="button" className={styles.composerBtn} aria-label="Emoji" disabled>
-            <Smile size={20} aria-hidden="true" />
-          </button>
-          <button type="button" className={styles.composerBtn} aria-label="Pesan suara" disabled>
-            <Mic size={20} aria-hidden="true" />
-          </button>
-          <button type="submit" className={styles.composerBtn} aria-label="Kirim pesan">
+          <input
+            className={styles.composerInput}
+            value={draft}
+            maxLength={MAX_MESSAGE_LENGTH}
+            onChange={(event) => setDraft(event.target.value)}
+            placeholder="Ketik Pesan"
+            aria-label="Ketik pesan"
+          />
+          <button type="submit" className={styles.composerBtn} aria-label="Kirim pesan" disabled={pending || draft.trim() === ""}>
             <Send size={20} aria-hidden="true" />
           </button>
         </form>

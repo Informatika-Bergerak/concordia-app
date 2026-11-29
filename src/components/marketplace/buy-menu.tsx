@@ -1,52 +1,68 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
-import { ArrowLeft, Bookmark, Clock, Filter, Megaphone, Search } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, Bookmark, Clock, Filter, MessageCircle, Search } from "lucide-react";
 import { AVAILABILITY_LABELS } from "@/modules/marketplace/constants";
-import { formatDate, formatRupiah } from "@/modules/marketplace/format";
-import type { ActivityItem, NotificationItem } from "@/modules/marketplace/types";
+import { setListingSavedAction } from "@/modules/marketplace/engagement-actions";
+import type { ConversationSummary, OfferActivity, SavedItem } from "@/modules/marketplace/engagement-types";
+import { formatDate, formatRelative, formatRupiah } from "@/modules/marketplace/format";
 import { ListingPhoto } from "./listing-photo";
 import styles from "./marketplace.module.css";
 import extra from "./seller.module.css";
 
-type Tab = "activity" | "saved" | "notifications";
+type Tab = "activity" | "saved" | "messages";
 
 type Props = {
-  offers: ActivityItem[];
-  saved: ActivityItem[];
-  notifications: NotificationItem[];
+  offers: OfferActivity[];
+  saved: SavedItem[];
+  conversations: ConversationSummary[];
 };
 
 const TABS: { id: Tab; label: string; icon: typeof Clock }[] = [
   { id: "activity", label: "Aktivitas Terbaru", icon: Clock },
   { id: "saved", label: "Tersimpan", icon: Bookmark },
-  { id: "notifications", label: "Pemberitahuan", icon: Megaphone },
+  { id: "messages", label: "Pesan", icon: MessageCircle },
 ];
 
-export function BuyMenu({ offers, saved, notifications }: Props) {
+export function BuyMenu({ offers, saved, conversations }: Props) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
   const [tab, setTab] = useState<Tab>("activity");
   const [query, setQuery] = useState("");
   const [onlyAvailable, setOnlyAvailable] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
-  const [savedItems, setSavedItems] = useState<ActivityItem[]>(saved);
+  const [error, setError] = useState<string | null>(null);
 
   const q = query.trim().toLowerCase();
+  const unreadTotal = conversations.reduce((sum, item) => sum + item.unread, 0);
 
-  const items = useMemo(() => {
-    const source = tab === "activity" ? offers : savedItems;
-    return source.filter(
-      (item) => (q === "" || item.title.toLowerCase().includes(q)) && (!onlyAvailable || item.availability !== "SOLD"),
-    );
-  }, [tab, offers, savedItems, q, onlyAvailable]);
+  const visibleOffers = useMemo(
+    () => offers.filter((item) => (q === "" || item.title.toLowerCase().includes(q)) && (!onlyAvailable || item.availability !== "SOLD")),
+    [offers, q, onlyAvailable],
+  );
+  const visibleSaved = useMemo(
+    () => saved.filter((item) => (q === "" || item.title.toLowerCase().includes(q)) && (!onlyAvailable || item.availability !== "SOLD")),
+    [saved, q, onlyAvailable],
+  );
+  const visibleConversations = useMemo(
+    () => conversations.filter((item) => (q === "" || item.listing.title.toLowerCase().includes(q) || item.partnerName.toLowerCase().includes(q)) && (!onlyAvailable || item.listing.availability !== "SOLD")),
+    [conversations, q, onlyAvailable],
+  );
 
-  function removeSaved(id: number) {
-    // TODO: panggil server action hapus dari tersimpan saat backend selesai.
-    setSavedItems((prev) => prev.filter((item) => item.id !== id));
+  function removeSaved(listingId: number) {
+    setError(null);
+    startTransition(async () => {
+      const result = await setListingSavedAction({ listingId, saved: false });
+      if (!result.ok) setError(result.error);
+      else router.refresh();
+    });
   }
 
-  const placeholder = tab === "saved" ? "Telusuri tawaran yang Anda simpan" : "Telusuri aktivitas Anda";
-  const heading = tab === "saved" ? "Tawaran Disimpan" : "Riwayat";
+  const placeholder =
+    tab === "saved" ? "Telusuri tawaran yang Anda simpan" : tab === "messages" ? "Telusuri pesan Anda" : "Telusuri aktivitas Anda";
+  const heading = tab === "saved" ? "Tawaran Disimpan" : tab === "messages" ? "Pesan ke Penjual" : "Riwayat Tawaran";
 
   return (
     <div className={styles.page}>
@@ -71,94 +87,99 @@ export function BuyMenu({ offers, saved, notifications }: Props) {
               onClick={() => setTab(id)}
             >
               <Icon size={20} aria-hidden="true" /> {label}
+              {id === "messages" && unreadTotal > 0 && <span className={extra.unreadBadge} aria-label={`${unreadTotal} belum dibaca`}>{unreadTotal}</span>}
             </button>
           ))}
         </div>
 
         <div className={styles.buyContent} role="tabpanel" id="buy-panel" aria-labelledby={`tab-${tab}`}>
-          {tab !== "notifications" && (
-            <>
-              <div className={styles.searchBar}>
-                <label className={styles.searchField}>
-                  <Search size={18} aria-hidden="true" />
-                  <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={placeholder} aria-label={placeholder} />
-                </label>
-                <button type="button" className={styles.iconBtn} aria-label="Filter" aria-expanded={filterOpen} onClick={() => setFilterOpen((open) => !open)}>
-                  <Filter size={16} aria-hidden="true" />
-                </button>
-              </div>
+          <div className={styles.searchBar}>
+            <label className={styles.searchField}>
+              <Search size={18} aria-hidden="true" />
+              <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={placeholder} aria-label={placeholder} />
+            </label>
+            <button type="button" className={styles.iconBtn} aria-label="Filter" aria-expanded={filterOpen} onClick={() => setFilterOpen((open) => !open)}>
+              <Filter size={16} aria-hidden="true" />
+            </button>
+          </div>
 
-              {filterOpen && (
-                <label className={styles.check}>
-                  <input type="checkbox" checked={onlyAvailable} onChange={(event) => setOnlyAvailable(event.target.checked)} />
-                  Hanya yang masih tersedia
-                </label>
-              )}
-            </>
+          {filterOpen && (
+            <label className={styles.check}>
+              <input type="checkbox" checked={onlyAvailable} onChange={(event) => setOnlyAvailable(event.target.checked)} />
+              Hanya yang masih tersedia
+            </label>
           )}
+          {error && <p className={styles.error} role="alert">{error}</p>}
 
-          {tab === "notifications" ? (
-            <>
-              <h2 className={styles.historyHeading}>Pengumuman Untuk Anda</h2>
-              {notifications.length === 0 ? (
-                <p className={styles.empty}>Belum ada pemberitahuan.</p>
-              ) : (
-                <ul className={styles.historyList}>
-                  {notifications.map((item) => {
-                    const content = (
-                      <>
-                        <span className={extra.notifThumb} aria-hidden="true" />
-                        <div className={extra.notifBody}>
-                          <p className={extra.notifTitle}>{item.title ?? "Pemberitahuan"}</p>
-                          <p className={extra.notifText}>{item.text}</p>
-                          <p className={extra.notifText}>{formatDate(item.date)}</p>
-                        </div>
-                      </>
-                    );
-                    return (
-                      <li key={item.id}>
-                        {item.slug ? (
-                          <Link href={`/marketplace/${item.slug}`} className={`${styles.historyItem} ${extra.notifItem}`}>{content}</Link>
-                        ) : (
-                          <div className={`${styles.historyItem} ${extra.notifItem}`}>{content}</div>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </>
-          ) : (
-            <>
-              <h2 className={styles.historyHeading}>{heading}</h2>
-              {items.length === 0 ? (
-                <p className={styles.empty}>
-                  {tab === "saved" ? "Belum ada tawaran tersimpan." : "Belum ada aktivitas."} Telusuri marketplace untuk mulai.
-                </p>
-              ) : (
-                <ul className={styles.historyList}>
-                  {items.map((item) => (
-                    <li key={item.id} className={extra.sellerItem}>
-                      <Link href={`/marketplace/${item.slug}`} className={extra.sellerItemMain}>
-                        <ListingPhoto src={item.photoUrl} alt={`Foto ${item.title}`} className={styles.historyThumb} />
-                        <div className={styles.historyBody}>
-                          <p className={styles.historyTitle}>{item.title}</p>
-                          <p className={styles.historyPrice}>{formatRupiah(item.price)}</p>
-                          <p className={styles.historyMeta}>{item.action === "Disimpan" ? "Ditawarkan" : item.action} Tanggal {formatDate(item.date)}</p>
-                          <p className={styles.historyMeta}>{AVAILABILITY_LABELS[item.availability]}</p>
-                        </div>
-                      </Link>
-                      {tab === "saved" && (
-                        <button type="button" className={extra.removeBtn} onClick={() => removeSaved(item.id)}>
-                          Hapus dari tersimpan
-                        </button>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </>
-          )}
+          <h2 className={styles.historyHeading}>{heading}</h2>
+
+          {tab === "activity" &&
+            (visibleOffers.length === 0 ? (
+              <p className={styles.empty}>Belum ada tawaran harga yang Anda ajukan. Telusuri marketplace untuk mulai.</p>
+            ) : (
+              <ul className={styles.historyList}>
+                {visibleOffers.map((item) => (
+                  <li key={item.id} className={extra.sellerItem}>
+                    <Link href={`/marketplace/pesan/${item.conversationId}`} className={extra.sellerItemMain}>
+                      <ListingPhoto src={item.photoUrl} alt={`Foto ${item.title}`} className={styles.historyThumb} />
+                      <div className={styles.historyBody}>
+                        <p className={styles.historyTitle}>{item.title}</p>
+                        <p className={extra.offerRow}>Tawaran Anda {formatRupiah(item.amount)}</p>
+                        <p className={styles.historyMeta}>Harga penjual {formatRupiah(item.askingPrice)}</p>
+                        <p className={styles.historyMeta}>Menawar Tanggal {formatDate(item.createdAt)} · {AVAILABILITY_LABELS[item.availability]}</p>
+                      </div>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ))}
+
+          {tab === "saved" &&
+            (visibleSaved.length === 0 ? (
+              <p className={styles.empty}>Belum ada tawaran tersimpan. Telusuri marketplace untuk mulai.</p>
+            ) : (
+              <ul className={styles.historyList}>
+                {visibleSaved.map((item) => (
+                  <li key={item.id} className={extra.sellerItem}>
+                    <Link href={`/marketplace/${item.slug}`} className={extra.sellerItemMain}>
+                      <ListingPhoto src={item.photoUrl} alt={`Foto ${item.title}`} className={styles.historyThumb} />
+                      <div className={styles.historyBody}>
+                        <p className={styles.historyTitle}>{item.title}</p>
+                        <p className={styles.historyPrice}>{formatRupiah(item.price)}</p>
+                        <p className={styles.historyMeta}>Disimpan Tanggal {formatDate(item.savedAt)}</p>
+                        <p className={styles.historyMeta}>{AVAILABILITY_LABELS[item.availability]}</p>
+                      </div>
+                    </Link>
+                    <button type="button" className={extra.removeBtn} onClick={() => removeSaved(item.id)} disabled={pending}>
+                      Hapus dari tersimpan
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ))}
+
+          {tab === "messages" &&
+            (visibleConversations.length === 0 ? (
+              <p className={styles.empty}>Belum ada percakapan dengan penjual. Buka sebuah tawaran lalu pilih Kirim Pesan.</p>
+            ) : (
+              <ul className={styles.historyList}>
+                {visibleConversations.map((item) => (
+                  <li key={item.id}>
+                    <Link href={`/marketplace/pesan/${item.id}`} className={extra.convItem}>
+                      <ListingPhoto src={item.listing.photoUrl} alt={`Foto ${item.listing.title}`} className={styles.historyThumb} />
+                      <div className={extra.convBody}>
+                        <p className={extra.convName}>{item.partnerName} · {item.listing.title}</p>
+                        <p>{item.lastMessage}</p>
+                      </div>
+                      <div className={extra.convEnd}>
+                        <span>{formatRelative(item.lastMessageAt)}</span>
+                        {item.unread > 0 && <span className={extra.unreadBadge} aria-label={`${item.unread} belum dibaca`}>{item.unread}</span>}
+                      </div>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ))}
         </div>
       </div>
     </div>

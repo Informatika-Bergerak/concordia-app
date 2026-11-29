@@ -1,0 +1,208 @@
+import { AVAILABILITY_LABELS, CATEGORY_LABELS, CONDITION_LABELS } from "./constants";
+import type { ChatMessage, CommentItem, CommentReply, ConversationSummary } from "./engagement-types";
+import type { SellerListing, SellerStats } from "./seller-types";
+import type {
+  ListingAvailability,
+  ListingCategory,
+  ListingCondition,
+  ListingDetail,
+  ListingSummary,
+} from "./types";
+
+// Mengubah baris database menjadi bentuk data yang dipakai komponen. Fungsi murni.
+// Data pribadi penjual (selain nama dan jurusan) sengaja tidak ikut terbawa ke browser.
+
+/** Baris `Listing` beserta relasi yang dibutuhkan. `price` bertipe bigint dari database. */
+export type ListingRow = {
+  id: number;
+  slug: string;
+  title: string;
+  description: string;
+  price: bigint | number;
+  category: ListingCategory;
+  condition: ListingCondition;
+  availability: ListingAvailability;
+  location: string;
+  allowCod: boolean;
+  allowShipping: boolean;
+  isActive: boolean;
+  createdAt: Date;
+  seller: { name: string; jurusan: string | null };
+  photos: { url: string }[];
+};
+
+/** bigint -> number. Aman karena batas harga (100 miliar) jauh di bawah 2^53. */
+export function priceToNumber(price: bigint | number): number {
+  const value = typeof price === "bigint" ? Number(price) : price;
+  if (!Number.isSafeInteger(value)) throw new RangeError("Harga di luar rentang yang aman");
+  return value;
+}
+
+export function toListingSummary(row: ListingRow): ListingSummary {
+  return {
+    id: row.id,
+    slug: row.slug,
+    title: row.title,
+    price: priceToNumber(row.price),
+    location: row.location,
+    photoUrl: row.photos[0]?.url ?? null,
+    category: row.category,
+    condition: row.condition,
+    availability: row.availability,
+  };
+}
+
+export function toListingDetail(row: ListingRow): ListingDetail {
+  return {
+    ...toListingSummary(row),
+    description: row.description,
+    // Spesifikasi rinci belum disimpan di database; rincian dasar diturunkan dari kolom yang ada.
+    specs: [],
+    details: [
+      { label: "Kondisi", value: CONDITION_LABELS[row.condition] },
+      { label: "Kategori", value: CATEGORY_LABELS[row.category] },
+      { label: "Ketersediaan", value: AVAILABILITY_LABELS[row.availability] },
+    ],
+    seller: { name: row.seller.name, major: row.seller.jurusan ?? "" },
+    allowCod: row.allowCod,
+    allowShipping: row.allowShipping,
+    postedAt: row.createdAt.toISOString(),
+  };
+}
+
+/** Untuk Menu Jual. Jumlah dilihat belum dicatat di database, jadi bernilai 0 sampai fitur Insight ada. */
+export function toSellerListing(row: ListingRow, views = 0): SellerListing {
+  return {
+    id: row.id,
+    slug: row.slug,
+    title: row.title,
+    price: priceToNumber(row.price),
+    photoUrl: row.photos[0]?.url ?? null,
+    availability: row.availability,
+    postedAt: row.createdAt.toISOString(),
+    views,
+    active: row.isActive,
+  };
+}
+
+/**
+ * Ringkasan Dashbor Penjual. Setiap tawaran masuk tepat satu kelompok:
+ * terjual (availability SOLD), aktif (dipublikasikan dan belum terjual), atau nonaktif.
+ * `pendingChats` = percakapan yang menunggu jawaban penjual (dihitung di query).
+ */
+export function computeSellerStats(
+  rows: { availability: ListingAvailability; isActive: boolean }[],
+  pendingChats = 0,
+): SellerStats {
+  const soldCount = rows.filter((r) => r.availability === "SOLD").length;
+  const activeCount = rows.filter((r) => r.availability !== "SOLD" && r.isActive).length;
+  const inactiveCount = rows.length - soldCount - activeCount;
+  return { pendingChats, totalSales: soldCount, activeCount, soldCount, inactiveCount };
+}
+
+// ── Pengguna, komentar, dan percakapan ──────────────────────
+
+/** Nama tampilan: nama panggilan bila ada, selain itu nama resmi (sama dengan getCurrentUser). */
+export function displayName(user: { name: string; nickname?: string | null }): string {
+  return user.nickname?.trim() || user.name;
+}
+
+type NamedUser = { name: string; nickname?: string | null };
+
+export type CommentRow = {
+  id: number;
+  text: string;
+  createdAt: Date;
+  authorId: number;
+  author: NamedUser;
+};
+
+export function toCommentReply(row: CommentRow, viewerId: number, sellerId: number): CommentReply {
+  return {
+    id: row.id,
+    authorName: displayName(row.author),
+    text: row.text,
+    createdAt: row.createdAt.toISOString(),
+    isOwn: row.authorId === viewerId,
+    isSeller: row.authorId === sellerId,
+  };
+}
+
+export function toCommentItem(
+  row: CommentRow & { replies: CommentRow[] },
+  viewerId: number,
+  sellerId: number,
+): CommentItem {
+  return {
+    ...toCommentReply(row, viewerId, sellerId),
+    replies: row.replies.map((reply) => toCommentReply(reply, viewerId, sellerId)),
+  };
+}
+
+export type MessageRow = {
+  id: number;
+  senderId: number;
+  sender: NamedUser;
+  kind: "TEXT" | "OFFER";
+  text: string | null;
+  offerAmount: bigint | number | null;
+  createdAt: Date;
+};
+
+export function toChatMessage(row: MessageRow, viewerId: number): ChatMessage {
+  return {
+    id: row.id,
+    isMine: row.senderId === viewerId,
+    senderName: displayName(row.sender),
+    kind: row.kind,
+    text: row.text,
+    offerAmount: row.offerAmount === null ? null : priceToNumber(row.offerAmount),
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+export type ConversationRow = {
+  id: number;
+  buyerId: number;
+  lastMessageAt: Date;
+  buyerUnread: number;
+  sellerUnread: number;
+  buyer: NamedUser;
+  listing: {
+    slug: string;
+    title: string;
+    price: bigint | number;
+    availability: ListingAvailability;
+    sellerId: number;
+    seller: NamedUser;
+    photos: { url: string }[];
+  };
+  /** Pesan terakhir saja. */
+  messages: { kind: "TEXT" | "OFFER"; text: string | null; offerAmount: bigint | number | null }[];
+};
+
+export function describeLastMessage(message: ConversationRow["messages"][number] | undefined): string {
+  if (!message) return "Belum ada pesan";
+  if (message.kind === "OFFER" && message.offerAmount !== null) {
+    return `Tawaran Rp. ${priceToNumber(message.offerAmount).toLocaleString("id-ID")}`;
+  }
+  return message.text ?? "";
+}
+
+export function toConversationSummary(row: ConversationRow, viewerId: number): ConversationSummary {
+  const viewerIsSeller = row.listing.sellerId === viewerId;
+  return {
+    id: row.id,
+    partnerName: displayName(viewerIsSeller ? row.buyer : row.listing.seller),
+    listing: {
+      slug: row.listing.slug,
+      title: row.listing.title,
+      price: priceToNumber(row.listing.price),
+      photoUrl: row.listing.photos[0]?.url ?? null,
+      availability: row.listing.availability,
+    },
+    lastMessage: describeLastMessage(row.messages[0]),
+    lastMessageAt: row.lastMessageAt.toISOString(),
+    unread: viewerIsSeller ? row.sellerUnread : row.buyerUnread,
+  };
+}

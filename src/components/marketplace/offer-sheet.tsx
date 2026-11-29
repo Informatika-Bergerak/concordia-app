@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, useTransition } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { MAX_PRICE } from "@/modules/marketplace/constants";
+import { makeOfferAction } from "@/modules/marketplace/chat-actions";
 import { formatRupiah, parseDigits } from "@/modules/marketplace/format";
 import { ListingPhoto } from "./listing-photo";
 import styles from "./marketplace.module.css";
 
 export type OfferTarget = {
+  listingId: number;
   title: string;
   price: number;
   location: string;
@@ -17,12 +19,13 @@ export type OfferTarget = {
 
 type Choice = "LOWER" | "ASKING" | "CUSTOM";
 
-export function OfferSheet({ target, onClose, chatBaseHref }: { target: OfferTarget; onClose: () => void; chatBaseHref?: string }) {
+export function OfferSheet({ target, onClose }: { target: OfferTarget; onClose: () => void }) {
   const titleId = useId();
   const [choice, setChoice] = useState<Choice>("LOWER");
   const [custom, setCustom] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [sentAmount, setSentAmount] = useState<number | null>(null);
+  const [sent, setSent] = useState<{ amount: number; conversationId: number } | null>(null);
+  const [pending, startTransition] = useTransition();
 
   const lowerPrice = Math.round(target.price * 0.9);
 
@@ -50,8 +53,14 @@ export function OfferSheet({ target, onClose, chatBaseHref }: { target: OfferTar
       return;
     }
     setError(null);
-    // TODO: panggil server action pembuatan tawaran saat backend Marketplace selesai.
-    setSentAmount(amount);
+    startTransition(async () => {
+      const result = await makeOfferAction({ listingId: target.listingId, amount });
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      setSent({ amount, conversationId: result.conversationId });
+    });
   }
 
   return (
@@ -74,7 +83,7 @@ export function OfferSheet({ target, onClose, chatBaseHref }: { target: OfferTar
             </div>
           </div>
 
-          {sentAmount === null ? (
+          {sent === null ? (
             <>
               <div className={styles.offerOptions} role="radiogroup" aria-label="Pilih nominal tawaran">
                 <button type="button" role="radio" aria-checked={choice === "LOWER"} className={`${styles.offerOption} ${choice === "LOWER" ? styles.offerOptionActive : ""}`} onClick={() => setChoice("LOWER")}>
@@ -101,17 +110,15 @@ export function OfferSheet({ target, onClose, chatBaseHref }: { target: OfferTar
 
               <p className={styles.note}>Penawaran Anda bukanlah sebuah pembayaran. Detail pembelian akan diatur kemudian dengan penjual.</p>
 
-              <button type="button" className={styles.primaryBtn} onClick={submit}>
-                Kirim Tawaran
+              <button type="button" className={styles.primaryBtn} onClick={submit} disabled={pending}>
+                {pending ? "Mengirim…" : "Kirim Tawaran"}
               </button>
             </>
           ) : (
             <div className={styles.offerDone} role="status">
-              <p><strong>Tawaran {formatRupiah(sentAmount)} siap dikirim.</strong></p>
-              <p className={styles.note}>Tampilan demo: pengiriman ke penjual aktif setelah backend Marketplace terhubung.</p>
-              {chatBaseHref && (
-                <Link href={`${chatBaseHref}&offer=${sentAmount}`} className={styles.primaryBtn}>Buka Percakapan</Link>
-              )}
+              <p><strong>Tawaran {formatRupiah(sent.amount)} terkirim ke penjual.</strong></p>
+              <p className={styles.note}>Balasan penjual akan muncul di percakapan Anda.</p>
+              <Link href={`/marketplace/pesan/${sent.conversationId}`} className={styles.primaryBtn}>Buka Percakapan</Link>
               <button type="button" className={styles.linkBtn} onClick={onClose}>Tutup</button>
             </div>
           )}
