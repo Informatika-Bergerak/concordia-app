@@ -65,12 +65,7 @@ function mapPost(post: {
   eventUrl: string | null;
   poll: { id: number; question: string; options: { id: number; text: string; _count: { votes: number } }[] } | null;
   createdAt: Date;
-<<<<<<< HEAD
-  author: { name: string; nickname: string | null; role: FeedPost["authorRole"]; userType: FeedPost["authorType"]; trustScore: number; jurusan: string | null };
-=======
-  authorId: number;
-  author: { name: string; nickname: string | null; role: FeedPost["authorRole"]; userType: FeedPost["authorType"]; jurusan: string | null; fotoProfil: string | null };
->>>>>>> 2a3da76 (feat: tambah komponen edit report postingan)
+  author: { name: string; nickname: string | null; role: FeedPost["authorRole"]; userType: FeedPost["authorType"]; trustScore: number; jurusan: string | null; fotoProfil: string | null };
   images: { url: string }[];
   audios: { url: string }[];
   _count: { likes: number; comments: number };
@@ -143,12 +138,7 @@ const postSelect = {
     },
   },
   createdAt: true,
-<<<<<<< HEAD
-  author: { select: { name: true, nickname: true, role: true, userType: true, trustScore: true, jurusan: true } },
-=======
-  authorId: true,
-  author: { select: { name: true, nickname: true, role: true, userType: true, jurusan: true, fotoProfil: true } },
->>>>>>> 2a3da76 (feat: tambah komponen edit report postingan)
+  author: { select: { name: true, nickname: true, role: true, userType: true, trustScore: true, jurusan: true, fotoProfil: true } },
   images: { select: { url: true }, orderBy: { id: "asc" as const }, take: 1 },
   audios: { select: { url: true }, orderBy: { id: "asc" as const }, take: 1 },
   _count: { select: { likes: true, comments: true } },

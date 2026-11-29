@@ -8,11 +8,8 @@ export type ReportCategory =
   | "KEBIJAKAN"
   | "LAINNYA"
   | "LAPORAN_GRUP"
-<<<<<<< HEAD
-  | "LAPORAN_EVENT";
-=======
+  | "LAPORAN_EVENT"
   | "KONTEN_FORUM";
->>>>>>> 2a3da76 (feat: tambah komponen edit report postingan)
 
 /**
  * PUBLIC    : terlihat semua pengguna, identitas pelapor ditampilkan

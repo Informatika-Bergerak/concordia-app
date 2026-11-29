@@ -15,6 +15,7 @@ export type ProfileRecord = {
   jurusan: string | null;
   trustScore: number;
   isActive: boolean;
+  isProfilePrivate: boolean;
   createdAt: Date;
 };
 
@@ -29,6 +30,7 @@ const profileSelect = {
   jurusan: true,
   trustScore: true,
   isActive: true,
+  isProfilePrivate: true,
   createdAt: true,
 } as const;
 

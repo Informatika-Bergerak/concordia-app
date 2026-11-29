@@ -48,11 +48,8 @@ enum ReportCategory {
   KEBIJAKAN
   LAINNYA
   LAPORAN_GRUP
-<<<<<<< HEAD
   LAPORAN_EVENT
-=======
   KONTEN_FORUM
->>>>>>> 2a3da76 (feat: tambah komponen edit report postingan)
 }
 
 enum ReportStatus {
@@ -79,80 +76,80 @@ enum TrustTransactionType {
 }
 
 model User {
-  id           Int       @id @default(autoincrement())
-  username     String    @unique
-  name         String
-  nickname     String?
-  email        String?   @unique
-  passwordHash String
-  role         Role      @default(USER)
-  userType     UserType?
-  fotoProfil   String?
-  jurusan      String?
-  bio          String?
-  trustScore   Int       @default(0)
-  isProfilePrivate Boolean @default(false)
+  id                 Int       @id @default(autoincrement())
+  username           String    @unique
+  name               String
+  nickname           String?
+  email              String?   @unique
+  passwordHash       String
+  role               Role      @default(USER)
+  userType           UserType?
+  fotoProfil         String?
+  jurusan            String?
+  bio                String?
+  trustScore         Int       @default(0)
+  isProfilePrivate   Boolean   @default(false)
   isActive           Boolean   @default(true)
   mustChangePassword Boolean   @default(true)
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
   // Kolom baru untuk fitur single-device session (nullable — tidak memengaruhi data lama)
   activeSessionId String?
   lastSeenAt      DateTime?
   activeDevice    String?
 
-  reports       Report[]
-  reportSupports ReportSupport[]
-  listings       Listing[]
-  listingSaves   ListingSave[]
-  listingComments ListingComment[]
-  listingConversations ListingConversation[] @relation("ListingConversationBuyer")
-  listingMessages ListingMessage[]
-  createdGroups Group[] @relation("GroupCreator")
-  groupMemberships GroupMember[] @relation("GroupMembershipUser")
-  groupJoinRequests GroupJoinRequest[] @relation("GroupJoinRequestUser")
-  groupMessages GroupMessage[] @relation("GroupMessageSender")
-  statusChanges ReportStatusHistory[] @relation("ReportStatusChangedBy")
-  forumPosts    ForumPost[]
-  forumLikes    ForumPostLike[]
-  forumComments ForumComment[]
-  forumCommentMentions ForumCommentMention[] @relation("ForumCommentMentionUser")
-  forumPostMentions ForumPostMention[] @relation("ForumPostMentionUser")
-  forumPollVotes ForumPollVote[]
-  sentFriendRequests     FriendRequest[] @relation("FriendRequestRequester")
-  receivedFriendRequests FriendRequest[] @relation("FriendRequestRecipient")
-  adminNews              AdminNews[]
-  trustTransactions      TrustTransaction[] @relation("TrustTransactionUser")
-  trustTransactionsCreated TrustTransaction[] @relation("TrustTransactionCreator")
-  trustMilestones        TrustMilestone[]
-  trustDailyEarnings     TrustDailyEarning[]
-  trustXpSuspensions     TrustXpSuspension[]
-  createdEvents           Event[]               @relation("EventCreator")
-  eventParticipations     EventParticipant[]
-  eventInterests          EventInterest[]
+  reports                  Report[]
+  reportSupports           ReportSupport[]
+  listings                 Listing[]
+  listingSaves             ListingSave[]
+  listingComments          ListingComment[]
+  listingConversations     ListingConversation[] @relation("ListingConversationBuyer")
+  listingMessages          ListingMessage[]
+  createdGroups            Group[]               @relation("GroupCreator")
+  groupMemberships         GroupMember[]         @relation("GroupMembershipUser")
+  groupJoinRequests        GroupJoinRequest[]    @relation("GroupJoinRequestUser")
+  groupMessages            GroupMessage[]        @relation("GroupMessageSender")
+  statusChanges            ReportStatusHistory[] @relation("ReportStatusChangedBy")
+  forumPosts               ForumPost[]
+  forumLikes               ForumPostLike[]
+  forumComments            ForumComment[]
+  forumCommentMentions     ForumCommentMention[] @relation("ForumCommentMentionUser")
+  forumPostMentions        ForumPostMention[]    @relation("ForumPostMentionUser")
+  forumPollVotes           ForumPollVote[]
+  sentFriendRequests       FriendRequest[]       @relation("FriendRequestRequester")
+  receivedFriendRequests   FriendRequest[]       @relation("FriendRequestRecipient")
+  adminNews                AdminNews[]
+  trustTransactions        TrustTransaction[]    @relation("TrustTransactionUser")
+  trustTransactionsCreated TrustTransaction[]    @relation("TrustTransactionCreator")
+  trustMilestones          TrustMilestone[]
+  trustDailyEarnings       TrustDailyEarning[]
+  trustXpSuspensions       TrustXpSuspension[]
+  createdEvents            Event[]               @relation("EventCreator")
+  eventParticipations      EventParticipant[]
+  eventInterests           EventInterest[]
 }
 
 // Trust Level ledger: amount is signed; positive adds XP and negative removes XP.
 // The application must create this row and update User.trustScore atomically.
 model TrustTransaction {
-  id                    Int                  @id @default(autoincrement())
-  userId                Int
-  user                  User                 @relation("TrustTransactionUser", fields: [userId], references: [id], onDelete: Restrict)
-  amount                Int
-  type                  TrustTransactionType
-  source                String
-  sourceId              String
-  originalTransactionId Int?                 @unique
-  originalTransaction   TrustTransaction?    @relation("TrustTransactionReversal", fields: [originalTransactionId], references: [id], onDelete: Restrict)
-  reversal              TrustTransaction?    @relation("TrustTransactionReversal")
-  suspensionEarnings    TrustXpSuspension[]  @relation("TrustSuspensionEarn")
-  suspensionTransactions TrustXpSuspension[] @relation("TrustSuspensionTransaction")
-  suspensionRestorations TrustXpSuspension[] @relation("TrustSuspensionRestoration")
-  milestone             TrustMilestone?
-  createdById           Int?
-  createdBy             User?                @relation("TrustTransactionCreator", fields: [createdById], references: [id], onDelete: SetNull)
-  createdAt             DateTime             @default(now())
+  id                     Int                  @id @default(autoincrement())
+  userId                 Int
+  user                   User                 @relation("TrustTransactionUser", fields: [userId], references: [id], onDelete: Restrict)
+  amount                 Int
+  type                   TrustTransactionType
+  source                 String
+  sourceId               String
+  originalTransactionId  Int?                 @unique
+  originalTransaction    TrustTransaction?    @relation("TrustTransactionReversal", fields: [originalTransactionId], references: [id], onDelete: Restrict)
+  reversal               TrustTransaction?    @relation("TrustTransactionReversal")
+  suspensionEarnings     TrustXpSuspension[]  @relation("TrustSuspensionEarn")
+  suspensionTransactions TrustXpSuspension[]  @relation("TrustSuspensionTransaction")
+  suspensionRestorations TrustXpSuspension[]  @relation("TrustSuspensionRestoration")
+  milestone              TrustMilestone?
+  createdById            Int?
+  createdBy              User?                @relation("TrustTransactionCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt              DateTime             @default(now())
 
   @@unique([userId, type, source, sourceId])
   @@index([userId, createdAt])
@@ -171,18 +168,18 @@ model TrustXpSuspension {
   userId                   Int
   user                     User              @relation(fields: [userId], references: [id], onDelete: Restrict)
   createdAt                DateTime          @default(now())
-  restoredAt                DateTime?
+  restoredAt               DateTime?
 }
 
 // Records completed one-time milestones independently from the XP ledger.
 model TrustMilestone {
-  id          Int      @id @default(autoincrement())
-  userId      Int
-  user        User     @relation(fields: [userId], references: [id], onDelete: Restrict)
-  milestone           String
-  transactionId       Int      @unique
-  transaction         TrustTransaction @relation(fields: [transactionId], references: [id], onDelete: Restrict)
-  completedAt         DateTime @default(now())
+  id            Int              @id @default(autoincrement())
+  userId        Int
+  user          User             @relation(fields: [userId], references: [id], onDelete: Restrict)
+  milestone     String
+  transactionId Int              @unique
+  transaction   TrustTransaction @relation(fields: [transactionId], references: [id], onDelete: Restrict)
+  completedAt   DateTime         @default(now())
 
   @@unique([userId, milestone])
 }
@@ -245,18 +242,18 @@ model Report {
   // Identitas pelapor selalu disimpan, termasuk untuk laporan ANONYMOUS,
   // agar moderator/admin dapat menindaklanjuti penyalahgunaan.
   // Penyembunyian nama dilakukan pada lapisan query (lihat src/modules/report/rules.ts).
-  authorId Int
-  author   User @relation(fields: [authorId], references: [id], onDelete: Restrict)
-  groupId  Int?
-  group    Group? @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  authorId    Int
+  author      User       @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  groupId     Int?
+  group       Group?     @relation(fields: [groupId], references: [id], onDelete: SetNull)
   forumPostId Int?
-  forumPost ForumPost? @relation(fields: [forumPostId], references: [id], onDelete: SetNull)
+  forumPost   ForumPost? @relation(fields: [forumPostId], references: [id], onDelete: SetNull)
 
   photos   ReportPhoto[]
-  @@index([groupId])
   history  ReportStatusHistory[]
   supports ReportSupport[]
 
+  @@index([groupId])
   @@index([authorId])
   @@index([status])
   @@index([createdAt])
@@ -278,30 +275,30 @@ model ReportPhoto {
 }
 
 model ForumPost {
-  id          Int       @id @default(autoincrement())
-  text        String
-  tag         String?
+  id            Int                @id @default(autoincrement())
+  text          String
+  tag           String?
   locationLabel String?
-  locationUrl String?
-  latitude    Float?
-  longitude   Float?
-  eventTitle  String?
-  eventDate   String?
-  eventTime   String?
+  locationUrl   String?
+  latitude      Float?
+  longitude     Float?
+  eventTitle    String?
+  eventDate     String?
+  eventTime     String?
   eventLocation String?
-  eventUrl    String?
-  isEdited    Boolean   @default(false)
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
-  authorId    Int
-  author      User      @relation(fields: [authorId], references: [id], onDelete: Restrict)
-  images      ForumPostImage[]
-  audios      ForumPostAudio[]
-  likes       ForumPostLike[]
-  comments    ForumComment[]
-  reports     Report[]
-  mentions   ForumPostMention[]
-  poll        ForumPoll?
+  eventUrl      String?
+  isEdited      Boolean            @default(false)
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+  authorId      Int
+  author        User               @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  images        ForumPostImage[]
+  audios        ForumPostAudio[]
+  likes         ForumPostLike[]
+  comments      ForumComment[]
+  reports       Report[]
+  mentions      ForumPostMention[]
+  poll          ForumPoll?
 
   @@index([createdAt])
   @@index([authorId])
@@ -320,35 +317,35 @@ model ForumPostMention {
 }
 
 model ForumPoll {
-  id        Int              @id @default(autoincrement())
-  postId    Int              @unique
-  post      ForumPost        @relation(fields: [postId], references: [id], onDelete: Cascade)
+  id        Int               @id @default(autoincrement())
+  postId    Int               @unique
+  post      ForumPost         @relation(fields: [postId], references: [id], onDelete: Cascade)
   question  String
   options   ForumPollOption[]
   votes     ForumPollVote[]
-  createdAt DateTime         @default(now())
+  createdAt DateTime          @default(now())
 }
 
 model ForumPollOption {
-  id        Int            @id @default(autoincrement())
+  id        Int             @id @default(autoincrement())
   pollId    Int
-  poll      ForumPoll      @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  poll      ForumPoll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
   text      String
   votes     ForumPollVote[]
-  createdAt DateTime       @default(now())
+  createdAt DateTime        @default(now())
 
   @@index([pollId])
 }
 
 model ForumPollVote {
-  id        Int            @id @default(autoincrement())
+  id        Int             @id @default(autoincrement())
   pollId    Int
-  poll      ForumPoll      @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  poll      ForumPoll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
   optionId  Int
   option    ForumPollOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
   userId    Int
-  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  createdAt DateTime       @default(now())
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime        @default(now())
 
   @@unique([pollId, userId])
   @@index([optionId])
@@ -384,43 +381,32 @@ model ForumPostAudio {
 }
 
 model ForumPostLike {
-  id        Int       @id @default(autoincrement())
-  postId    Int
-  post      ForumPost @relation(fields: [postId], references: [id], onDelete: Cascade)
-  userId    Int
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  createdAt     DateTime @default(now())
-  trustEligible Boolean  @default(true)
+  id            Int       @id @default(autoincrement())
+  postId        Int
+  post          ForumPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  userId        Int
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt     DateTime  @default(now())
+  trustEligible Boolean   @default(true)
 
   @@unique([postId, userId])
   @@index([userId])
 }
 
 model ForumComment {
-  id        Int       @id @default(autoincrement())
-  postId    Int
-  post      ForumPost @relation(fields: [postId], references: [id], onDelete: Cascade)
-<<<<<<< HEAD
+  id            Int                   @id @default(autoincrement())
+  postId        Int
+  post          ForumPost             @relation(fields: [postId], references: [id], onDelete: Cascade)
   authorId      Int
-  author        User      @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  author        User                  @relation(fields: [authorId], references: [id], onDelete: Restrict)
   parentId      Int?
-  parent        ForumComment? @relation("ForumCommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
-  replies       ForumComment[] @relation("ForumCommentReplies")
+  parent        ForumComment?         @relation("ForumCommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies       ForumComment[]        @relation("ForumCommentReplies")
   text          String
-  createdAt     DateTime  @default(now())
-  trustEligible Boolean   @default(true)
+  isEdited      Boolean               @default(false)
+  createdAt     DateTime              @default(now())
+  trustEligible Boolean               @default(true)
   mentions      ForumCommentMention[]
-=======
-  authorId  Int
-  author    User      @relation(fields: [authorId], references: [id], onDelete: Restrict)
-  parentId  Int?
-  parent    ForumComment? @relation("ForumCommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
-  replies   ForumComment[] @relation("ForumCommentReplies")
-  text      String
-  isEdited  Boolean   @default(false)
-  createdAt DateTime  @default(now())
-  mentions  ForumCommentMention[]
->>>>>>> 2a3da76 (feat: tambah komponen edit report postingan)
 
   @@index([postId, createdAt])
   @@index([postId, parentId, createdAt])
@@ -505,34 +491,34 @@ enum GroupMessageType {
 }
 
 model Group {
-  id          Int       @id @default(autoincrement())
+  id          Int             @id @default(autoincrement())
   name        String
   description String?
   photo       String?
   visibility  GroupVisibility @default(PRIVATE)
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
 
-  creatorId   Int
-  creator     User @relation("GroupCreator", fields: [creatorId], references: [id], onDelete: Restrict)
+  creatorId Int
+  creator   User @relation("GroupCreator", fields: [creatorId], references: [id], onDelete: Restrict)
 
-  members       GroupMember[]
-  joinRequests  GroupJoinRequest[]
-  messages      GroupMessage[]
-  reports       Report[]
-  events        Event[]
+  members      GroupMember[]
+  joinRequests GroupJoinRequest[]
+  messages     GroupMessage[]
+  reports      Report[]
+  events       Event[]
 
   @@index([creatorId])
 }
 
 model GroupMember {
-  id        Int             @id @default(autoincrement())
-  groupId   Int
-  group     Group           @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  userId    Int
-  user      User             @relation("GroupMembershipUser", fields: [userId], references: [id], onDelete: Cascade)
-  role      GroupMemberRole  @default(MEMBER)
-  joinedAt  DateTime        @default(now())
+  id       Int             @id @default(autoincrement())
+  groupId  Int
+  group    Group           @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  userId   Int
+  user     User            @relation("GroupMembershipUser", fields: [userId], references: [id], onDelete: Cascade)
+  role     GroupMemberRole @default(MEMBER)
+  joinedAt DateTime        @default(now())
 
   @@unique([groupId, userId])
   @@index([userId])
@@ -554,17 +540,17 @@ model GroupJoinRequest {
 }
 
 model GroupMessage {
-  id        Int      @id @default(autoincrement())
+  id        Int       @id @default(autoincrement())
   groupId   Int
-  group     Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  group     Group     @relation(fields: [groupId], references: [id], onDelete: Cascade)
   senderId  Int
-  sender    User     @relation("GroupMessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  sender    User      @relation("GroupMessageSender", fields: [senderId], references: [id], onDelete: Cascade)
   content   String
   imageUrl  String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @default(now()) @updatedAt
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @default(now()) @updatedAt
   deletedAt DateTime?
-  isSystem  Boolean  @default(false)
+  isSystem  Boolean   @default(false)
 
   @@index([groupId, createdAt])
   @@index([senderId])
@@ -584,25 +570,25 @@ model AdminNews {
 }
 
 model Event {
-  id           Int      @id @default(autoincrement())
+  id           Int                @id @default(autoincrement())
   title        String
   description  String
-  startDate    DateTime @db.Date
+  startDate    DateTime           @db.Date
   startTime    String
-  endDate      DateTime @db.Date
+  endDate      DateTime           @db.Date
   endTime      String
   location     String
-  isOnline     Boolean  @default(false)
+  isOnline     Boolean            @default(false)
   groupId      Int?
-  group        Group?   @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  group        Group?             @relation(fields: [groupId], references: [id], onDelete: SetNull)
   groupName    String?
   category     String
   coverImage   String?
-  status       EventStatus @default(UPCOMING)
+  status       EventStatus        @default(UPCOMING)
   creatorId    Int
-  creator      User     @relation("EventCreator", fields: [creatorId], references: [id], onDelete: Restrict)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  creator      User               @relation("EventCreator", fields: [creatorId], references: [id], onDelete: Restrict)
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
   participants EventParticipant[]
   interests    EventInterest[]
 
@@ -751,17 +737,17 @@ enum ListingMessageKind {
 
 // Satu percakapan per pasangan (tawaran, pembeli); penjual selalu penjual tawaran tersebut.
 model ListingConversation {
-  id            Int       @id @default(autoincrement())
+  id            Int      @id @default(autoincrement())
   listingId     Int
-  listing       Listing   @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  listing       Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
   buyerId       Int
-  buyer         User      @relation("ListingConversationBuyer", fields: [buyerId], references: [id], onDelete: Cascade)
-  createdAt     DateTime  @default(now())
+  buyer         User     @relation("ListingConversationBuyer", fields: [buyerId], references: [id], onDelete: Cascade)
+  createdAt     DateTime @default(now())
   // Waktu pesan terakhir; dipakai mengurutkan daftar percakapan.
-  lastMessageAt DateTime  @default(now())
+  lastMessageAt DateTime @default(now())
   // Jumlah pesan yang belum dibuka tiap pihak; bertambah saat lawan bicara mengirim, nol saat percakapan dibuka.
-  buyerUnread   Int       @default(0)
-  sellerUnread  Int       @default(0)
+  buyerUnread   Int      @default(0)
+  sellerUnread  Int      @default(0)
 
   messages ListingMessage[]
 

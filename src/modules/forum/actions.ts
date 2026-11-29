@@ -4,13 +4,9 @@ import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db";
 import type { FeedComment } from "./types";
-<<<<<<< HEAD
 import { isThreadEngagementEligible, rewardEngagementMilestones, reverseInvalidEngagementMilestones } from "@/modules/trust/engagement-xp";
 import { rewardThreadXp } from "@/modules/trust/thread-xp";
-import { commentIdSchema, createCommentSchema, createPostSchema, postIdSchema } from "./schemas";
-=======
 import { commentIdSchema, createCommentSchema, createPostSchema, editCommentSchema, editPostSchema, postIdSchema } from "./schemas";
->>>>>>> 2a3da76 (feat: tambah komponen edit report postingan)
 import { getDisplayName } from "@/lib/users/display-name";
 
 export type ForumActionResult<T extends object = object> =

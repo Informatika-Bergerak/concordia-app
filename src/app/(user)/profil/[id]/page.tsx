@@ -17,9 +17,16 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
 
   return (
     <ProfilePage
+      user={profile}
+      viewerId={viewer.id}
+      viewerRole={viewer.role}
+      tab="threads"
+      threads={[]}
+      liked={[]}
+      replies={[]}
+      groups={[]}
       isOwnProfile={profile.id === viewer.id}
       recommendations={recommendations}
-      user={profile}
     />
   );
 }

@@ -1,5 +1,4 @@
-npx prisma generate
-git add src/generated/prisma.card {
+.card {
   display: flex;
   flex-direction: column;
   gap: 10px;

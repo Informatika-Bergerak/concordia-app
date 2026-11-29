@@ -183,12 +183,8 @@ export function PostComments({ postId, initialComments, initialCount, viewerId, 
           </Link>
           <div className={styles.commentBody}>
             <div className={styles.authorName}>
-<<<<<<< HEAD
-              <strong>{comment.authorName}</strong>
-              <TrustLevelBadge role={comment.authorRole ?? "USER"} trustScore={comment.authorTrustScore ?? 0} />
-=======
               <Link href={`/profil/${comment.authorId}`} className={styles.commentNameLink}>{comment.authorName}</Link>
->>>>>>> 2a3da76 (feat: tambah komponen edit report postingan)
+              <TrustLevelBadge role={comment.authorRole ?? "USER"} trustScore={comment.authorTrustScore ?? 0} />
               <RoleBadge role={comment.authorRole ?? "USER"} userType={comment.authorType} />
               <span className={styles.time}>{comment.timeAgo}{comment.isEdited && <span className={styles.editedBadge}> (diedit)</span>}</span>
             </div>
