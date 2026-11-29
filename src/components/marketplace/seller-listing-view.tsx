@@ -1,17 +1,19 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { MoreHorizontal, Pencil, Trash2, X } from "lucide-react";
-import { AVAILABILITY_LABELS } from "@/modules/marketplace/constants";
-import { formatDate, formatRupiah } from "@/modules/marketplace/format";
-import type {
-  ConversationSummary,
-  InsightPeriod,
-  InsightStats,
-  ListingComment,
-  SellerListing,
-} from "@/modules/marketplace/seller-types";
+import {
+  deleteListingAction,
+  setListingActiveAction,
+  setListingAvailabilityAction,
+} from "@/modules/marketplace/actions";
+import { AVAILABILITY_LABELS, MAX_COMMENT_LENGTH } from "@/modules/marketplace/constants";
+import { addCommentAction, deleteCommentAction } from "@/modules/marketplace/engagement-actions";
+import type { CommentItem, ConversationSummary } from "@/modules/marketplace/engagement-types";
+import { formatDate, formatRelative, formatRupiah } from "@/modules/marketplace/format";
+import type { InsightStats, SellerListing } from "@/modules/marketplace/seller-types";
 import { ConfirmDialog } from "./confirm-dialog";
 import { ListingPhoto } from "./listing-photo";
 import { InsightPanel } from "./seller-stats";
@@ -22,9 +24,9 @@ type Tab = "comments" | "messages" | "insight";
 
 type Props = {
   listing: SellerListing;
-  comments: ListingComment[];
+  comments: CommentItem[];
   conversations: ConversationSummary[];
-  insight: Record<InsightPeriod, InsightStats>;
+  insight: InsightStats;
 };
 
 const TABS: { id: Tab; label: string }[] = [
@@ -34,14 +36,14 @@ const TABS: { id: Tab; label: string }[] = [
 ];
 
 export function SellerListingView({ listing, comments, conversations, insight }: Props) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
   const [tab, setTab] = useState<Tab>("comments");
-  const [active, setActive] = useState(listing.active);
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [replyTo, setReplyTo] = useState<number | null>(null);
   const [replyText, setReplyText] = useState("");
-  const [replies, setReplies] = useState<Record<number, string[]>>({});
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -85,25 +87,46 @@ export function SellerListingView({ listing, comments, conversations, insight }:
     }
   }
 
-  function toggleActive() {
-    // TODO: panggil server action aktif/non-aktifkan tawaran saat backend selesai.
-    setActive((value) => !value);
+  // Menjalankan aksi penjual; hasil gagal ditampilkan, hasil berhasil memuat ulang data halaman.
+  function run(task: () => Promise<{ ok: boolean; error?: string }>, onDone?: () => void) {
+    setNotice(null);
+    startTransition(async () => {
+      const result = await task();
+      if (!result.ok) {
+        setNotice(result.error ?? "Terjadi kesalahan, coba lagi.");
+        return;
+      }
+      if (onDone) onDone();
+      else router.refresh();
+    });
   }
+
+  const toggleActive = () => run(() => setListingActiveAction({ listingId: listing.id, isActive: !listing.active }));
+
+  const toggleSold = () =>
+    run(() =>
+      setListingAvailabilityAction({ listingId: listing.id, availability: listing.availability === "SOLD" ? "AVAILABLE" : "SOLD" }),
+    );
 
   function confirmDelete() {
     setConfirmOpen(false);
-    // TODO: panggil server action hapus tawaran saat backend selesai.
-    setNotice("Tampilan demo: penghapusan aktif setelah backend Marketplace terhubung.");
+    run(() => deleteListingAction({ listingId: listing.id }), () => {
+      router.push("/marketplace/jual");
+      router.refresh();
+    });
   }
 
-  function submitReply(id: number) {
+  function submitReply(parentId: number) {
     const text = replyText.trim();
     if (text === "") return;
-    // TODO: simpan balasan lewat server action saat backend selesai.
-    setReplies((prev) => ({ ...prev, [id]: [...(prev[id] ?? []), text] }));
-    setReplyText("");
-    setReplyTo(null);
+    run(() => addCommentAction({ listingId: listing.id, parentId, text }), () => {
+      setReplyText("");
+      setReplyTo(null);
+      router.refresh();
+    });
   }
+
+  const removeComment = (commentId: number) => run(() => deleteCommentAction({ commentId }));
 
   return (
     <div className={`${base.page} ${styles.sellerPage}`}>
@@ -123,8 +146,11 @@ export function SellerListingView({ listing, comments, conversations, insight }:
             <p className={styles.summaryMeta}>Ditawarkan Tanggal {formatDate(listing.postedAt)}</p>
             <p className={styles.summaryMeta}>{AVAILABILITY_LABELS[listing.availability]}</p>
             <div className={styles.statusRow}>
-              <button type="button" className={active ? styles.dangerTag : styles.activateTag} onClick={toggleActive} aria-pressed={!active}>
-                {active ? "Non - Aktifkan Produk" : "Aktifkan Produk"}
+              <button type="button" className={listing.active ? styles.dangerTag : styles.activateTag} onClick={toggleActive} disabled={pending} aria-pressed={!listing.active}>
+                {listing.active ? "Non - Aktifkan Produk" : "Aktifkan Produk"}
+              </button>
+              <button type="button" className={styles.availBtn} onClick={toggleSold} disabled={pending}>
+                {listing.availability === "SOLD" ? "Tandai Tersedia" : "Tandai Terjual"}
               </button>
             </div>
           </div>
@@ -134,7 +160,7 @@ export function SellerListingView({ listing, comments, conversations, insight }:
           <Link href={`/marketplace/${listing.slug}/edit`} className={styles.actionBtn}>
             <Pencil size={16} aria-hidden="true" /> Edit Tawaran
           </Link>
-          <button type="button" className={styles.actionBtn} onClick={() => setConfirmOpen(true)}>
+          <button type="button" className={styles.actionBtn} onClick={() => setConfirmOpen(true)} disabled={pending}>
             <Trash2 size={16} aria-hidden="true" /> Hapus Tawaran
           </button>
           <button type="button" className={styles.actionBtn} aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}>
@@ -175,20 +201,26 @@ export function SellerListingView({ listing, comments, conversations, insight }:
             ) : (
               comments.map((comment) => (
                 <div key={comment.id} className={styles.commentItem}>
-                  <span className={styles.avatarLg} aria-hidden="true">{comment.author.charAt(0)}</span>
+                  <span className={styles.avatarLg} aria-hidden="true">{comment.authorName.charAt(0)}</span>
                   <div className={styles.commentBody}>
-                    <p><span className={styles.commentName}>{comment.author}</span> <span className={styles.commentAgo}>{comment.ago}</span></p>
+                    <p><span className={styles.commentName}>{comment.authorName}</span> <span className={styles.commentAgo}>{formatRelative(comment.createdAt)}</span></p>
                     <p>{comment.text}</p>
-                    {(replies[comment.id] ?? []).map((text, index) => (
-                      <p key={index} className={styles.replyText}><strong>Anda</strong> {text}</p>
+                    {comment.replies.map((reply) => (
+                      <p key={reply.id} className={styles.replyText}>
+                        <strong>Anda</strong> {reply.text}{" "}
+                        <button type="button" className={base.textBtn} onClick={() => removeComment(reply.id)} disabled={pending}>Hapus</button>
+                      </p>
                     ))}
                     {replyTo === comment.id ? (
                       <div className={styles.replyBox}>
-                        <input className={base.input} value={replyText} onChange={(event) => setReplyText(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") submitReply(comment.id); }} placeholder="Tulis balasan" aria-label={`Balas ${comment.author}`} autoFocus />
-                        <button type="button" className={base.smallPrimaryBtn} onClick={() => submitReply(comment.id)}>Kirim</button>
+                        <input className={base.input} value={replyText} maxLength={MAX_COMMENT_LENGTH} onChange={(event) => setReplyText(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") submitReply(comment.id); }} placeholder="Tulis balasan" aria-label={`Balas ${comment.authorName}`} autoFocus />
+                        <button type="button" className={base.smallPrimaryBtn} onClick={() => submitReply(comment.id)} disabled={pending || replyText.trim() === ""}>Kirim</button>
                       </div>
                     ) : (
-                      <button type="button" className={styles.replyBtn} onClick={() => { setReplyTo(comment.id); setReplyText(""); }}>Balas</button>
+                      <span>
+                        <button type="button" className={styles.replyBtn} onClick={() => { setReplyTo(comment.id); setReplyText(""); }}>Balas</button>{" "}
+                        <button type="button" className={base.textBtn} onClick={() => removeComment(comment.id)} disabled={pending}>Hapus</button>
+                      </span>
                     )}
                   </div>
                 </div>
@@ -202,13 +234,13 @@ export function SellerListingView({ listing, comments, conversations, insight }:
             ) : (
               conversations.map((conversation) => (
                 <Link key={conversation.id} href={`/marketplace/pesan/${conversation.id}`} className={styles.convItem}>
-                  <span className={styles.avatarLg} aria-hidden="true">{conversation.name.charAt(0)}</span>
+                  <span className={styles.avatarLg} aria-hidden="true">{conversation.partnerName.charAt(0)}</span>
                   <div className={styles.convBody}>
-                    <p className={styles.convName}>{conversation.name}</p>
+                    <p className={styles.convName}>{conversation.partnerName}</p>
                     <p>{conversation.lastMessage}</p>
                   </div>
                   <div className={styles.convEnd}>
-                    <span>{conversation.time}</span>
+                    <span>{formatRelative(conversation.lastMessageAt)}</span>
                     {conversation.unread > 0 && <span className={styles.unreadBadge} aria-label={`${conversation.unread} belum dibaca`}>{conversation.unread}</span>}
                   </div>
                 </Link>

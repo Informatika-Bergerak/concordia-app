@@ -994,3 +994,129 @@
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
+
+/* ---------- Tambahan: chip kategori, muat lebih banyak, banner, komentar ---------- */
+
+.chipRow {
+  display: flex;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0 0 4px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.chip {
+  flex: none;
+  padding: 7px 14px;
+  border: 1px solid var(--mp-line);
+  border-radius: 999px;
+  background: var(--mp-surface);
+  color: var(--mp-ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.chipActive {
+  border-color: var(--mp-red);
+  background: var(--mp-red);
+  color: #fff;
+}
+
+.filterActions {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.loadMoreRow {
+  display: flex;
+  justify-content: center;
+  margin: 18px 0 0;
+}
+
+.banner {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fbe9e9;
+  color: var(--mp-red-dark);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.threadItem {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #f6f3f4;
+  font-size: 0.875rem;
+}
+
+.threadHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.threadHead strong {
+  font-weight: 700;
+}
+
+.threadAgo {
+  font-size: 0.6875rem;
+  color: var(--mp-muted);
+}
+
+.sellerTag {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--mp-red);
+  color: #fff;
+  font-size: 0.625rem;
+  font-weight: 700;
+}
+
+.threadText {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.threadReplies {
+  display: grid;
+  gap: 6px;
+  margin: 6px 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.textBtn {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--mp-muted);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.textBtn:hover {
+  color: var(--mp-red);
+  text-decoration: underline;
+}
+
+.primaryBtn:disabled,
+.smallPrimaryBtn:disabled,
+.submitBtn:disabled,
+.submitEdit:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

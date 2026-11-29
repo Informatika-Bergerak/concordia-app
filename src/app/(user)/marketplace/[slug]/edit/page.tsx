@@ -1,22 +1,27 @@
 import { notFound } from "next/navigation";
 import { requireRole } from "@/lib/auth/guards";
 import { ListingForm } from "@/components/marketplace/listing-form";
-import { getMockListing } from "@/modules/marketplace/mock-data";
+import { getListingForEdit } from "@/modules/marketplace/queries";
+import { isValidListingSlug } from "@/modules/marketplace/slug";
 
 type Props = {
   params: Promise<{ slug: string }>;
 };
 
 export default async function EditListingPage({ params }: Props) {
-  await requireRole(["USER", "MODERATOR"]);
+  const { user } = await requireRole(["USER", "MODERATOR"]);
   const { slug } = await params;
-  const listing = getMockListing(slug);
+  if (!isValidListingSlug(slug)) notFound();
+
+  // Hanya penjual yang dapat mengedit; tawaran orang lain tidak dibedakan dari yang tidak ada.
+  const listing = await getListingForEdit(slug, user.id);
   if (!listing) notFound();
 
-  // TODO: tolak (notFound/redirect) bila pengguna bukan pemilik tawaran.
   return (
     <ListingForm
       mode="edit"
+      listingId={listing.id}
+      cancelHref={`/marketplace/jual/${listing.slug}`}
       currentPhotoUrl={listing.photoUrl}
       initialValues={{
         title: listing.title,

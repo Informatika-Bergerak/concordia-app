@@ -3,9 +3,13 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
+import { uploadFile, type UploadResult } from "@/lib/uploads/client";
+import { createListingAction, updateListingAction } from "@/modules/marketplace/actions";
 import { AVAILABILITY_OPTIONS, CATEGORY_OPTIONS, CONDITION_OPTIONS } from "@/modules/marketplace/constants";
 import { validateListingForm, type ListingFormErrors, type ListingFormValues } from "@/modules/marketplace/form-validation";
+import { parseDigits } from "@/modules/marketplace/format";
 import styles from "./marketplace.module.css";
 
 const EMPTY_VALUES: ListingFormValues = {
@@ -22,17 +26,25 @@ const EMPTY_VALUES: ListingFormValues = {
 
 type Props = {
   mode: "create" | "edit";
+  /** Wajib pada mode edit. */
+  listingId?: number;
+  /** Alamat tujuan setelah mode edit berhasil disimpan. */
+  cancelHref?: string;
   initialValues?: ListingFormValues;
   /** Foto yang sudah tersimpan (mode edit). */
   currentPhotoUrl?: string | null;
 };
 
-export function ListingForm({ mode, initialValues, currentPhotoUrl = null }: Props) {
+export function ListingForm({ mode, listingId, cancelHref = "/marketplace/jual", initialValues, currentPhotoUrl = null }: Props) {
   const [values, setValues] = useState<ListingFormValues>(initialValues ?? EMPTY_VALUES);
   const [photo, setPhoto] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [errors, setErrors] = useState<ListingFormErrors>({});
-  const [done, setDone] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  // Hasil unggahan disimpan agar percobaan ulang (setelah gagal menyimpan) tidak mengunggah foto yang sama dua kali.
+  const [uploaded, setUploaded] = useState<{ file: File; result: UploadResult } | null>(null);
+  const router = useRouter();
 
   const isEdit = mode === "edit";
 
@@ -48,21 +60,66 @@ export function ListingForm({ mode, initialValues, currentPhotoUrl = null }: Pro
 
   function setField<K extends keyof ListingFormValues>(key: K, value: ListingFormValues[K]) {
     setValues((prev) => ({ ...prev, [key]: value }));
-    setDone(false);
+    setSubmitError(null);
   }
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting) return;
+    setSubmitError(null);
+
     const found = validateListingForm(values, photo ? { type: photo.type, size: photo.size } : null, {
       requirePhoto: !isEdit || !currentPhotoUrl,
     });
     setErrors(found);
-    if (Object.keys(found).length > 0) {
-      setDone(false);
-      return;
+    if (Object.keys(found).length > 0) return;
+
+    setSubmitting(true);
+    try {
+      // 1) Unggah foto ke Cloudinary lewat /api/upload (hanya bila dipilih atau diganti).
+      let photoInput: Pick<UploadResult, "url" | "publicId" | "format" | "bytes" | "width" | "height"> | undefined;
+      if (photo) {
+        let result = uploaded?.file === photo ? uploaded.result : null;
+        if (!result) {
+          try {
+            result = await uploadFile(photo, "marketplace");
+          } catch (error) {
+            setErrors({ photo: (error as Error).message });
+            return;
+          }
+          setUploaded({ file: photo, result });
+        }
+        const { url, publicId, format, bytes, width, height } = result;
+        photoInput = { url, publicId, format, bytes, width, height };
+      }
+
+      // 2) Simpan tawaran lewat server action; validasi server tetap berlaku.
+      const base = {
+        title: values.title,
+        price: parseDigits(values.price) ?? 0,
+        category: values.category,
+        condition: values.condition,
+        availability: values.availability,
+        description: values.description,
+        location: values.location,
+        allowCod: values.allowCod,
+        allowShipping: values.allowShipping,
+        ...(photoInput && { photo: photoInput }),
+      };
+      const result = isEdit ? await updateListingAction({ ...base, listingId }) : await createListingAction(base);
+
+      if (!result.ok) {
+        setErrors((result.fieldErrors ?? {}) as ListingFormErrors);
+        setSubmitError(result.error);
+        return;
+      }
+      router.push(isEdit ? cancelHref : `/marketplace/${result.slug}`);
+      router.refresh();
+    } catch {
+      setSubmitError("Terjadi kesalahan jaringan, coba lagi.");
+    } finally {
+      setSubmitting(false);
     }
-    // TODO: kirim ke server action (buat/ubah penawaran + unggah foto lewat /api/upload) saat backend selesai.
-    setDone(true);
   }
 
   const shownPhoto = previewUrl ?? currentPhotoUrl;
@@ -72,7 +129,7 @@ export function ListingForm({ mode, initialValues, currentPhotoUrl = null }: Pro
     <div className={styles.page}>
       <form className={styles.formCard} onSubmit={handleSubmit} noValidate>
         <div className={styles.formHead}>
-          <Link href="/marketplace" className={styles.backBtn} aria-label="Kembali ke marketplace">
+          <Link href={isEdit ? cancelHref : "/marketplace"} className={styles.backBtn} aria-label="Kembali">
             <ArrowLeft size={22} aria-hidden="true" />
           </Link>
           <h1>{isEdit ? "Edit Tawaran" : "Tawaran Baru"}</h1>
@@ -132,7 +189,7 @@ export function ListingForm({ mode, initialValues, currentPhotoUrl = null }: Pro
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
                   required={!isEdit || !currentPhotoUrl}
-                  onChange={(event) => { setPhoto(event.target.files?.[0] ?? null); setDone(false); }}
+                  onChange={(event) => { setPhoto(event.target.files?.[0] ?? null); setSubmitError(null); }}
                 />
               </label>
               <div className={styles.preview}>
@@ -188,14 +245,10 @@ export function ListingForm({ mode, initialValues, currentPhotoUrl = null }: Pro
         {Object.keys(errors).length > 0 && (
           <p className={styles.error} role="alert">Periksa kembali isian yang ditandai.</p>
         )}
-        {done && (
-          <p className={styles.success} role="status">
-            Isian valid. Tampilan demo: penyimpanan aktif setelah backend Marketplace terhubung.
-          </p>
-        )}
+        {submitError && <p className={styles.error} role="alert">{submitError}</p>}
 
-        <button type="submit" className={isEdit ? styles.submitEdit : styles.submitBtn}>
-          {isEdit ? "Edit Tawaran" : "Terbitkan Tawaran"}
+        <button type="submit" className={isEdit ? styles.submitEdit : styles.submitBtn} disabled={submitting}>
+          {submitting ? "Menyimpan…" : isEdit ? "Simpan Perubahan" : "Terbitkan Tawaran"}
         </button>
       </form>
     </div>

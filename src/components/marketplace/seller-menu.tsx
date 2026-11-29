@@ -1,52 +1,53 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
-import { ArrowLeft, Filter, Megaphone, MoreHorizontal, Search, Tag, TrendingUp } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, Filter, MoreHorizontal, Search, Tag, TrendingUp } from "lucide-react";
 import { AVAILABILITY_LABELS } from "@/modules/marketplace/constants";
 import { formatDate, formatRupiah } from "@/modules/marketplace/format";
-import type { Announcement, InsightPeriod, InsightStats, SellerListing, SellerStats } from "@/modules/marketplace/seller-types";
+import { setListingActiveAction } from "@/modules/marketplace/actions";
+import type { InsightStats, SellerListing, SellerStats } from "@/modules/marketplace/seller-types";
 import { ListingPhoto } from "./listing-photo";
 import { InsightPanel, SellerSynopsis } from "./seller-stats";
 import base from "./marketplace.module.css";
 import styles from "./seller.module.css";
 
-type Tab = "dashboard" | "listings" | "announcements";
+type Tab = "dashboard" | "listings";
 
 type Props = {
   listings: SellerListing[];
   stats: SellerStats;
-  insight: Record<InsightPeriod, InsightStats>;
-  announcements: Announcement[];
+  insight: InsightStats;
 };
 
 const TABS: { id: Tab; label: string; icon: typeof Tag }[] = [
   { id: "dashboard", label: "Dashbor Penjual", icon: TrendingUp },
   { id: "listings", label: "Tawaran Anda", icon: Tag },
-  { id: "announcements", label: "Pengumuman", icon: Megaphone },
 ];
 
-export function SellerMenu({ listings, stats, insight, announcements }: Props) {
+export function SellerMenu({ listings, stats, insight }: Props) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
   const [tab, setTab] = useState<Tab>("dashboard");
   const [query, setQuery] = useState("");
   const [onlyActive, setOnlyActive] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
-  const [activeMap, setActiveMap] = useState<Record<number, boolean>>(() =>
-    Object.fromEntries(listings.map((item) => [item.id, item.active])),
-  );
+  const [error, setError] = useState<string | null>(null);
 
   const q = query.trim().toLowerCase();
   const visible = useMemo(
-    () =>
-      listings.filter(
-        (item) => (q === "" || item.title.toLowerCase().includes(q)) && (!onlyActive || activeMap[item.id] !== false),
-      ),
-    [listings, q, onlyActive, activeMap],
+    () => listings.filter((item) => (q === "" || item.title.toLowerCase().includes(q)) && (!onlyActive || item.active)),
+    [listings, q, onlyActive],
   );
 
-  function toggleActive(id: number) {
-    // TODO: panggil server action aktif/non-aktifkan tawaran saat backend selesai.
-    setActiveMap((prev) => ({ ...prev, [id]: !(prev[id] ?? true) }));
+  function toggleActive(item: SellerListing) {
+    setError(null);
+    startTransition(async () => {
+      const result = await setListingActiveAction({ listingId: item.id, isActive: !item.active });
+      if (!result.ok) setError(result.error);
+      else router.refresh();
+    });
   }
 
   return (
@@ -102,6 +103,7 @@ export function SellerMenu({ listings, stats, insight, announcements }: Props) {
                   Hanya produk aktif
                 </label>
               )}
+              {error && <p className={base.error} role="alert">{error}</p>}
 
               <h2 className={styles.sectionHeading}>Tawaran Anda</h2>
               {visible.length === 0 ? (
@@ -111,54 +113,27 @@ export function SellerMenu({ listings, stats, insight, announcements }: Props) {
                 </p>
               ) : (
                 <ul className={styles.sellerList}>
-                  {visible.map((item) => {
-                    const isActive = activeMap[item.id] !== false;
-                    return (
-                      <li key={item.id} className={styles.sellerItem}>
-                        <Link href={`/marketplace/jual/${item.slug}`} className={styles.sellerItemMain}>
-                          <ListingPhoto src={item.photoUrl} alt={`Foto ${item.title}`} className={base.historyThumb} />
-                          <div className={base.historyBody}>
-                            <p className={base.historyTitle}>{item.title}</p>
-                            <p className={base.historyPrice}>{formatRupiah(item.price)}</p>
-                            <p className={base.historyMeta}>Ditawarkan Tanggal {formatDate(item.postedAt)}</p>
-                            <p className={base.historyMeta}>{AVAILABILITY_LABELS[item.availability]}</p>
-                          </div>
-                        </Link>
-                        <div className={styles.sellerItemFoot}>
-                          <span>{item.views} x Lihat</span>
-                          <span className={styles.footActions}>
-                            <Link href={`/marketplace/jual/${item.slug}`} className={styles.dotsBtn} aria-label={`Kelola ${item.title}`}>
-                              <MoreHorizontal size={16} aria-hidden="true" />
-                            </Link>
-                            <button type="button" className={isActive ? styles.dangerTag : styles.activateTag} onClick={() => toggleActive(item.id)} aria-pressed={!isActive}>
-                              {isActive ? "Non - Aktifkan Produk" : "Aktifkan Produk"}
-                            </button>
-                          </span>
+                  {visible.map((item) => (
+                    <li key={item.id} className={styles.sellerItem}>
+                      <Link href={`/marketplace/jual/${item.slug}`} className={styles.sellerItemMain}>
+                        <ListingPhoto src={item.photoUrl} alt={`Foto ${item.title}`} className={base.historyThumb} />
+                        <div className={base.historyBody}>
+                          <p className={base.historyTitle}>{item.title}</p>
+                          <p className={base.historyPrice}>{formatRupiah(item.price)}</p>
+                          <p className={base.historyMeta}>Ditawarkan Tanggal {formatDate(item.postedAt)}</p>
+                          <p className={base.historyMeta}>{AVAILABILITY_LABELS[item.availability]}{item.active ? "" : " · Non aktif"}</p>
                         </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </>
-          )}
-
-          {tab === "announcements" && (
-            <>
-              <h2 className={styles.sectionHeading}>Pengumuman Untuk Anda</h2>
-              {announcements.length === 0 ? (
-                <div className={styles.emptyState}>
-                  <Megaphone size={72} aria-hidden="true" />
-                  <p>Anda sudah melihat semuanya</p>
-                </div>
-              ) : (
-                <ul className={base.historyList}>
-                  {announcements.map((item) => (
-                    <li key={item.id} className={`${base.historyItem} ${styles.notifItem}`}>
-                      <span className={styles.notifThumb} aria-hidden="true" />
-                      <div className={styles.notifBody}>
-                        <p className={styles.notifTitle}>{item.title}</p>
-                        <p className={styles.notifText}>{item.body}</p>
+                      </Link>
+                      <div className={styles.sellerItemFoot}>
+                        <span>{item.views} x Lihat</span>
+                        <span className={styles.footActions}>
+                          <Link href={`/marketplace/jual/${item.slug}`} className={styles.dotsBtn} aria-label={`Kelola ${item.title}`}>
+                            <MoreHorizontal size={16} aria-hidden="true" />
+                          </Link>
+                          <button type="button" className={item.active ? styles.dangerTag : styles.activateTag} onClick={() => toggleActive(item)} disabled={pending} aria-pressed={!item.active}>
+                            {item.active ? "Non - Aktifkan Produk" : "Aktifkan Produk"}
+                          </button>
+                        </span>
                       </div>
                     </li>
                   ))}

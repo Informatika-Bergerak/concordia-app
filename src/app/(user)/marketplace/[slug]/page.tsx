@@ -1,18 +1,33 @@
 import { notFound } from "next/navigation";
+import { after } from "next/server";
 import { requireRole } from "@/lib/auth/guards";
 import { ListingDetailView } from "@/components/marketplace/listing-detail";
-import { getMockListing } from "@/modules/marketplace/mock-data";
+import { getListingPage, recordListingView } from "@/modules/marketplace/queries";
+import { isValidListingSlug } from "@/modules/marketplace/slug";
 
 type Props = {
   params: Promise<{ slug: string }>;
 };
 
 export default async function ListingDetailPage({ params }: Props) {
-  await requireRole(["USER", "MODERATOR"]);
+  const { user } = await requireRole(["USER", "MODERATOR"]);
   const { slug } = await params;
-  const listing = getMockListing(slug);
-  if (!listing) notFound();
+  if (!isValidListingSlug(slug)) notFound();
 
-  // TODO: isOwner = listing.sellerId === user.id saat data berasal dari database.
-  return <ListingDetailView listing={listing} />;
+  const data = await getListingPage(slug, user);
+  if (!data) notFound();
+
+  // Kunjungan penjual sendiri tidak dihitung; pencatatan dilakukan setelah respons terkirim.
+  if (!data.isOwner) after(() => recordListingView(data.listing.id));
+
+  return (
+    <ListingDetailView
+      listing={data.listing}
+      isOwner={data.isOwner}
+      isActive={data.isActive}
+      saved={data.saved}
+      comments={data.comments}
+      conversationId={data.conversationId}
+    />
+  );
 }

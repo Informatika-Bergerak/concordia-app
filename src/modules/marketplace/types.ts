@@ -52,11 +52,3 @@ export type ActivityItem = {
   action: string;
   date: string;
 };
-
-export type NotificationItem = {
-  id: number;
-  title?: string;
-  text: string;
-  date: string;
-  slug?: string;
-};

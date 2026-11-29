@@ -726,3 +726,35 @@
   background: var(--mp-soft);
   color: var(--mp-red-dark);
 }
+
+@media (min-width: 640px) {
+  .statGrid3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.statGrid3 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.availBtn {
+  padding: 4px 10px;
+  border: 1px solid var(--mp-line);
+  border-radius: 6px;
+  background: var(--mp-surface);
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.availBtn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.offerRow {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--mp-red-dark);
+}
