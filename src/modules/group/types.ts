@@ -51,5 +51,21 @@ export type GroupChatMessage = {
   senderId: number;
   senderName: string;
   isSystem: boolean;
+  sharedEvent?: {
+    id: number;
+    creatorId: number;
+    isJoined: boolean;
+    status: string;
+  } | null;
+};
+
+export type GroupEventSummary = {
+  id: number;
+  title: string;
+  startDate: string;
+  startTime: string;
+  endDate: string;
+  endTime: string;
+  status: string;
 };
 

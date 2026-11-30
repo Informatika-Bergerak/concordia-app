@@ -33,7 +33,7 @@ export const EVENT_FILTERS = [
   { id: "offline", label: "Event Offline" },
   { id: "joined", label: "Event yang Saya Ikuti" },
   { id: "created", label: "Event yang Saya Buat" },
-  { id: "interested", label: "Event yang Saya Tandai Interested" },
+  { id: "interested", label: "Event yang Saya Like" },
 ] as const;
 
 export const BRAND_COLORS = {
@@ -45,3 +45,28 @@ export const BRAND_COLORS = {
   maroon: "#5C0707",
   deepMaroon: "#2E0404",
 };
+
+export type EventTimeStatus = {
+  key: "upcoming" | "ongoing" | "completed" | "cancelled";
+  label: string;
+  color: string;
+};
+
+/** Computes real-time event phase (Belum dimulai, Sedang berlangsung, Event Selesai) from schedule and status. */
+export function getEventTimeStatus(
+  event: { startDate: string; startTime: string; endDate: string; endTime: string; status: string },
+  now: Date = new Date(),
+): EventTimeStatus {
+  if (event.status === "CANCELLED") {
+    return { key: "cancelled", label: "Dibatalkan", color: "#DC2626" };
+  }
+  const startAt = new Date(`${event.startDate}T${event.startTime}:00`);
+  const endAt = new Date(`${event.endDate}T${event.endTime}:00`);
+  if (event.status === "COMPLETED" || now > endAt) {
+    return { key: "completed", label: "Event Selesai", color: "#DC2626" };
+  }
+  if (event.status === "ONGOING" || (now >= startAt && now <= endAt)) {
+    return { key: "ongoing", label: "Sedang berlangsung", color: "#EAB308" };
+  }
+  return { key: "upcoming", label: "Belum dimulai", color: "#16A34A" };
+}

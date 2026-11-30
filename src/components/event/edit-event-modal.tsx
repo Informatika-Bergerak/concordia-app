@@ -3,8 +3,9 @@
 
 import { useState, type FormEvent } from "react";
 import { X, Upload } from "lucide-react";
-import { EVENT_CATEGORIES, CONCORDIA_GROUPS } from "@/modules/event/constants";
+import { EVENT_CATEGORIES } from "@/modules/event/constants";
 import type { EventItem } from "@/modules/event/types";
+import { EventModeSelector } from "./event-mode-selector";
 import styles from "./event.module.css";
 
 type EditEventModalProps = {
@@ -21,6 +22,7 @@ export function EditEventModal({ event, onClose, onUpdated }: EditEventModalProp
   const [endDate, setEndDate] = useState(event.endDate);
   const [endTime, setEndTime] = useState(event.endTime);
   const [location, setLocation] = useState(event.location);
+  const [isOnline, setIsOnline] = useState(event.isOnline);
   const [category, setCategory] = useState(event.category);
   const [coverImage, setCoverImage] = useState<string | null>(event.coverImage);
   const [error, setError] = useState<string | null>(null);
@@ -57,6 +59,7 @@ export function EditEventModal({ event, onClose, onUpdated }: EditEventModalProp
       endDate,
       endTime,
       location: location.trim(),
+      isOnline,
       category,
       coverImage,
     };
@@ -154,6 +157,8 @@ export function EditEventModal({ event, onClose, onUpdated }: EditEventModalProp
               required
             />
           </div>
+
+          <EventModeSelector isOnline={isOnline} onChange={setIsOnline} />
 
           <div className={styles.formGroup}>
             <label className={styles.formLabel}>Kategori Event</label>

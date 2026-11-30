@@ -1,7 +1,8 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 
-import { Calendar, MapPin, Users, Heart, Check } from "lucide-react";
+import { Calendar, MapPin, Users, Heart, Check, Circle } from "lucide-react";
+import { getEventTimeStatus } from "@/modules/event/constants";
 import type { EventItem } from "@/modules/event/types";
 import styles from "./event.module.css";
 
@@ -22,6 +23,7 @@ export function EventCard({
 }: EventCardProps) {
   const isJoined = event.participants.includes(currentUserId);
   const isInterested = event.interested.includes(currentUserId);
+  const timeStatus = getEventTimeStatus(event);
   const createdDate = new Intl.DateTimeFormat("id-ID", {
     day: "2-digit",
     month: "short",
@@ -55,6 +57,12 @@ export function EventCard({
           <div style={{ width: "100%", height: "100%", display: "grid", placeItems: "center", color: "#8A0B0B" }}>
             <Calendar size={40} />
           </div>
+        )}
+        {timeStatus.key !== "cancelled" && (
+          <span className={styles.liveStatusBadge}>
+            <Circle size={9} fill={timeStatus.color} color={timeStatus.color} />
+            {timeStatus.label}
+          </span>
         )}
         <span className={styles.statusBadge}>
           {event.status === "CANCELLED" ? "Dibatalkan" : event.isOnline ? "Online" : "Offline"}
@@ -93,11 +101,14 @@ export function EventCard({
               e.stopPropagation();
               onInterestedToggle(event);
             }}
-            title="Tandai Interested"
+            title={isInterested ? "Batal Like" : "Like"}
+            aria-label={isInterested ? "Batal Like" : "Like"}
+            aria-pressed={isInterested}
           >
             <Heart size={16} fill={isInterested ? "currentColor" : "none"} />
+            <span>Like</span>
           </button>
-          {event.status !== "CANCELLED" && (
+          {timeStatus.key !== "cancelled" && timeStatus.key !== "completed" && event.creatorId !== currentUserId && (
             <button
               type="button"
               className={`${styles.btnJoin} ${isJoined ? styles.btnJoined : ""}`}

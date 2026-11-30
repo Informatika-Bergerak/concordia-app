@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { X, Calendar, Settings, CalendarPlus, Edit3, Trash2, Trash, Share2, Heart } from "lucide-react";
+import { X, Calendar, Settings, CalendarPlus, Edit3, Ban, Trash, Share2, Heart } from "lucide-react";
 import type { EventItem } from "@/modules/event/types";
 import styles from "./event.module.css";
 
@@ -103,7 +103,9 @@ export function ManageEventModal({
                       type="button"
                       className={`${styles.iconBtn} ${isInterested ? styles.active : ""}`}
                       onClick={() => onToggleInterested(evt)}
-                      title="Interested"
+                      title={isInterested ? "Batal Like" : "Like"}
+                      aria-label={isInterested ? "Batal Like" : "Like"}
+                      aria-pressed={isInterested}
                     >
                       <Heart size={16} fill={isInterested ? "currentColor" : "none"} />
                     </button>
@@ -145,7 +147,7 @@ export function ManageEventModal({
                               onCancel(evt);
                             }}
                           >
-                            <Trash2 size={15} /> Cancel Event
+                            <Ban size={15} /> Cancel Event
                           </button>
                           <button
                             type="button"

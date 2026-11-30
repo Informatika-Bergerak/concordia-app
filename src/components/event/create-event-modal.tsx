@@ -2,9 +2,10 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { X, Calendar, MapPin, Globe, Upload, Users } from "lucide-react";
+import { X, MapPin, Upload, Users } from "lucide-react";
 import { EVENT_CATEGORIES } from "@/modules/event/constants";
 import type { EventItem } from "@/modules/event/types";
+import { EventModeSelector } from "./event-mode-selector";
 import styles from "./event.module.css";
 
 type CreateEventModalProps = {
@@ -14,7 +15,23 @@ type CreateEventModalProps = {
   onCreated: (event: EventItem) => void;
 };
 
+function getDefaultEventSchedule() {
+  const start = new Date();
+  const end = new Date(start.getTime() + 60 * 60 * 1000);
+  const toLocalDate = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const toLocalTime = (d: Date) =>
+    `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  return {
+    startDate: toLocalDate(start),
+    startTime: toLocalTime(start),
+    endDate: toLocalDate(end),
+    endTime: toLocalTime(end),
+  };
+}
+
 export function CreateEventModal({ currentUser, joinedGroups, onClose, onCreated }: CreateEventModalProps) {
+  const [defaultSchedule] = useState(getDefaultEventSchedule);
   const [locationType, setLocationType] = useState<"group" | "custom">(joinedGroups.length ? "group" : "custom");
   const [selectedGroupId, setSelectedGroupId] = useState(joinedGroups[0]?.id ?? 0);
   const [customLocation, setCustomLocation] = useState("");
@@ -22,10 +39,10 @@ export function CreateEventModal({ currentUser, joinedGroups, onClose, onCreated
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [startDate, setStartDate] = useState(new Date().toISOString().split("T")[0]);
-  const [startTime, setStartTime] = useState("09:00");
-  const [endDate, setEndDate] = useState(new Date().toISOString().split("T")[0]);
-  const [endTime, setEndTime] = useState("12:00");
+  const [startDate, setStartDate] = useState(defaultSchedule.startDate);
+  const [startTime, setStartTime] = useState(defaultSchedule.startTime);
+  const [endDate, setEndDate] = useState(defaultSchedule.endDate);
+  const [endTime, setEndTime] = useState(defaultSchedule.endTime);
   const [category, setCategory] = useState<string>(EVENT_CATEGORIES[0]);
   const [coverImage, setCoverImage] = useState<string>("https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&w=800&q=80");
   const [error, setError] = useState<string | null>(null);
@@ -57,7 +74,7 @@ export function CreateEventModal({ currentUser, joinedGroups, onClose, onCreated
       return;
     }
     const selectedGroup = joinedGroups.find((group) => group.id === selectedGroupId);
-    const finalLocation = locationType === "group" ? `Grup Concordia: ${selectedGroup?.name ?? ""}` : customLocation.trim();
+    const finalLocation = locationType === "group" ? (selectedGroup?.name ?? "") : customLocation.trim();
     if (locationType === "group" && !selectedGroup) {
       setError("Pilih grup yang sudah kamu ikuti.");
       return;
@@ -80,7 +97,7 @@ export function CreateEventModal({ currentUser, joinedGroups, onClose, onCreated
       endDate,
       endTime,
       location: finalLocation,
-      isOnline: locationType === "custom" ? isOnline : false,
+      isOnline,
       groupId: locationType === "group" ? selectedGroupId : null,
       groupName: locationType === "group" ? selectedGroup?.name ?? null : null,
       category,
@@ -147,32 +164,20 @@ export function CreateEventModal({ currentUser, joinedGroups, onClose, onCreated
               </select>
             </div>
           ) : (
-            <>
-              <div className={styles.formGroup}>
-                <label className={styles.formLabel}>Lokasi Event</label>
-                <input
-                  type="text"
-                  className={styles.formInput}
-                  placeholder="Contoh: Auditorium Utama / Link Zoom"
-                  value={customLocation}
-                  onChange={(e) => setCustomLocation(e.target.value)}
-                  required
-                />
-              </div>
-              <div className={styles.formGroup} style={{ flexDirection: "row", alignItems: "center", gap: "10px" }}>
-                <input
-                  type="checkbox"
-                  id="isOnline"
-                  checked={isOnline}
-                  onChange={(e) => setIsOnline(e.target.checked)}
-                  style={{ accentColor: "#B80E0E", width: "18px", height: "18px" }}
-                />
-                <label htmlFor="isOnline" style={{ fontSize: "14px", fontWeight: 600, cursor: "pointer" }}>
-                  Event ini bersifat Online
-                </label>
-              </div>
-            </>
+            <div className={styles.formGroup}>
+              <label className={styles.formLabel}>Lokasi Event</label>
+              <input
+                type="text"
+                className={styles.formInput}
+                placeholder={isOnline ? "Contoh: Link Zoom / Google Meet / Discord" : "Contoh: Auditorium Utama / Ruang 3B"}
+                value={customLocation}
+                onChange={(e) => setCustomLocation(e.target.value)}
+                required
+              />
+            </div>
           )}
+
+          <EventModeSelector isOnline={isOnline} onChange={setIsOnline} />
 
           <hr style={{ border: "0", borderTop: "1px solid #E49F9F", margin: "20px 0" }} />
 

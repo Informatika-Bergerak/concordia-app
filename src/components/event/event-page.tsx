@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Search, Calendar } from "lucide-react";
 import { EVENT_FILTERS } from "@/modules/event/constants";
 import { createEventAction, updateEventAction, cancelEventAction, deleteEventAction, toggleEventParticipationAction, toggleEventInterestAction } from "@/modules/event/actions";
+import { useEventWebSocket } from "@/lib/realtime/use-event-ws";
 import type { EventItem } from "@/modules/event/types";
 import { EventToolbar } from "./event-toolbar";
 import { EventCard } from "./event-card";
@@ -14,11 +15,13 @@ import { EditEventModal } from "./edit-event-modal";
 import { EventDetailModal } from "./event-detail-modal";
 import { CancelEventModal } from "./cancel-event-modal";
 import { DeleteEventModal } from "./delete-event-modal";
+import { ShareEventModal } from "./share-event-modal";
 import styles from "./event.module.css";
 
 type EventPageProps = {
   initialEvents: EventItem[];
   joinedGroups: { id: number; name: string }[];
+  initialEventId?: string | null;
   currentUser: {
     id: number;
     name: string;
@@ -28,15 +31,26 @@ type EventPageProps = {
   };
 };
 
-export function EventPage({ initialEvents, joinedGroups, currentUser }: EventPageProps) {
+export function EventPage({ initialEvents, joinedGroups, initialEventId = null, currentUser }: EventPageProps) {
   const [events, setEvents] = useState<EventItem[]>(initialEvents);
+  const [, setTimeTick] = useState(0);
+  const router = useRouter();
 
   useEffect(() => {
     setEvents(initialEvents);
   }, [initialEvents]);
 
+  useEffect(() => {
+    const id = window.setInterval(() => setTimeTick((t) => t + 1), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  useEventWebSocket(() => {
+    router.refresh();
+  });
+
   function refreshEvents() {
-    window.location.reload();
+    router.refresh();
   }
 
   const [query, setQuery] = useState("");
@@ -48,10 +62,12 @@ export function EventPage({ initialEvents, joinedGroups, currentUser }: EventPag
   const [modalCreateOpen, setModalCreateOpen] = useState(false);
   const [modalManageOpen, setModalManageOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<EventItem | null>(null);
-  const [detailEvent, setDetailEvent] = useState<EventItem | null>(null);
+  const [detailEvent, setDetailEvent] = useState<EventItem | null>(() =>
+    initialEventId ? initialEvents.find((item) => item.id === initialEventId) ?? null : null,
+  );
   const [cancellingEvent, setCancellingEvent] = useState<EventItem | null>(null);
   const [deletingEvent, setDeletingEvent] = useState<EventItem | null>(null);
-  const router = useRouter();
+  const [sharingEvent, setSharingEvent] = useState<EventItem | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   function showToast(msg: string) {
@@ -155,31 +171,25 @@ export function EventPage({ initialEvents, joinedGroups, currentUser }: EventPag
     const result = await toggleEventInterestAction({ eventId: Number(event.id) });
     if (!result.ok) return showToast(result.error);
     setEvents((prev) => prev.map((item) => item.id === event.id ? { ...item, interested: result.interested ? [...item.interested, currentUser.id] : item.interested.filter((id) => id !== currentUser.id) } : item));
-    showToast(result.interested ? "Event ditandai sebagai Interested." : "Status Interested dibatalkan.");
+    showToast(result.interested ? "Event ditambahkan ke halaman Like." : "Like pada event dibatalkan.");
   }
 
   function handleShare(event: EventItem) {
-    const shareUrl = window.location.href;
-    if (navigator.share) {
-      navigator
-        .share({
-          title: event.title,
-          text: event.description,
-          url: shareUrl,
-        })
-        .catch(() => {});
-    } else {
-      navigator.clipboard.writeText(`${event.title} - ${shareUrl}`);
-      showToast("Tautan event berhasil disalin ke clipboard!");
-    }
+    setSharingEvent(event);
   }
+
+  const activeDetailEvent = detailEvent
+    ? events.find((item) => item.id === detailEvent.id) ?? null
+    : null;
 
   return (
     <div className={styles.container}>
-      <h1 style={{ fontSize: "26px", fontWeight: 800, color: "#2E0404", margin: "0 0 4px" }}>Event Kampus</h1>
-      <p style={{ color: "#8A0B0B", fontSize: "14px", margin: "0 0 20px" }}>
-        Temukan, ikuti, dan selenggarakan berbagai kegiatan menarik di lingkungan Concordia.
-      </p>
+      <header className={styles.pageHeader}>
+        <h1 className={styles.pageTitle}>Event Kampus</h1>
+        <p className={styles.pageSub}>
+          Temukan, ikuti, dan selenggarakan berbagai kegiatan menarik di lingkungan Concordia.
+        </p>
+      </header>
 
       {/* Toolbar */}
       <EventToolbar
@@ -316,9 +326,9 @@ export function EventPage({ initialEvents, joinedGroups, currentUser }: EventPag
         />
       )}
 
-      {detailEvent && (
+      {activeDetailEvent && (
         <EventDetailModal
-          event={detailEvent}
+          event={activeDetailEvent}
           currentUserId={currentUser.id}
           onClose={() => setDetailEvent(null)}
           onJoinToggle={handleJoinToggle}
@@ -352,6 +362,16 @@ export function EventPage({ initialEvents, joinedGroups, currentUser }: EventPag
           onClose={() => setDeletingEvent(null)}
           onConfirm={handleDeleteConfirm}
           showToast={showToast}
+        />
+      )}
+
+      {sharingEvent && (
+        <ShareEventModal
+          event={sharingEvent}
+          joinedGroups={joinedGroups}
+          onClose={() => setSharingEvent(null)}
+          onSuccess={showToast}
+          onError={showToast}
         />
       )}
 

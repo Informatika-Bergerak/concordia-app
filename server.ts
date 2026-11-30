@@ -7,12 +7,14 @@ import { WebSocket, WebSocketServer } from "ws";
 import { prisma } from "./src/lib/db";
 import { SESSION_IDLE_MINUTES } from "./src/lib/auth/session-config";
 import { subscribeForumEvents } from "./src/lib/realtime/forum-events";
+import { subscribeEventUpdates } from "./src/lib/realtime/event-events";
 
 const dev = process.env.NODE_ENV !== "production";
 const hostname = process.env.HOSTNAME ?? "localhost";
 const port = Number(process.env.PORT ?? 3000);
 
 const FORUM_WS_PATH = "/ws/forum";
+const EVENT_WS_PATH = "/ws/events";
 const HEARTBEAT_INTERVAL_MS = 25_000;
 
 type HeartbeatSocket = WebSocket & { isAlive?: boolean };
@@ -66,8 +68,9 @@ async function main() {
   });
 
   const wss = new WebSocketServer({ noServer: true });
+  const eventWss = new WebSocketServer({ noServer: true });
 
-  wss.on("connection", (ws: HeartbeatSocket) => {
+  const attachSocketHandlers = (ws: HeartbeatSocket) => {
     ws.isAlive = true;
     ws.on("pong", () => {
       ws.isAlive = true;
@@ -76,20 +79,31 @@ async function main() {
     if (ws.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify({ type: "connected" }));
     }
-  });
+  };
 
-  const unsubscribeForum = subscribeForumEvents((event) => {
-    if (wss.clients.size === 0) return;
-    const payload = JSON.stringify(event);
-    for (const client of wss.clients) {
+  wss.on("connection", attachSocketHandlers);
+  eventWss.on("connection", attachSocketHandlers);
+
+  const broadcast = (serverSet: Set<WebSocket>, payload: string) => {
+    for (const client of serverSet) {
       if (client.readyState === WebSocket.OPEN) {
         client.send(payload);
       }
     }
+  };
+
+  const unsubscribeForum = subscribeForumEvents((event) => {
+    if (wss.clients.size === 0) return;
+    broadcast(wss.clients, JSON.stringify(event));
+  });
+
+  const unsubscribeEvents = subscribeEventUpdates((event) => {
+    if (eventWss.clients.size === 0) return;
+    broadcast(eventWss.clients, JSON.stringify(event));
   });
 
   const heartbeat = setInterval(() => {
-    for (const client of wss.clients as Set<HeartbeatSocket>) {
+    for (const client of [...wss.clients, ...eventWss.clients] as HeartbeatSocket[]) {
       if (client.isAlive === false) {
         client.terminate();
         continue;
@@ -102,19 +116,20 @@ async function main() {
   server.on("upgrade", (req, socket, head) => {
     const { pathname } = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
 
-    if (pathname !== FORUM_WS_PATH) {
+    if (pathname !== FORUM_WS_PATH && pathname !== EVENT_WS_PATH) {
       void nextUpgradeHandler(req, socket, head);
       return;
     }
 
+    const targetWss = pathname === EVENT_WS_PATH ? eventWss : wss;
     void authenticateUpgrade(req).then((userId) => {
       if (!userId) {
         rejectUpgrade(socket, "401 Unauthorized");
         return;
       }
 
-      wss.handleUpgrade(req, socket, head, (ws) => {
-        wss.emit("connection", ws, req);
+      targetWss.handleUpgrade(req, socket, head, (ws) => {
+        targetWss.emit("connection", ws, req);
       });
     });
   });
@@ -122,7 +137,9 @@ async function main() {
   const shutdown = () => {
     clearInterval(heartbeat);
     unsubscribeForum();
+    unsubscribeEvents();
     wss.close();
+    eventWss.close();
     server.close(() => process.exit(0));
   };
 
@@ -130,7 +147,7 @@ async function main() {
   process.on("SIGTERM", shutdown);
 
   server.listen(port, hostname, () => {
-    console.log(`> Ready on http://${hostname}:${port} (WebSocket: ${FORUM_WS_PATH})`);
+    console.log(`> Ready on http://${hostname}:${port} (WebSocket: ${FORUM_WS_PATH}, ${EVENT_WS_PATH})`);
   });
 }
 

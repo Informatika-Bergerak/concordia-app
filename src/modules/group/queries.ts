@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { cleanupExpiredEvents } from "@/modules/event/queries";
 import type { GroupListItem, GroupDetail, GroupChatMessage, GroupMemberListItem, GroupJoinRequestListItem } from "./types";
 
 function getDisplayName(nickname: string | null, name: string): string {
@@ -65,7 +66,34 @@ export async function getGroupMessages(groupId: number, userId: number, cursor?:
   const messages = await prisma.groupMessage.findMany({ where: { groupId, deletedAt: null, ...(cursor ? { id: { lt: cursor } } : {}) }, take: 50, orderBy: { createdAt: "asc" }, select: { id: true, content: true, imageUrl: true, createdAt: true, updatedAt: true, deletedAt: true, senderId: true, isSystem: true } });
   const senders = messages.length ? await prisma.user.findMany({ where: { id: { in: [...new Set(messages.map((message) => message.senderId))] } }, select: { id: true, name: true } }) : [];
   const senderMap = new Map(senders.map((sender) => [sender.id, sender.name]));
-  return messages.map((message) => ({ ...message, senderName: senderMap.get(message.senderId) ?? "Unknown", isSystem: message.isSystem }));
+
+  const messageEventIds = new Map<number, number>();
+  for (const message of messages) {
+    if (message.content.startsWith("📅 Event: ")) {
+      const match = message.content.match(/\/event\?event=(\d+)/);
+      if (match) messageEventIds.set(message.id, Number(match[1]));
+    }
+  }
+  const uniqueEventIds = [...new Set(messageEventIds.values())];
+  const events = uniqueEventIds.length
+    ? await prisma.event.findMany({
+        where: { id: { in: uniqueEventIds } },
+        select: { id: true, creatorId: true, status: true, participants: { where: { userId }, select: { userId: true } } },
+      })
+    : [];
+  const eventMap = new Map(
+    events.map((evt) => [evt.id, { id: evt.id, creatorId: evt.creatorId, isJoined: evt.participants.length > 0, status: evt.status }]),
+  );
+
+  return messages.map((message) => {
+    const eventId = messageEventIds.get(message.id);
+    return {
+      ...message,
+      senderName: senderMap.get(message.senderId) ?? "Unknown",
+      isSystem: message.isSystem,
+      sharedEvent: eventId ? (eventMap.get(eventId) ?? null) : null,
+    };
+  });
 }
 
 export async function getGroupMembers(groupId: number, userId: number): Promise<GroupMemberListItem[]> {
@@ -89,6 +117,24 @@ export async function getJoinRequestStatus(groupId: number, userId: number) {
   return request?.status ?? null;
 }
 
+
+export async function getGroupEvents(groupId: number): Promise<import("./types").GroupEventSummary[]> {
+  await cleanupExpiredEvents();
+  const events = await prisma.event.findMany({
+    where: { groupId, status: { not: "CANCELLED" } },
+    orderBy: [{ startDate: "asc" }, { startTime: "asc" }],
+    select: { id: true, title: true, startDate: true, startTime: true, endDate: true, endTime: true, status: true },
+  });
+  return events.map((evt) => ({
+    id: evt.id,
+    title: evt.title,
+    startDate: evt.startDate.toISOString().slice(0, 10),
+    startTime: evt.startTime,
+    endDate: evt.endDate.toISOString().slice(0, 10),
+    endTime: evt.endTime,
+    status: evt.status,
+  }));
+}
 
 export async function searchPotentialMembers(groupId: number, query: string) {
   if (!query.trim()) return [];
