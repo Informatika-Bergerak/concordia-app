@@ -62,8 +62,23 @@
 .mention:hover { text-decoration: underline; }
 .mention:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; border-radius: 3px; }
 .attachment { display: flex; align-items: center; gap: 6px; padding: 8px 0; color: var(--brand-primary); font-size: 13px; text-decoration: none; }
-.poll { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); }
-.pollOption { display: flex; justify-content: space-between; padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--field); }
+.poll { display: grid; gap: 12px; padding: 15px; border: 1px solid var(--line); border-radius: 16px; color: var(--ink); background: linear-gradient(145deg, var(--surface), var(--surface-search)); }
+.pollHeader { display: flex; align-items: flex-start; gap: 9px; }
+.pollIcon { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; flex: 0 0 30px; border-radius: 10px; background: var(--brand-tint); color: var(--brand-primary); }
+.pollHeader div { display: grid; gap: 3px; }
+.pollHeader strong { font-size: 14px; line-height: 1.35; }
+.pollHeader small { color: var(--ink-muted); font-size: 11px; }
+.pollOptions { display: grid; gap: 8px; }
+.pollOption { display: grid; gap: 7px; width: 100%; padding: 10px 11px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface); color: var(--ink); text-align: left; cursor: pointer; transition: border-color var(--transition-fast), background var(--transition-fast); }
+.pollOption:hover:not(:disabled), .pollOptionSelected { border-color: var(--brand-primary); background: var(--brand-tint); }
+.pollOption:disabled { cursor: wait; opacity: .75; }
+.pollOptionTop { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 700; }
+.pollOptionTop > span { display: inline-flex; align-items: center; gap: 5px; }
+.pollOptionTop b { color: var(--brand-primary); font-size: 12px; }
+.pollBar { display: block; height: 5px; overflow: hidden; border-radius: 999px; background: var(--surface-search); }
+.pollBar span { display: block; height: 100%; border-radius: inherit; background: var(--brand-primary); transition: width var(--transition-normal); }
+.pollVotes { color: var(--ink-muted); font-size: 10px; }
+.pollLoading { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-muted); font-size: 11px; }
 .image {
   overflow: hidden;
   aspect-ratio: 4 / 3;
@@ -76,9 +91,13 @@
   height: 100%;
   object-fit: cover;
 }
-.audio {
+.video {
+  display: block;
   width: 100%;
-  min-height: 40px;
+  max-height: 480px;
+  border-radius: 14px;
+  background: #180707;
+  object-fit: contain;
 }
 .actions { display: flex; align-items: center; gap: 18px; color: var(--ink); font-size: 14px; font-weight: 700; }
 .stat, .share { display: inline-flex; align-items: center; gap: 6px; }
@@ -434,12 +453,34 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  margin-top: 4px;
   padding: 6px 10px;
   border-radius: var(--radius-field);
   background: var(--field);
   color: var(--ink-muted);
 }
 .reply input { flex: 1; min-width: 0; border: none; background: none; font: inherit; font-size: 13px; outline: none; }
+.replyFixed { position: fixed; right: max(8px, calc((100vw - 480px) / 2 + 8px)); bottom: calc(58px + env(safe-area-inset-bottom)); left: max(8px, calc((100vw - 480px) / 2 + 8px)); z-index: 25; margin: 0; padding: 8px 10px; border: 1px solid var(--line); background: var(--surface); box-shadow: 0 -4px 16px rgba(46, 4, 4, 0.14); }
+@media (min-width: 768px) and (max-width: 1279px) {
+  .replyFixed {
+    right: auto;
+    bottom: 18px;
+    left: calc(50% + 150px);
+    width: min(920px, calc(100vw - 348px));
+    transform: translateX(-50%);
+  }
+}
+
+@media (min-width: 1280px) {
+  .replyFixed {
+    right: auto;
+    bottom: 18px;
+    left: calc(50% - 36px);
+    width: min(920px, calc(100vw - 656px));
+    transform: translateX(-50%);
+  }
+}
+
 .reply input:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; border-radius: 4px; }
 .replySubmit { display: inline-flex; align-items: center; justify-content: center; min-width: var(--touch-min); min-height: var(--touch-min); padding: 0; border: none; background: none; color: var(--brand-primary); cursor: pointer; }
 .replySubmit:hover:not(:disabled) { color: var(--brand-secondary); }

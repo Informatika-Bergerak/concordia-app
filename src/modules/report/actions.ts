@@ -127,7 +127,7 @@ export async function createReportAction(
 }
 
 export async function createForumPostReportAction(input: unknown): Promise<ActionResult<{ id: number; slug: string }>> {
-  const { user } = await requireRole(["USER", "MODERATOR", "ADMIN"]);
+  const { user } = await requireRole(["USER", "MODERATOR"]);
   const parsed = forumPostReportSchema.safeParse(input);
   if (!parsed.success) {
     return {

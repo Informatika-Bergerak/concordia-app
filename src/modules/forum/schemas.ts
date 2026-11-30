@@ -24,8 +24,8 @@ const imageSchema = mediaFields.refine(
   "Media postingan tidak valid",
 );
 
-const audioFields = mediaFields.omit({ width: true, height: true });
-const audioSchema = audioFields.refine(
+const videoFields = mediaFields;
+const videoSchema = videoFields.refine(
   (media) => media.url.includes(media.publicId),
   "Media postingan tidak valid",
 );
@@ -34,7 +34,7 @@ export const createPostSchema = z.object({
   text: z.string().trim().min(1, "Tulis sesuatu sebelum mengirim postingan.").max(2000),
   mentionUserIds: z.array(z.number().int().positive()).max(10).default([]),
   image: imageSchema.nullish(),
-  audio: audioSchema.nullish(),
+  video: videoSchema.nullish(),
   location: postAttachmentSchema.nullish(),
   latitude: z.number().finite().min(-90).max(90).nullish(),
   longitude: z.number().finite().min(-180).max(180).nullish(),
@@ -59,9 +59,13 @@ export const createPostSchema = z.object({
 });
 
 export const forumImageSchema = imageSchema;
-export const forumAudioSchema = audioSchema;
+export const forumVideoSchema = videoSchema;
 
 export const postIdSchema = z.object({ postId: z.number().int().positive() });
+export const pollVoteSchema = z.object({
+  pollId: z.number().int().positive(),
+  optionId: z.number().int().positive(),
+});
 export const commentIdSchema = z.object({ commentId: z.number().int().positive() });
 
 export const editPostSchema = z.object({

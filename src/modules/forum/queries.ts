@@ -69,10 +69,11 @@ function mapPost(post: {
   eventTime: string | null;
   eventLocation: string | null;
   eventUrl: string | null;
-  poll: { id: number; question: string; options: { id: number; text: string; _count: { votes: number } }[] } | null;
+  poll: { id: number; question: string; options: { id: number; text: string; _count: { votes: number } }[]; votes: { optionId: number }[] } | null;
   createdAt: Date;
   author: { name: string; nickname: string | null; role: FeedPost["authorRole"]; userType: FeedPost["authorType"]; trustScore: number; jurusan: string | null; fotoProfil: string | null };
   images: { url: string }[];
+  videos: { url: string }[];
   audios: { url: string }[];
   _count: { likes: number; comments: number };
   likes: { id: number }[];
@@ -98,9 +99,10 @@ function mapPost(post: {
     })),
     location: post.locationLabel ? { label: post.locationLabel, url: post.locationUrl ?? undefined, latitude: post.latitude ?? undefined, longitude: post.longitude ?? undefined } : undefined,
     event: post.eventTitle ? { title: post.eventTitle, date: post.eventDate ?? "", time: post.eventTime ?? "", location: post.eventLocation ?? "", url: post.eventUrl ?? undefined } : undefined,
-    poll: post.poll ? { id: String(post.poll.id), question: post.poll.question, options: post.poll.options.map((option) => ({ id: String(option.id), text: option.text, votes: option._count.votes })) } : undefined,
+    poll: post.poll ? { id: String(post.poll.id), question: post.poll.question, options: post.poll.options.map((option) => ({ id: String(option.id), text: option.text, votes: option._count.votes })), viewerOptionId: post.poll.votes[0]?.optionId ? String(post.poll.votes[0].optionId) : undefined } : undefined,
     hasImage: post.images.length > 0,
     imageUrl: post.images[0]?.url,
+    videoUrl: post.videos[0]?.url,
     audioUrl: post.audios[0]?.url,
     likes: post._count.likes,
     likedByViewer: post.likes.length > 0,
@@ -142,11 +144,13 @@ function buildPostSelect(viewerId: number) {
         id: true,
         question: true,
         options: { select: { id: true, text: true, _count: { select: { votes: true } } }, orderBy: { id: "asc" as const } },
+        votes: { where: { userId: viewerId }, select: { optionId: true }, take: 1 },
       },
     },
     createdAt: true,
     author: { select: { name: true, nickname: true, role: true, userType: true, trustScore: true, jurusan: true, fotoProfil: true } },
     images: { select: { url: true }, orderBy: { id: "asc" as const }, take: 1 },
+    videos: { select: { url: true }, orderBy: { id: "asc" as const }, take: 1 },
     audios: { select: { url: true }, orderBy: { id: "asc" as const }, take: 1 },
     _count: { select: { likes: true, comments: true } },
     likes: { where: { userId: viewerId }, select: { id: true }, take: 1 },

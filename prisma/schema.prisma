@@ -294,6 +294,7 @@ model ForumPost {
   authorId      Int
   author        User               @relation(fields: [authorId], references: [id], onDelete: Restrict)
   images        ForumPostImage[]
+  videos        ForumPostVideo[]
   audios        ForumPostAudio[]
   likes         ForumPostLike[]
   comments      ForumComment[]
@@ -376,6 +377,21 @@ model ForumPostAudio {
   publicId  String    @unique
   format    String?
   bytes     Int?
+  createdAt DateTime  @default(now())
+
+  @@index([postId])
+}
+
+model ForumPostVideo {
+  id        Int       @id @default(autoincrement())
+  postId    Int
+  post      ForumPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  url       String
+  publicId  String    @unique
+  format    String?
+  bytes     Int?
+  width     Int?
+  height    Int?
   createdAt DateTime  @default(now())
 
   @@index([postId])

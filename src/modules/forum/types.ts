@@ -44,6 +44,7 @@ export type FeedPost = {
   poll?: { id: string; question: string; options: { id: string; text: string; votes: number }[]; viewerOptionId?: string };
   hasImage: boolean;
   imageUrl?: string;
+  videoUrl?: string;
   audioUrl?: string;
   likes: number;
   likedByViewer?: boolean;

@@ -1,30 +1,64 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { ArrowLeft, Calendar, MapPin, MessageSquare, MoreVertical } from "lucide-react";
 import { splitHashtagText } from "@/lib/forum/hashtags";
 import { Avatar } from "@/components/ui/avatar";
 import { RoleBadge } from "@/components/ui/role-badge";
 import { TrustLevelBadge } from "@/components/ui/trust-level-badge";
 import type { Role } from "@/generated/prisma/enums";
-import type { FeedPost } from "@/modules/forum/types";
+import type { FeedMention, FeedPost } from "@/modules/forum/types";
 import { PostComments } from "./post-comments";
 import { PostLikeButton } from "./post-like-button";
 import { PostShareButton } from "./post-share-button";
 import { DeletePostButton } from "./delete-post-button";
 import { EditPostButton } from "./edit-post-button";
 import { ReportPostButton } from "./report-post-button";
+import { PollCard } from "./poll-card";
 import styles from "./post-card.module.css";
 
-function renderPostText(text: string) {
-  return splitHashtagText(text).map((part, index) => part.hashtag ? (
-    <Link key={`${part.hashtag}-${index}`} href={`/search?q=${encodeURIComponent(part.hashtag)}`} className={styles.hashtag}>
-      {part.text}
-    </Link>
-  ) : <span key={`text-${index}`}>{part.text}</span>);
+function escapeRegExp(value: string) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function renderPostText(text: string, mentions: FeedMention[]) {
+  const mentionsByAlias = new Map<string, FeedMention>();
+  for (const mention of mentions) {
+    mentionsByAlias.set(mention.name.trim().toLowerCase(), mention);
+    mentionsByAlias.set(mention.username.trim().toLowerCase(), mention);
+  }
+
+  const aliases = [...mentionsByAlias.keys()]
+    .filter(Boolean)
+    .sort((left, right) => right.length - left.length);
+  const mentionPattern = aliases.length
+    ? new RegExp(`@(?:${aliases.map(escapeRegExp).join("|")})(?=$|[\\s.,!?;:])`, "gi")
+    : null;
+
+  return splitHashtagText(text).flatMap((part, partIndex) => {
+    if (part.hashtag) {
+      return <Link key={`${part.hashtag}-${partIndex}`} href={`/search?q=${encodeURIComponent(part.hashtag)}`} className={styles.hashtag}>{part.text}</Link>;
+    }
+
+    if (!mentionPattern) return <span key={partIndex}>{part.text}</span>;
+    const output: ReactNode[] = [];
+    let cursor = 0;
+    let match: RegExpExecArray | null;
+    mentionPattern.lastIndex = 0;
+    while ((match = mentionPattern.exec(part.text)) !== null) {
+      if (match.index > cursor) output.push(<span key={`${partIndex}-text-${cursor}`}>{part.text.slice(cursor, match.index)}</span>);
+      const mention = mentionsByAlias.get(match[0].slice(1).toLowerCase());
+      output.push(mention ? <Link className={styles.mention} href={`/profil/${mention.userId}`} key={`${partIndex}-mention-${match.index}`}>{match[0]}</Link> : <span key={`${partIndex}-plain-${match.index}`}>{match[0]}</span>);
+      cursor = match.index + match[0].length;
+    }
+    if (cursor < part.text.length) output.push(<span key={`${partIndex}-tail`}>{part.text.slice(cursor)}</span>);
+    return output.length ? output : <span key={partIndex}>{part.text}</span>;
+  });
 }
 
 export function ForumPostDetail({ post, viewerRole, viewerId }: { post: FeedPost; viewerRole?: Role; viewerId?: number }) {
   const canDelete = viewerId === post.authorId || viewerRole === "MODERATOR" || viewerRole === "ADMIN";
   const canEdit = viewerId === post.authorId;
+  const canReport = viewerRole !== "ADMIN" && viewerId !== post.authorId;
 
   return (
     <article className={`${styles.card} ${styles.detailCard}`}>
@@ -49,26 +83,15 @@ export function ForumPostDetail({ post, viewerRole, viewerId }: { post: FeedPost
             <summary className={styles.more} aria-label="Opsi postingan"><MoreVertical size={18} /></summary>
             {canEdit && <EditPostButton postId={Number(post.id)} currentText={post.text} />}
             {canDelete && <DeletePostButton postId={Number(post.id)} redirectTo="/beranda" />}
-            {viewerId !== post.authorId && <ReportPostButton postId={Number(post.id)} />}
+            {canReport && <ReportPostButton postId={Number(post.id)} />}
           </details>
         )}
       </header>
 
-      <p className={styles.text}>{renderPostText(post.text)}</p>
-      {post.mentions.length > 0 && (
-        <div className={styles.taggedPeople}>
-          <span className={styles.mentionList}>
-            {post.mentions.map((mention) => (
-              <Link className={styles.mention} href={`/profil/${mention.userId}`} key={mention.userId}>
-                @{mention.name}
-              </Link>
-            ))}
-          </span>
-        </div>
-      )}
+      <p className={styles.text}>{renderPostText(post.text, post.mentions)}</p>
       {post.location && <a className={styles.attachment} href={post.location.url ?? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(post.location.label)}`} target="_blank" rel="noreferrer"><MapPin size={16} /> {post.location.label}</a>}
       {post.event && <div className={styles.attachment}><Calendar size={16} /> <strong>{post.event.title}</strong> · {post.event.date} {post.event.time} · {post.event.location}</div>}
-      {post.poll && <div className={styles.poll}><strong>{post.poll.question}</strong>{post.poll.options.map((option) => <div key={option.id} className={styles.pollOption}>{option.text}<span>{option.votes}</span></div>)}</div>}
+      {post.poll && <PollCard poll={post.poll} />}
       {post.imageUrl && (
         <div className={styles.image}>
           {/* URL berasal dari metadata media yang sudah divalidasi server. */}
@@ -76,11 +99,11 @@ export function ForumPostDetail({ post, viewerRole, viewerId }: { post: FeedPost
           <img src={post.imageUrl} alt={`Foto postingan dari ${post.authorName}`} />
         </div>
       )}
-      {post.audioUrl && (
-        <audio className={styles.audio} controls preload="metadata">
-          <source src={post.audioUrl} />
-          Browser Anda tidak mendukung pemutar audio.
-        </audio>
+      {post.videoUrl && (
+        <video className={styles.video} controls preload="metadata">
+          <source src={post.videoUrl} />
+          Browser Anda tidak mendukung pemutar video.
+        </video>
       )}
 
       <div className={styles.actions}>
@@ -99,6 +122,7 @@ export function ForumPostDetail({ post, viewerRole, viewerId }: { post: FeedPost
         initialCount={post.commentCount}
         viewerId={viewerId}
         viewerRole={viewerRole}
+        fixedComposer
       />
     </article>
   );

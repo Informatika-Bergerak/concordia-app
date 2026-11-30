@@ -8,7 +8,7 @@ import {
   type ChangeEvent,
   type FormEvent,
 } from "react";
-import { CalendarPlus, ImagePlus, ListChecks, LoaderCircle, MapPin, Music2, Plus, Smile, Tag, X } from "lucide-react";
+import { CalendarPlus, ImagePlus, ListChecks, LoaderCircle, MapPin, Plus, Smile, Video, X } from "lucide-react";
 import { uploadFile } from "@/lib/uploads/client";
 import { UPLOAD_RULES } from "@/lib/uploads/config";
 import { createPostAction } from "@/modules/forum/actions";
@@ -16,7 +16,7 @@ import styles from "./composer.module.css";
 
 const MAX_POST_LENGTH = 2000;
 const MAX_MENTIONS = 10;
-const MAX_AUDIO_BYTES = 10 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 25 * 1024 * 1024;
 const EMOJIS = ["😀", "😂", "😍", "😢", "😡", "👍", "🎉", "❤️"];
 
 type ComposerEvent = { title: string; date: string; time: string; location: string; url?: string };
@@ -27,12 +27,13 @@ export function Composer({ user, events = [] }: ComposerProps) {
   const [open, setOpen] = useState(false);
   const [showTag, setShowTag] = useState(false);
   const [text, setText] = useState("");
+  const [mentionRange, setMentionRange] = useState<{ start: number; end: number; query: string } | null>(null);
   const [image, setImage] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
-  const [audio, setAudio] = useState<File | null>(null);
+  const [video, setVideo] = useState<File | null>(null);
+  const [videoPreview, setVideoPreview] = useState<string | null>(null);
   const [mentionQuery, setMentionQuery] = useState("");
   const [mentionIds, setMentionIds] = useState<number[]>([]);
-  const [selectedMentions, setSelectedMentions] = useState<MentionCandidate[]>([]);
   const [mentionSuggestions, setMentionSuggestions] = useState<MentionCandidate[]>([]);
   const [location, setLocation] = useState("");
   const [showEmoji, setShowEmoji] = useState(false);
@@ -47,15 +48,15 @@ export function Composer({ user, events = [] }: ComposerProps) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
-  const audioInputRef = useRef<HTMLInputElement>(null);
-  const mentionInputRef = useRef<HTMLInputElement>(null);
+  const videoInputRef = useRef<HTMLInputElement>(null);
   const mentionPickerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     return () => {
       if (imagePreview) URL.revokeObjectURL(imagePreview);
+      if (videoPreview) URL.revokeObjectURL(videoPreview);
     };
-  }, [imagePreview]);
+  }, [imagePreview, videoPreview]);
 
   useEffect(() => {
     if (!showTag) {
@@ -120,7 +121,7 @@ export function Composer({ user, events = [] }: ComposerProps) {
 
   function handleFileChange(
     event: ChangeEvent<HTMLInputElement>,
-    kind: "image" | "audio",
+    kind: "image" | "video",
   ) {
     const file = event.target.files?.[0] ?? null;
     if (!file) return;
@@ -140,17 +141,19 @@ export function Composer({ user, events = [] }: ComposerProps) {
       setImage(file);
       setImagePreview(URL.createObjectURL(file));
     } else {
-      if (!file.type.startsWith("audio/")) {
-        setError("File yang dipilih harus berupa audio.");
+      const rule = UPLOAD_RULES.video;
+      if (!rule.mimes.includes(file.type)) {
+        setError(`Format video harus ${rule.label}.`);
         event.target.value = "";
         return;
       }
-      if (file.size > MAX_AUDIO_BYTES) {
-        setError("Ukuran audio maksimal 10 MB.");
+      if (file.size > MAX_VIDEO_BYTES) {
+        setError(`Ukuran video maksimal ${rule.maxBytes / 1024 / 1024} MB.`);
         event.target.value = "";
         return;
       }
-      setAudio(file);
+      setVideo(file);
+      setVideoPreview(URL.createObjectURL(file));
     }
 
     setError(null);
@@ -161,6 +164,55 @@ export function Composer({ user, events = [] }: ComposerProps) {
     setImage(null);
     setImagePreview(null);
     if (imageInputRef.current) imageInputRef.current.value = "";
+  }
+
+  function removeVideo() {
+    setVideo(null);
+    setVideoPreview(null);
+    if (videoInputRef.current) videoInputRef.current.value = "";
+  }
+
+  function handleTextChange(value: string) {
+    setText(value);
+    setError(null);
+    setNotice(null);
+
+    const match = value.match(/(?:^|\s)@([^\s@]*)$/);
+    if (!match) {
+      setShowTag(false);
+      setMentionQuery("");
+      setMentionRange(null);
+      return;
+    }
+
+    const query = match[1] ?? "";
+    const start = value.length - query.length - 1;
+    setShowTag(true);
+    setMentionQuery(query);
+    setMentionRange({ start, end: value.length, query });
+  }
+
+  function selectMention(candidate: MentionCandidate) {
+    const range = mentionRange;
+    const currentText = text;
+    // Ganti query parsial (@adr) dengan nama tampilan akun (@Adrian), bukan username/NPM.
+    const token = `@${candidate.name}`;
+    const nextText = range
+      ? `${currentText.slice(0, range.start)}${token} ${currentText.slice(range.end)}`
+      : `${currentText}${token} `;
+
+    setText(nextText);
+    setMentionIds((current) => current.includes(candidate.id) ? current : [...current, candidate.id]);
+    setShowTag(false);
+    setMentionQuery("");
+    setMentionRange(null);
+    setMentionSuggestions([]);
+    window.setTimeout(() => {
+      const textarea = textareaRef.current;
+      if (!textarea) return;
+      textarea.focus();
+      textarea.setSelectionRange(nextText.length, nextText.length);
+    }, 0);
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -184,16 +236,16 @@ export function Composer({ user, events = [] }: ComposerProps) {
     setNotice(null);
 
     try {
-      const [uploadedImage, uploadedAudio] = await Promise.all([
+      const [uploadedImage, uploadedVideo] = await Promise.all([
         image ? uploadFile(image, "forum") : Promise.resolve(null),
-        audio ? uploadFile(audio, "forum") : Promise.resolve(null),
+        video ? uploadFile(video, "forum") : Promise.resolve(null),
       ]);
 
       const result = await createPostAction({
         text: trimmedText,
         mentionUserIds: mentionIds,
         image: uploadedImage,
-        audio: uploadedAudio,
+        video: uploadedVideo,
         location: location ? { label: location } : null,
         event: selectedEvent,
         poll: showPoll ? { question: pollQuestion, options: pollOptions } : null,
@@ -206,10 +258,9 @@ export function Composer({ user, events = [] }: ComposerProps) {
 
       setText("");
       setImage(null);
-      setAudio(null);
+      setVideo(null);
       setMentionQuery("");
       setMentionIds([]);
-      setSelectedMentions([]);
       setMentionSuggestions([]);
       setShowTag(false);
       setLocation("");
@@ -218,8 +269,9 @@ export function Composer({ user, events = [] }: ComposerProps) {
       setPollQuestion("");
       setPollOptions(["", ""]);
       setImagePreview(null);
+      setVideoPreview(null);
       if (imageInputRef.current) imageInputRef.current.value = "";
-      if (audioInputRef.current) audioInputRef.current.value = "";
+      if (videoInputRef.current) videoInputRef.current.value = "";
       setNotice("Postingan berhasil dikirim.");
       window.setTimeout(closeComposer, 350);
     } catch (submitError) {
@@ -256,11 +308,11 @@ export function Composer({ user, events = [] }: ComposerProps) {
           }}
         >
           <form
-            className={`${styles.modal} ${imagePreview ? styles.photoModal : ""}`}
+            className={`${styles.modal} ${imagePreview || videoPreview ? styles.photoModal : ""}`}
             onSubmit={handleSubmit}
             role="dialog"
             aria-modal="true"
-            aria-label={imagePreview ? "Buat postingan dengan gambar" : "Buat postingan"}
+            aria-label={imagePreview || videoPreview ? "Buat postingan dengan media" : "Buat postingan"}
             onMouseDown={(event) => event.stopPropagation()}
           >
             <div className={styles.composerTitle}>Buat Postingan</div>
@@ -284,17 +336,24 @@ export function Composer({ user, events = [] }: ComposerProps) {
                 ref={textareaRef}
                 className={styles.textarea}
                 value={text}
-                onChange={(event) => {
-                  setText(event.target.value);
-                  setError(null);
-                  setNotice(null);
-                }}
+                onChange={(event) => handleTextChange(event.target.value)}
                 placeholder="Apa yang anda pikirkan ?..."
                 maxLength={MAX_POST_LENGTH}
                 aria-label="Isi postingan"
                 aria-invalid={Boolean(error)}
                 aria-describedby={error ? "composer-error" : undefined}
               />
+              {showTag && mentionSuggestions.length > 0 && (
+                <div ref={mentionPickerRef} className={styles.mentionSuggestions}>
+                  {mentionSuggestions
+                    .filter((candidate) => !mentionIds.includes(candidate.id))
+                    .map((candidate) => (
+                      <button type="button" key={candidate.id} onMouseDown={(event) => { event.preventDefault(); selectMention(candidate); }}>
+                        <span>{candidate.name}<small>@{candidate.username}</small></span>
+                      </button>
+                    ))}
+                </div>
+              )}
             </div>
 
             {imagePreview && (
@@ -304,38 +363,28 @@ export function Composer({ user, events = [] }: ComposerProps) {
                   alt="Pratinjau gambar postingan"
                   width={300}
                   height={200}
-                  style={{ objectFit: 'contain' }}
+                  style={{ objectFit: "contain" }}
                 />
                 <button type="button" className={styles.removeImage} onClick={removeImage} aria-label="Hapus gambar"><X size={22} aria-hidden="true" /></button>
               </div>
             )}
 
-            <div className={styles.tagRow}>
-              <Tag size={30} aria-hidden="true" />
-              <div ref={mentionPickerRef} className={styles.mentionPicker}>
-                {selectedMentions.map((mention) => (
-                  <span className={styles.selectedTag} key={mention.id}>
-                    @{mention.name}
-                    <button type="button" onClick={() => { setMentionIds((current) => current.filter((id) => id !== mention.id)); setSelectedMentions((current) => current.filter((item) => item.id !== mention.id)); }} aria-label={`Hapus tag ${mention.name}`} disabled={submitting}><X size={16} aria-hidden="true" /></button>
-                  </span>
-                ))}
-                {showTag && mentionIds.length < MAX_MENTIONS ? (
-                  <input ref={mentionInputRef} className={styles.tagInput} value={mentionQuery} onChange={(event) => setMentionQuery(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape" || event.key === "Enter") { event.preventDefault(); setShowTag(false); setMentionSuggestions([]); } }} placeholder="Cari orang untuk ditag" maxLength={40} autoFocus />
-                ) : (
-                  <button type="button" className={styles.tagButton} onClick={() => { setShowTag(true); window.setTimeout(() => mentionInputRef.current?.focus(), 0); }} disabled={submitting}>add a tag</button>
-                )}
-                {showTag && mentionSuggestions.length > 0 && <div className={styles.mentionSuggestions}>{mentionSuggestions.filter((candidate) => !mentionIds.includes(candidate.id)).map((candidate) => <button type="button" key={candidate.id} onClick={() => { if (mentionIds.length >= MAX_MENTIONS) return; setMentionIds((current) => [...current, candidate.id]); setSelectedMentions((current) => [...current, candidate]); setMentionQuery(""); setMentionSuggestions([]); mentionInputRef.current?.focus(); }}><span>{candidate.name}<small>@{candidate.username}</small></span></button>)}</div>}
+            {videoPreview && (
+              <div className={styles.videoPreview}>
+                <video src={videoPreview} controls muted preload="metadata" aria-label="Pratinjau video postingan" />
+                <button type="button" className={styles.removeImage} onClick={removeVideo} aria-label="Hapus video"><X size={22} aria-hidden="true" /></button>
               </div>
-            </div>
+            )}
+
 
             <div className={styles.footerBar}>
               <div className={styles.toolbar}>
                 {showEmoji && <div className={styles.emojiPicker}>{EMOJIS.map((emoji) => <button type="button" key={emoji} onClick={() => { setText((value) => `${value}${emoji}`); setShowEmoji(false); }}>{emoji}</button>)}</div>}
                 <input ref={imageInputRef} className={styles.hiddenInput} type="file" accept={UPLOAD_RULES.image.mimes.join(",")} onChange={(event) => handleFileChange(event, "image")} />
-                <input ref={audioInputRef} className={styles.hiddenInput} type="file" accept="audio/*" onChange={(event) => handleFileChange(event, "audio")} />
+                <input ref={videoInputRef} className={styles.hiddenInput} type="file" accept={UPLOAD_RULES.video.mimes.join(",")} onChange={(event) => handleFileChange(event, "video")} />
                 <button type="button" className={styles.mediaButton} onClick={() => setShowEmoji((value) => !value)} aria-label="Tambahkan emotikon" disabled={submitting}><Smile size={25} aria-hidden="true" /></button>
                 <button type="button" className={styles.mediaButton} onClick={() => imageInputRef.current?.click()} aria-label="Tambahkan gambar" disabled={submitting}><ImagePlus size={25} aria-hidden="true" /></button>
-                <button type="button" className={styles.mediaButton} onClick={() => audioInputRef.current?.click()} aria-label="Tambahkan audio" disabled={submitting}><Music2 size={25} aria-hidden="true" /></button>
+                <button type="button" className={styles.mediaButton} onClick={() => videoInputRef.current?.click()} aria-label="Tambahkan video" disabled={submitting}><Video size={25} aria-hidden="true" /></button>
                 <button type="button" className={styles.mediaButton} onClick={() => { const value = window.prompt("Lokasi postingan"); if (value !== null) setLocation(value.trim()); }} aria-label="Tambahkan lokasi" disabled={submitting}><MapPin size={25} aria-hidden="true" /></button>
                 <button type="button" className={`${styles.mediaButton} ${showPoll ? styles.mediaButtonActive : ""}`} onClick={() => setShowPoll((value) => !value)} aria-label="Tambahkan polling" disabled={submitting}><ListChecks size={25} aria-hidden="true" /></button>
                 <button type="button" className={`${styles.mediaButton} ${selectedEvent ? styles.mediaButtonActive : ""}`} onClick={() => setShowEvents((value) => !value)} aria-label="Tambahkan event" disabled={submitting}><CalendarPlus size={25} aria-hidden="true" /></button>
@@ -345,7 +394,7 @@ export function Composer({ user, events = [] }: ComposerProps) {
               <button type="submit" className={styles.send} aria-label="Kirim postingan" disabled={submitting}>{submitting ? <LoaderCircle className={styles.spinner} size={21} aria-hidden="true" /> : "Post"}</button>
             </div>
 
-            {(image || audio) && <p className={styles.attachments}>{image && `Gambar: ${image.name}`}{image && audio && " · "}{audio && `Audio: ${audio.name}`}</p>}
+            {(image || video) && <p className={styles.attachments}>{image && `Gambar: ${image.name}`}{image && video && " · "}{video && `Video: ${video.name}`}</p>}
             {error && <p id="composer-error" className={styles.error} role="alert">{error}</p>}
             {notice && <p className={styles.notice} role="status">{notice}</p>}
 
