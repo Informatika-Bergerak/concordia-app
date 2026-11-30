@@ -13,7 +13,7 @@ describe("daftar folder unggahan", () => {
   it("folder yang sudah dipakai modul lain tidak berubah", () => {
     expect(UPLOAD_FOLDERS.reports).toEqual(["image", "document"]);
     expect(UPLOAD_FOLDERS.avatars).toEqual(["image"]);
-    expect(UPLOAD_FOLDERS.forum).toEqual(["image"]);
+    expect(UPLOAD_FOLDERS.forum).toEqual(["image", "video"]);
     expect(UPLOAD_FOLDERS.groups).toEqual(["image"]);
     expect(UPLOAD_FOLDERS.groupChat).toEqual(["image"]);
     expect(UPLOAD_FOLDERS.activities).toEqual(["image", "document"]);
