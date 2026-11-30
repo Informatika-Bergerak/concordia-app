@@ -8,10 +8,12 @@ import { ArrowLeft, Send, MessageCircle, MoreVertical, X, Check, ImagePlus } fro
 import { uploadFile } from "@/lib/uploads/client";
 import { UPLOAD_RULES } from "@/lib/uploads/config";
 import { sendGroupMessageAction, editGroupMessageAction, deleteGroupMessageAction } from "@/modules/group/actions";
+import { toggleEventParticipationAction } from "@/modules/event/actions";
+import { useEventWebSocket } from "@/lib/realtime/use-event-ws";
 import type { GroupDetail, GroupChatMessage } from "@/modules/group/types";
 import { MessageContextMenu } from "./message-context-menu";
 import { GroupInformation } from "./group-information";
-import type { GroupJoinRequestListItem, GroupMemberListItem } from "@/modules/group/types";
+import type { GroupJoinRequestListItem, GroupMemberListItem, GroupEventSummary } from "@/modules/group/types";
 import styles from "./group.module.css";
 
 type GroupChatProps = {
@@ -20,6 +22,7 @@ type GroupChatProps = {
   currentUserId: number;
   members: GroupMemberListItem[];
   joinRequests: GroupJoinRequestListItem[];
+  groupEvents: GroupEventSummary[];
   canManage: boolean;
 };
 
@@ -59,7 +62,7 @@ function isSameDay(a: Date, b: Date): boolean {
   );
 }
 
-export function GroupChat({ group, messages: initialMessages, currentUserId, members, joinRequests, canManage }: GroupChatProps) {
+export function GroupChat({ group, messages: initialMessages, currentUserId, members, joinRequests, groupEvents, canManage }: GroupChatProps) {
   const [messages, setMessages] = useState(initialMessages);
   const [text, setText] = useState("");
   const [imageFile, setImageFile] = useState<File | null>(null);
@@ -69,6 +72,7 @@ export function GroupChat({ group, messages: initialMessages, currentUserId, mem
   const [menuOpenId, setMenuOpenId] = useState<number | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<number | null>(null);
   const [showMembers, setShowMembers] = useState(false);
+  const [joiningEventId, setJoiningEventId] = useState<number | null>(null);
   const [isPending, startTransition] = useTransition();
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -87,6 +91,10 @@ export function GroupChat({ group, messages: initialMessages, currentUserId, mem
     };
     return () => events.close();
   }, [group.id, router]);
+
+  useEventWebSocket(() => {
+    router.refresh();
+  });
 
   // Scroll ke bawah saat mount
   useEffect(() => {
@@ -130,6 +138,72 @@ export function GroupChat({ group, messages: initialMessages, currentUserId, mem
     });
   };
 
+  const handleJoinSharedEvent = async (eventId: number) => {
+    if (joiningEventId === eventId) return;
+    setJoiningEventId(eventId);
+    try {
+      const result = await toggleEventParticipationAction({ eventId });
+      if (result.ok) {
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.sharedEvent?.id === eventId
+              ? { ...m, sharedEvent: { ...m.sharedEvent, isJoined: result.joined } }
+              : m,
+          ),
+        );
+      }
+    } finally {
+      setJoiningEventId(null);
+    }
+  };
+
+  const renderMessageContent = (msg: GroupChatMessage) => {
+    const match = msg.content.startsWith("📅 Event: ")
+      ? msg.content.match(/\/event\?event=(\d+)/)
+      : null;
+    if (!match) {
+      return <span>{msg.content}</span>;
+    }
+
+    const eventId = Number(match[1]);
+    const lines = msg.content.split("\n");
+    const titleText = lines[0].replace(/^📅 Event:\s*/, "");
+    const detailLines = lines.slice(1).filter((line) => !line.startsWith("🔗 "));
+
+    return (
+      <div className={styles.eventShareWrap}>
+        <span>
+          📅 Event:{" "}
+          <Link href={`/event?event=${eventId}`} className={styles.eventShareLink}>
+            {titleText}
+          </Link>
+        </span>
+        {detailLines.length > 0 && <span>{detailLines.join("\n")}</span>}
+        {msg.sharedEvent &&
+          (msg.sharedEvent.status === "CANCELLED" ? (
+            <span className={styles.eventShareCancelled}>Event Dibatalkan</span>
+          ) : msg.sharedEvent.creatorId !== currentUserId ? (
+            <button
+              type="button"
+              className={`${styles.eventShareJoinBtn} ${msg.sharedEvent.isJoined ? styles.eventShareJoinBtnJoined : ""}`}
+              disabled={joiningEventId === eventId}
+              onClick={() => handleJoinSharedEvent(eventId)}
+            >
+              {msg.sharedEvent.isJoined ? (
+                <>
+                  <Check size={14} /> Joined
+                </>
+              ) : joiningEventId === eventId ? (
+                "Memproses..."
+              ) : (
+                "Join Event"
+              )}
+            </button>
+          ) : null)}
+      </div>
+    );
+  };
+
   return (
     <div className={styles.chatPage}>
       {/* Header */}
@@ -149,7 +223,7 @@ export function GroupChat({ group, messages: initialMessages, currentUserId, mem
         </div>
       </div>
 
-      {showMembers && <GroupInformation group={group} members={members} joinRequests={joinRequests} currentUserId={currentUserId} canManage={canManage} onClose={() => setShowMembers(false)} onUpdated={() => router.refresh()} />}
+      {showMembers && <GroupInformation group={group} members={members} joinRequests={joinRequests} groupEvents={groupEvents} currentUserId={currentUserId} canManage={canManage} onClose={() => setShowMembers(false)} onUpdated={() => router.refresh()} />}
 
       {/* Messages */}
       <div className={styles.messages}>
@@ -238,7 +312,7 @@ export function GroupChat({ group, messages: initialMessages, currentUserId, mem
                   ) : (
                     <>
                       {msg.imageUrl && <Image src={msg.imageUrl} alt="Gambar pesan" width={240} height={240} className={styles.messageImage} unoptimized />}
-                      {msg.content && <span>{msg.content}</span>}
+                      {msg.content && renderMessageContent(msg)}
                       {msg.updatedAt && new Date(msg.updatedAt).getTime() !== new Date(msg.createdAt).getTime() ? <small className={styles.editedLabel}> (diedit)</small> : null}
                     </>
                   )}

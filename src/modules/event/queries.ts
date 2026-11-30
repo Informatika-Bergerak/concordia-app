@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { emitEventUpdate } from "@/lib/realtime/event-events";
 import type { EventItem, EventStatus } from "./types";
 
 function dateString(value: Date) {
@@ -61,7 +62,37 @@ export async function getJoinedGroups(userId: number) {
   }).then((items) => items.map((item) => item.group));
 }
 
+const eventInclude = {
+  creator: { select: { name: true, fotoProfil: true, jurusan: true } },
+  group: { select: { name: true } },
+  participants: { select: { userId: true, user: { select: { id: true, name: true, fotoProfil: true } } } },
+  interests: { select: { userId: true } },
+} as const;
+
+/** Deletes events that ended at least 1 hour ago so finished events are cleaned up automatically. */
+export async function cleanupExpiredEvents() {
+  const now = Date.now();
+  const oneHourMs = 60 * 60 * 1000;
+  const cutoffDate = new Date(now + 24 * oneHourMs);
+  const candidates = await prisma.event.findMany({
+    where: { endDate: { lte: cutoffDate } },
+    select: { id: true, endDate: true, endTime: true },
+  });
+  const expiredIds = candidates
+    .filter((evt) => {
+      const dateStr = evt.endDate.toISOString().slice(0, 10);
+      const endMs = new Date(`${dateStr}T${evt.endTime}:00`).getTime();
+      return Number.isFinite(endMs) && now - endMs >= oneHourMs;
+    })
+    .map((evt) => evt.id);
+  if (expiredIds.length > 0) {
+    await prisma.event.deleteMany({ where: { id: { in: expiredIds } } });
+    emitEventUpdate({ type: "event.deleted" });
+  }
+}
+
 export async function getEvents(userId: number): Promise<EventItem[]> {
+  await cleanupExpiredEvents();
   const events = await prisma.event.findMany({
     where: {
       OR: [
@@ -70,12 +101,23 @@ export async function getEvents(userId: number): Promise<EventItem[]> {
       ],
     },
     orderBy: { createdAt: "desc" },
-    include: {
-      creator: { select: { name: true, fotoProfil: true, jurusan: true } },
-      group: { select: { name: true } },
-      participants: { select: { userId: true, user: { select: { id: true, name: true, fotoProfil: true } } } },
-      interests: { select: { userId: true } },
+    include: eventInclude,
+  });
+  return events.map(mapEvent);
+}
+
+export async function getLikedEvents(userId: number): Promise<EventItem[]> {
+  await cleanupExpiredEvents();
+  const events = await prisma.event.findMany({
+    where: {
+      interests: { some: { userId } },
+      OR: [
+        { groupId: null },
+        { group: { members: { some: { userId } } } },
+      ],
     },
+    orderBy: { createdAt: "desc" },
+    include: eventInclude,
   });
   return events.map(mapEvent);
 }

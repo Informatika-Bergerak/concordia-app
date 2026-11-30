@@ -2,7 +2,8 @@
 "use client";
 
 import { useState } from "react";
-import { X, Calendar, Clock, MapPin, Share2, Heart, Users, Globe, Building2, Check, Flag } from "lucide-react";
+import { X, Calendar, Clock, MapPin, Share2, Heart, Users, Check, Flag, Circle } from "lucide-react";
+import { getEventTimeStatus } from "@/modules/event/constants";
 import type { EventItem } from "@/modules/event/types";
 import styles from "./event.module.css";
 
@@ -28,6 +29,7 @@ export function EventDetailModal({
   const [activeTab, setActiveTab] = useState<"info" | "participants">("info");
   const isJoined = event.participants.includes(currentUserId);
   const isInterested = event.interested.includes(currentUserId);
+  const timeStatus = getEventTimeStatus(event);
 
   return (
     <div className={styles.modalOverlay} role="dialog" aria-modal="true" aria-labelledby="detail-title">
@@ -50,6 +52,12 @@ export function EventDetailModal({
           >
             <X size={20} />
           </button>
+          {timeStatus.key !== "cancelled" && (
+            <span className={styles.liveStatusBadge}>
+              <Circle size={9} fill={timeStatus.color} color={timeStatus.color} />
+              {timeStatus.label}
+            </span>
+          )}
           <span className={styles.statusBadge}>
             {event.status === "CANCELLED" ? "Dibatalkan" : event.isOnline ? "Online" : "Offline"}
           </span>
@@ -80,7 +88,9 @@ export function EventDetailModal({
                 type="button"
                 className={`${styles.iconBtn} ${isInterested ? styles.active : ""}`}
                 onClick={() => onInterestedToggle(event)}
-                title="Interested"
+                title={isInterested ? "Batal Like" : "Like"}
+                aria-label={isInterested ? "Batal Like" : "Like"}
+                aria-pressed={isInterested}
               >
                 <Heart size={18} fill={isInterested ? "currentColor" : "none"} />
               </button>
@@ -157,10 +167,6 @@ export function EventDetailModal({
                   <MapPin size={18} color="#B80E0E" />
                   <span><strong>Lokasi:</strong> {event.location}</span>
                 </div>
-                <div className={styles.eventInfoRow}>
-                  {event.isOnline ? <Globe size={18} color="#B80E0E" /> : <Building2 size={18} color="#B80E0E" />}
-                  <span><strong>Tipe:</strong> {event.isOnline ? "Online Event" : "Offline Event"}</span>
-                </div>
               </div>
 
               <div>
@@ -200,7 +206,7 @@ export function EventDetailModal({
             <button type="button" className={styles.btnSecondary} onClick={onClose}>
               Tutup
             </button>
-            {event.status !== "CANCELLED" && (
+            {timeStatus.key !== "cancelled" && timeStatus.key !== "completed" && event.creatorId !== currentUserId && (
               <button
                 type="button"
                 className={`${styles.btnJoin} ${isJoined ? styles.btnJoined : ""}`}
