@@ -76,7 +76,7 @@
   padding: 0 10px 0 14px;
   border: 1px solid #969196;
   border-radius: 14px;
-  background: #dfdfdf;
+  background: var(--surface-search);
   color: #5c575c;
   transition: border-color var(--transition-fast), background var(--transition-fast), box-shadow var(--transition-fast);
 }
