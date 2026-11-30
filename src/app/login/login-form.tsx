@@ -49,7 +49,7 @@ export function LoginForm() {
 
   return (
     <form className={styles.card} onSubmit={onSubmit}>
-      <h1 className={styles.title}>Log In To Concordia</h1>
+      <h1 className={styles.title}>Welcome to Concordia</h1>
 
       {error && (
         <p className={styles.error} role="alert">

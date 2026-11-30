@@ -1,0 +1,201 @@
+<svg viewBox="0 0 400 420" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" role="img" aria-labelledby="student-title student-description">
+  <title id="student-title">Mahasiswa Universitas Sangga Buana</title>
+  <desc id="student-description">Karakter mahasiswa mengenakan jas almamater marun dan melambaikan tangan.</desc>
+  <defs>
+    <radialGradient id="bgGlow" cx="50%" cy="45%" r="50%">
+      <stop offset="0%" stop-color="#FFEDD5" />
+      <stop offset="100%" stop-color="#F97316" stop-opacity="0.15" />
+    </radialGradient>
+
+    <linearGradient id="skinGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFE0C2" />
+      <stop offset="100%" stop-color="#E8B48A" />
+    </linearGradient>
+
+    <linearGradient id="maroonGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#8B1E2B" />
+      <stop offset="60%" stop-color="#6E121D" />
+      <stop offset="100%" stop-color="#4A0911" />
+    </linearGradient>
+
+    <linearGradient id="maroonLapel" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#9E2433" />
+      <stop offset="100%" stop-color="#5E0E17" />
+    </linearGradient>
+
+    <linearGradient id="hairGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#2D2D34" />
+      <stop offset="100%" stop-color="#141418" />
+    </linearGradient>
+
+    <linearGradient id="shirtGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#E2E8F0" />
+    </linearGradient>
+
+    <filter id="softShadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#1E1B18" flood-opacity="0.15" />
+    </filter>
+
+    <clipPath id="avatarClip">
+      <rect x="30" y="20" width="340" height="370" rx="36" />
+    </clipPath>
+  </defs>
+
+  <style>
+    @keyframes floatBody {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+
+    @keyframes headTilt {
+      0%, 100% { transform: rotate(0deg) translateY(0px); }
+      30% { transform: rotate(2.5deg) translateY(-1px); }
+      70% { transform: rotate(-1.5deg) translateY(0px); }
+    }
+
+    @keyframes waveHand {
+      0%, 100% { transform: rotate(0deg); }
+      15% { transform: rotate(-18deg); }
+      30% { transform: rotate(12deg); }
+      45% { transform: rotate(-16deg); }
+      60% { transform: rotate(8deg); }
+      75% { transform: rotate(0deg); }
+    }
+
+    @keyframes blinkEyes {
+      0%, 92%, 100% { transform: scaleY(1); }
+      95% { transform: scaleY(0.08); }
+    }
+
+    @keyframes floatOrb1 {
+      0%, 100% { transform: translate(0, 0) scale(1); }
+      50% { transform: translate(10px, -12px) scale(1.06); }
+    }
+
+    @keyframes floatOrb2 {
+      0%, 100% { transform: translate(0, 0) scale(1); }
+      50% { transform: translate(-12px, 10px) scale(0.95); }
+    }
+
+    .character-group {
+      animation: floatBody 3.8s ease-in-out infinite;
+    }
+
+    .head-group {
+      transform-origin: 200px 175px;
+      animation: headTilt 5s ease-in-out infinite;
+    }
+
+    .waving-arm {
+      transform-origin: 118px 265px;
+      animation: waveHand 3.2s ease-in-out infinite;
+    }
+
+    .eyes {
+      transform-origin: 200px 136px;
+      animation: blinkEyes 4.5s infinite;
+    }
+
+    .orb-1 {
+      animation: floatOrb1 6s ease-in-out infinite;
+    }
+
+    .orb-2 {
+      animation: floatOrb2 7s ease-in-out infinite;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .character-group,
+      .head-group,
+      .waving-arm,
+      .eyes,
+      .orb-1,
+      .orb-2 {
+        animation: none;
+      }
+    }
+  </style>
+
+  <!-- Bingkai kartu latar belakang -->
+  <rect x="30" y="20" width="340" height="370" rx="36" fill="url(#bgGlow)" />
+  <rect x="30" y="20" width="340" height="370" rx="36" fill="none" stroke="#F97316" stroke-opacity="0.2" stroke-width="2" />
+
+  <g clip-path="url(#avatarClip)">
+    <circle class="orb-1" cx="85" cy="95" r="34" fill="#F97316" fill-opacity="0.16" />
+    <circle class="orb-2" cx="315" cy="130" r="46" fill="#8B1E2B" fill-opacity="0.1" />
+    <circle class="orb-1" cx="305" cy="310" r="28" fill="#F97316" fill-opacity="0.18" />
+
+    <g class="character-group" filter="url(#softShadow)">
+      <!-- Tangan kanan melambai -->
+      <g class="waving-arm">
+        <path d="M122 252 C92 245, 72 215, 76 185 C79 168, 98 170, 102 186 C105 202, 115 218, 134 228 Z" fill="url(#maroonGrad)" />
+        <path d="M76 186 L102 186 L100 178 L78 178 Z" fill="#FFFFFF" />
+        <path d="M77 178 C72 165, 74 150, 82 148 C86 147, 87 156, 87 160 C87 150, 91 144, 95 145 C99 146, 98 157, 97 161 C100 151, 104 148, 107 150 C110 152, 106 163, 104 168 C108 163, 113 162, 114 166 C115 170, 106 179, 99 181 Z" fill="url(#skinGrad)" />
+      </g>
+
+      <!-- Badan jas almamater marun -->
+      <path d="M108 395 L114 275 C116 245, 142 232, 175 228 L225 228 C258 232, 284 245, 286 275 L292 395 Z" fill="url(#maroonGrad)" />
+      <path d="M278 250 C298 265, 306 315, 302 395 L276 395 L272 290 Z" fill="#5A0D16" />
+
+      <!-- Kemeja putih -->
+      <polygon points="168,226 232,226 218,395 182,395" fill="url(#shirtGrad)" />
+      <line x1="200" y1="255" x2="200" y2="390" stroke="#CBD5E1" stroke-width="2" />
+      <circle cx="200" cy="275" r="2.5" fill="#94A3B8" />
+      <circle cx="200" cy="308" r="2.5" fill="#94A3B8" />
+      <circle cx="200" cy="341" r="2.5" fill="#94A3B8" />
+
+      <!-- Kerah kemeja -->
+      <polygon points="175,222 200,248 183,258 167,232" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" />
+      <polygon points="225,222 200,248 217,258 233,232" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" />
+
+      <!-- Lapel jas -->
+      <path d="M168 226 L152 268 L175 282 L168 302 L195 360 L183 255 Z" fill="url(#maroonLapel)" />
+      <path d="M232 226 L248 268 L225 282 L232 302 L205 360 L217 255 Z" fill="url(#maroonLapel)" />
+
+      <!-- Emblem Universitas Sangga Buana -->
+      <g transform="translate(248, 286)">
+        <circle cx="0" cy="0" r="15" fill="#F59E0B" />
+        <circle cx="0" cy="0" r="12" fill="#1E3A8A" />
+        <path d="M-6 -2 L0 -7 L6 -2 L4 6 L-4 6 Z" fill="#FFFFFF" />
+        <path d="M-11 7 Q0 13 11 7" fill="none" stroke="#DC2626" stroke-width="3" stroke-linecap="round" />
+      </g>
+
+      <!-- Leher -->
+      <path d="M182 182 L218 182 L222 232 C210 242, 190 242, 178 232 Z" fill="url(#skinGrad)" />
+      <path d="M182 185 Q200 205 218 185 L218 198 Q200 212 182 198 Z" fill="#C99167" fill-opacity="0.45" />
+
+      <!-- Kepala -->
+      <g class="head-group">
+        <ellipse cx="144" cy="142" rx="9" ry="14" fill="#E8B48A" />
+        <ellipse cx="256" cy="142" rx="9" ry="14" fill="#E8B48A" />
+        <path d="M146 122 C146 80, 254 80, 254 122 C254 166, 232 194, 200 194 C168 194, 146 166, 146 122 Z" fill="url(#skinGrad)" />
+
+        <!-- Rona pipi -->
+        <ellipse cx="166" cy="154" rx="10" ry="5" fill="#F43F5E" fill-opacity="0.22" />
+        <ellipse cx="234" cy="154" rx="10" ry="5" fill="#F43F5E" fill-opacity="0.22" />
+
+        <!-- Alis -->
+        <path d="M164 121 Q176 115 187 120" fill="none" stroke="#1E1E24" stroke-width="4" stroke-linecap="round" />
+        <path d="M213 120 Q224 115 236 121" fill="none" stroke="#1E1E24" stroke-width="4" stroke-linecap="round" />
+
+        <!-- Mata berkedip -->
+        <g class="eyes">
+          <circle cx="176" cy="136" r="7.5" fill="#18181B" />
+          <circle cx="178.5" cy="133.5" r="2.5" fill="#FFFFFF" />
+          <circle cx="224" cy="136" r="7.5" fill="#18181B" />
+          <circle cx="226.5" cy="133.5" r="2.5" fill="#FFFFFF" />
+        </g>
+
+        <!-- Hidung dan senyum -->
+        <path d="M200 138 L197 151 Q200 154 204 151" fill="none" stroke="#C88D63" stroke-width="3" stroke-linecap="round" />
+        <path d="M184 163 Q200 178 216 163 Z" fill="#FFFFFF" />
+        <path d="M184 163 Q200 178 216 163" fill="none" stroke="#9A3412" stroke-width="2.5" stroke-linecap="round" />
+
+        <!-- Rambut hitam belah samping -->
+        <path d="M144 126 C139 82, 168 58, 206 60 C242 62, 262 86, 256 126 C254 104, 244 92, 226 88 C212 85, 198 94, 186 98 C176 88, 164 90, 154 102 C148 109, 146 118, 144 126 Z" fill="url(#hairGrad)" />
+        <path d="M172 72 Q202 64 232 76" fill="none" stroke="#4B5563" stroke-width="3.5" stroke-linecap="round" opacity="0.6" />
+      </g>
+    </g>
+  </g>
+</svg>
