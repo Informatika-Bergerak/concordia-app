@@ -1,4 +1,4 @@
-export type UploadKind = "image" | "gif" | "audio" | "document";
+export type UploadKind = "image" | "gif" | "audio" | "video" | "document";
 
 export const UPLOAD_RULES: Record<
   UploadKind,
@@ -21,6 +21,11 @@ export const UPLOAD_RULES: Record<
     maxBytes: 10 * 1024 * 1024,
     label: "audio (MP3, WAV, OGG, M4A, WEBM)",
   },
+  video: {
+    mimes: ["video/mp4", "video/webm", "video/quicktime"],
+    maxBytes: 25 * 1024 * 1024,
+    label: "video (MP4, WEBM, MOV)",
+  },
   document: {
     mimes: ["application/pdf"],
     maxBytes: 4 * 1024 * 1024,
@@ -34,7 +39,7 @@ export const UPLOAD_FOLDERS = {
   avatars: ["image"],
   groups: ["image"],
   groupChat: ["image"],
-  forum: ["image"],
+  forum: ["image", "video"],
   forumComments: ["gif"],
   // Foto tawaran Marketplace (cover image). Hanya gambar; hasilnya concordia/marketplace/<uuid>.
   marketplace: ["image"],

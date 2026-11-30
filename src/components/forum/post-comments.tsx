@@ -107,6 +107,7 @@ export function PostComments({
   viewerId,
   viewerRole,
   previewLimit,
+  fixedComposer = false,
 }: {
   postId: number;
   initialComments: FeedComment[];
@@ -114,6 +115,7 @@ export function PostComments({
   viewerId?: number;
   viewerRole?: Role;
   previewLimit?: number;
+  fixedComposer?: boolean;
 }) {
   const [comments, setComments] = useState(initialComments);
   const [collapsed, setCollapsed] = useState(false);
@@ -254,7 +256,7 @@ export function PostComments({
     const match = text.match(/(?:^|\s)@([^\s@]*)$/);
     if (!match) return;
     const prefix = text.slice(0, text.length - match[0].length);
-    setText(`${prefix} @${candidate.name} `);
+    setText(`${prefix} @${match[1] || candidate.name} `);
     setMentionIds((current) => current.includes(candidate.id) ? current : [...current, candidate.id]);
     setSuggestions([]);
     inputRef.current?.focus();
@@ -700,7 +702,7 @@ export function PostComments({
             </div>
           </div>
         )}
-        <form className={styles.reply} onSubmit={onSubmit}>
+        <form className={`${styles.reply} ${fixedComposer ? styles.replyFixed : ""}`} onSubmit={onSubmit}>
           <div className={styles.replyTools}>
             <div ref={emojiWrapRef} className={styles.emojiWrap}>
               <button

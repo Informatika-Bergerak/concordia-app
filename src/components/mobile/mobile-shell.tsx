@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { TopBar } from "./top-bar";
 import { MenuContent } from "@/components/menu/menu-content";
 import { RightSidebar } from "./right-sidebar";
+import { ChatDock } from "./chat-dock";
 import type { Role, UserType } from "@/generated/prisma/enums";
 import type { FriendPerson } from "@/modules/friends/types";
 import styles from "./mobile-shell.module.css";
@@ -119,6 +120,8 @@ export function MobileShell({ user, people, children }: MobileShellProps) {
         <div className={styles.main}>
           <main className={styles.content}>{children}</main>
         </div>
+
+        <ChatDock people={people} />
 
         <div className={styles.rightSidebar}>
           <RightSidebar people={people} />

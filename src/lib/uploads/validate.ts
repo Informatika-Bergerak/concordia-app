@@ -29,8 +29,11 @@ function detectMime(b: Buffer): string | null {
   if (b.length >= 2 && b[0] === 0xff && (b[1] & 0xe0) === 0xe0) return "audio/mpeg";
   if (b.length >= 12 && b.toString("ascii", 0, 4) === "RIFF" && b.toString("ascii", 8, 12) === "WAVE") return "audio/wav";
   if (b.length >= 4 && b.toString("ascii", 0, 4) === "OggS") return "audio/ogg";
-  if (b.length >= 8 && b.toString("ascii", 4, 8) === "ftyp") return "audio/mp4";
-  if (b.length >= 4 && b.toString("ascii", 0, 4) === "\u001aEß£") return "audio/webm";
+  if (b.length >= 8 && b.toString("ascii", 4, 8) === "ftyp") {
+    const brand = b.toString("ascii", 8, 12);
+    return ["avc1", "isom", "iso2", "mp41", "mp42", "qt  "].includes(brand) ? "video/mp4" : "audio/mp4";
+  }
+  if (b.length >= 4 && b.toString("ascii", 0, 4) === "\u001aEß£") return "video/webm";
 
   return null;
 }
