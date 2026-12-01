@@ -22,7 +22,8 @@ describe("Security upgrade and UI polish validation", () => {
     expect(topBarCss).toContain(".profileLink");
     expect(topBarCss).toMatch(/@media\s*\(min-width:\s*768px\)\s*\{\s*\.profileLink\s*\{\s*display:\s*none;\s*\}\s*\}/);
     expect(topBarCss).toContain("width: clamp(180px, 20vw, 300px);");
-    expect(topBarCss).toContain("grid-template-columns: minmax(220px, 1fr) minmax(360px, 680px) minmax(340px, 1fr);");
+    expect(topBarCss).toContain("grid-template-columns: var(--sidebar-width) minmax(0, 1fr) auto;");
+    expect(topBarCss).toContain("grid-template-columns: var(--sidebar-width) minmax(0, 1fr) var(--right-sidebar-width);");
   });
 
   it("desktop layout uses single page scrolling with sticky sidebars and no column overflow-y", () => {
