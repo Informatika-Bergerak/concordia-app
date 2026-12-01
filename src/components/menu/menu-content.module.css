@@ -31,7 +31,7 @@
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background: var(--surface-muted);
+  background: rgba(46, 4, 4, 0.06);
   border: none;
   cursor: pointer;
   color: var(--ink);
@@ -86,7 +86,7 @@
   font-weight: 600;
 }
 .menuItem:hover {
-  background: var(--surface-muted);
+  background: rgba(46, 4, 4, 0.05);
 }
 .menuItem:focus-visible {
   outline: 2px solid var(--brand-primary);
@@ -158,7 +158,7 @@
   text-align: left;
 }
 .seeMore:hover {
-  background: var(--surface-muted);
+  background: rgba(46, 4, 4, 0.05);
 }
 .seeMore:focus-visible {
   outline: 2px solid var(--brand-primary);
@@ -283,7 +283,7 @@
 .logoutBtn {
   width: 100%;
   padding: 12px;
-  background: var(--surface-muted);
+  background: rgba(46, 4, 4, 0.06);
   border: none;
   border-radius: var(--radius-btn);
   font-size: 14px;
@@ -294,7 +294,7 @@
   min-height: var(--touch-min);
 }
 .logoutBtn:hover {
-  background: var(--line);
+  background: rgba(46, 4, 4, 0.11);
 }
 .logoutBtn:focus-visible {
   outline: 2px solid var(--brand-primary);

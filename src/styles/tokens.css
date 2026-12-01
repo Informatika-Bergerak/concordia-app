@@ -2,17 +2,17 @@
   --brand-primary: #B80E0E;
   --brand-secondary: #D44040;
   --brand-soft: #E89A9A;
-  --brand-tint: #F5D3D3;
+  --brand-tint: rgba(184, 14, 14, 0.08);
   --brand-dark: #2E0404;
   --brand-gradient: linear-gradient(135deg, #B80E0E, #D42020);
 
   --ink: #2E0404;
   --ink-muted: #6f6868;
   --surface: #ffffff;
-  --surface-muted: #f2eaea;
-  --surface-search: #f0e8e8;
-  --field: #efe3e3;
-  --line: #e7dddd;
+  --surface-muted: #DDDBDD;
+  --surface-search: #DDDBDD;
+  --field: #DDDBDD;
+  --line: #cfccd3;
 
   --success: #22c55e;
   --danger: #ef4444;
