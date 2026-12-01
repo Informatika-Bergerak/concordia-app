@@ -116,7 +116,13 @@ export function MobileShell({ user, people, children }: MobileShellProps) {
 
   return (
     <div ref={stageRef} className={styles.stage}>
-      {showTopBar && <TopBar userName={user.name} onMenuToggle={handleMenuToggle} />}
+      {showTopBar && (
+        <TopBar
+          userName={user.name}
+          userPhoto={user.fotoProfil}
+          onMenuToggle={handleMenuToggle}
+        />
+      )}
 
       <div className={styles.body}>
         {/* Desktop sidebar */}

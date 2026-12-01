@@ -23,10 +23,11 @@ const tabs = [
 
 type TopBarProps = {
   userName: string;
+  userPhoto?: string | null;
   onMenuToggle?: () => void;
 };
 
-export function TopBar({ userName, onMenuToggle }: TopBarProps) {
+export function TopBar({ userName, userPhoto, onMenuToggle }: TopBarProps) {
   const pathname = usePathname();
 
   return (
@@ -77,7 +78,7 @@ export function TopBar({ userName, onMenuToggle }: TopBarProps) {
             <Bell size={18} />
           </Link>
           <Link href="/profil" aria-label="Profil" className={styles.profileLink}>
-            <Avatar name={userName} size={30} />
+            <Avatar name={userName} src={userPhoto} size={30} />
           </Link>
         </div>
       </div>

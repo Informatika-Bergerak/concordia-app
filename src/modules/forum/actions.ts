@@ -274,7 +274,7 @@ export async function createCommentAction(
           text: true,
           gifUrl: true,
           createdAt: true,
-          author: { select: { name: true, nickname: true, role: true, userType: true, trustScore: true } },
+          author: { select: { name: true, nickname: true, role: true, userType: true, trustScore: true, fotoProfil: true } },
           mentions: { select: { userId: true, user: { select: { name: true, nickname: true, username: true } } } },
         },
       });
@@ -294,6 +294,7 @@ export async function createCommentAction(
       parentId: comment.parentId === null ? null : String(comment.parentId),
       authorId: user.id,
       authorName: getDisplayName(comment.author.nickname, comment.author.name),
+      authorPhoto: comment.author.fotoProfil,
       authorRole: comment.author.role,
       authorType: comment.author.userType,
       authorTrustScore: comment.author.trustScore,

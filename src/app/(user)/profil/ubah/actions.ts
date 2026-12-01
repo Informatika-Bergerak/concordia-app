@@ -45,6 +45,7 @@ export async function updateProfileAction(input: unknown): Promise<UpdateProfile
         ...(parsed.data.fotoProfil ? { fotoProfil: parsed.data.fotoProfil } : {}),
       },
     });
+    revalidatePath("/", "layout");
     revalidatePath("/profil");
     revalidatePath("/profil/ubah");
     return { ok: true };

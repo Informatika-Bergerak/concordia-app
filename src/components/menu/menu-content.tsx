@@ -118,7 +118,7 @@ export function MenuContent({ user, onNavigate }: MenuContentProps) {
     <div className={styles.menuContent}>
       {/* Profile card */}
       <div className={styles.profileCard}>
-        <Avatar name={user.name} size={44} />
+        <Avatar name={user.name} src={user.fotoProfil} size={44} />
         <div className={styles.profileInfo}>
           <div className={styles.profileName}>{user.name}</div>
           <RoleBadge role={user.role} userType={user.userType} hideStudent={false} />

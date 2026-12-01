@@ -27,6 +27,7 @@ export type ListingSummary = {
 export type ListingSeller = {
   name: string;
   major: string;
+  photo?: string | null;
 };
 
 export type ListingDetailItem = { label: string; value: string };

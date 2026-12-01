@@ -75,7 +75,7 @@ export function PostCard({
     <article className={styles.card}>
       <header className={styles.head}>
         <Link href={`/profil/${post.authorId}`} className={styles.authorLink} aria-label={`Lihat profil ${post.authorName}`}>
-          <Avatar name={post.authorName} size={42} />
+          <Avatar name={post.authorName} src={post.authorPhoto} size={42} />
           <div className={styles.who}>
           <div className={styles.authorName}>
             <strong>{post.authorName}</strong>

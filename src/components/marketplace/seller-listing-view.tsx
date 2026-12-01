@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { MoreHorizontal, Pencil, Trash2, X } from "lucide-react";
+import { Avatar } from "@/components/ui/avatar";
 import {
   deleteListingAction,
   setListingActiveAction,
@@ -205,7 +206,7 @@ export function SellerListingView({ listing, comments, conversations, insight }:
             ) : (
               comments.map((comment) => (
                 <div key={comment.id} className={styles.commentItem}>
-                  <span className={styles.avatarLg} aria-hidden="true">{comment.authorName.charAt(0)}</span>
+                  <Avatar name={comment.authorName} src={comment.authorPhoto} size={40} />
                   <div className={styles.commentBody}>
                     <p><span className={styles.commentName}>{comment.authorName}</span> <span className={styles.commentAgo}>{formatRelative(comment.createdAt)}</span></p>
                     <p>{comment.text}</p>
@@ -240,7 +241,7 @@ export function SellerListingView({ listing, comments, conversations, insight }:
             ) : (
               conversations.map((conversation) => (
                 <Link key={conversation.id} href={`/marketplace/pesan/${conversation.id}`} className={styles.convItem}>
-                  <span className={styles.avatarLg} aria-hidden="true">{conversation.partnerName.charAt(0)}</span>
+                  <Avatar name={conversation.partnerName} src={conversation.partnerPhoto} size={40} />
                   <div className={styles.convBody}>
                     <p className={styles.convName}>{conversation.partnerName}</p>
                     <p>{conversation.lastMessage}</p>

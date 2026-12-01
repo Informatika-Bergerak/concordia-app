@@ -24,7 +24,7 @@ type CommentRow = {
   gifUrl: string | null;
   isEdited: boolean;
   createdAt: Date;
-  author: { name: string; nickname: string | null; role: FeedPost["authorRole"]; userType: FeedPost["authorType"]; trustScore: number };
+  author: { name: string; nickname: string | null; role: FeedPost["authorRole"]; userType: FeedPost["authorType"]; trustScore: number; fotoProfil: string | null };
   mentions: { userId: number; user: { name: string; nickname: string | null; username: string } }[];
   _count: { likes: number };
   likes: { id: number }[];
@@ -36,6 +36,7 @@ function mapComment(comment: CommentRow): FeedPost["comments"][number] {
     parentId: comment.parentId === null ? null : String(comment.parentId),
     authorId: comment.authorId,
     authorName: getDisplayName(comment.author.nickname, comment.author.name),
+    authorPhoto: comment.author.fotoProfil,
     authorRole: comment.author.role,
     authorType: comment.author.userType,
     authorTrustScore: comment.author.trustScore,
@@ -165,7 +166,7 @@ function buildPostSelect(viewerId: number) {
         gifUrl: true,
         isEdited: true,
         createdAt: true,
-        author: { select: { name: true, nickname: true, role: true, userType: true, trustScore: true } },
+        author: { select: { name: true, nickname: true, role: true, userType: true, trustScore: true, fotoProfil: true } },
         mentions: { select: { userId: true, user: { select: { name: true, nickname: true, username: true } } } },
         _count: { select: { likes: true } },
         likes: { where: { userId: viewerId }, select: { id: true }, take: 1 },

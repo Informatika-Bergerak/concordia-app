@@ -34,7 +34,7 @@ type Viewer = { id: number; role: ViewerRole };
 // Semua query Marketplace berada di sini. Setiap fungsi menerima pengguna yang sedang login dan
 // hanya mengembalikan bentuk data komponen (lihat mappers.ts), bukan baris database mentah.
 
-const userName = { select: { name: true, nickname: true } } as const;
+const userName = { select: { name: true, nickname: true, fotoProfil: true } } as const;
 const photoOrder = [{ position: "asc" as const }, { id: "asc" as const }];
 const firstPhoto = { select: { url: true }, orderBy: photoOrder, take: 1 };
 // Halaman detail dan edit memuat semua foto; kartu dan daftar cukup sampulnya.
@@ -59,7 +59,7 @@ const listingSelect = {
   viewCount: true,
   createdAt: true,
   sellerId: true,
-  seller: { select: { name: true, nickname: true, jurusan: true } },
+  seller: { select: { name: true, nickname: true, jurusan: true, fotoProfil: true } },
   photos: firstPhoto,
 } satisfies Prisma.ListingSelect;
 
@@ -68,7 +68,7 @@ const detailSelect = { ...listingSelect, photos: allPhotos } satisfies Prisma.Li
 type ListingQueryRow = Prisma.ListingGetPayload<{ select: typeof listingSelect }>;
 
 function toRow(row: ListingQueryRow): ListingRow {
-  return { ...row, seller: { name: displayName(row.seller), jurusan: row.seller.jurusan } };
+  return { ...row, seller: { name: displayName(row.seller), jurusan: row.seller.jurusan, fotoProfil: row.seller.fotoProfil } };
 }
 
 // ── Beranda ──────────────────────────────────────────────────
@@ -415,9 +415,12 @@ export async function getConversation(id: number, viewer: Viewer): Promise<Conve
     });
   }
 
+  const partner = viewerIsSeller ? row.buyer : row.listing.seller;
+
   return {
     id: row.id,
-    partnerName: displayName(viewerIsSeller ? row.buyer : row.listing.seller),
+    partnerName: displayName(partner),
+    ...(partner.fotoProfil ? { partnerPhoto: partner.fotoProfil } : {}),
     listing: toListingSummary(toRow(row.listing)),
     messages: row.messages.map((message) => toChatMessage(message, viewer.id)),
     viewerIsSeller,
@@ -444,6 +447,7 @@ export async function getNewConversation(slug: string, viewer: Viewer): Promise<
     conversation: {
       id: null,
       partnerName: displayName(row.seller),
+      ...(row.seller.fotoProfil ? { partnerPhoto: row.seller.fotoProfil } : {}),
       listing: toListingSummary(toRow(row)),
       messages: [],
       viewerIsSeller: false,

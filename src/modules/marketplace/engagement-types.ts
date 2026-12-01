@@ -6,6 +6,7 @@ import type { ListingSummary } from "./types";
 export type CommentReply = {
   id: number;
   authorName: string;
+  authorPhoto?: string | null;
   text: string;
   createdAt: string;
   isOwn: boolean;
@@ -19,6 +20,7 @@ export type CommentItem = CommentReply & {
 export type ConversationSummary = {
   id: number;
   partnerName: string;
+  partnerPhoto?: string | null;
   listing: Pick<ListingSummary, "slug" | "title" | "price" | "photoUrl" | "availability">;
   lastMessage: string;
   lastMessageAt: string;
@@ -29,6 +31,7 @@ export type ChatMessage = {
   id: number;
   isMine: boolean;
   senderName: string;
+  senderPhoto?: string | null;
   kind: "TEXT" | "OFFER";
   text: string | null;
   offerAmount: number | null;
@@ -39,6 +42,7 @@ export type ConversationDetail = {
   /** null = percakapan belum dibuat (dibuat saat pesan pertama dikirim). */
   id: number | null;
   partnerName: string;
+  partnerPhoto?: string | null;
   listing: ListingSummary;
   messages: ChatMessage[];
   viewerIsSeller: boolean;
