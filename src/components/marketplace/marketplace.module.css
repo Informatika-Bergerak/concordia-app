@@ -922,7 +922,7 @@
   }
 
   .grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -989,11 +989,7 @@
   }
 }
 
-@media (min-width: 1200px) {
-  .grid {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-}
+/* Layar lebar tetap 3 kolom (bukan 4-5) agar kartu dan fotonya besar dan jelas. */
 
 /* ---------- Tambahan: chip kategori, muat lebih banyak, banner, komentar ---------- */
 
@@ -1416,4 +1412,24 @@
     aspect-ratio: auto;
     height: min(74vh, 640px);
   }
+}
+
+/* ---------- Pil pembaruan realtime di beranda ---------- */
+
+.updatePill {
+  display: block;
+  margin: 12px auto 0;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--mp-red);
+  color: #fff;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  box-shadow: var(--mp-shadow);
+  cursor: pointer;
+}
+
+.updatePill:hover {
+  background: var(--mp-red-dark);
 }

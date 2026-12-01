@@ -103,6 +103,7 @@ model User {
   reportSupports           ReportSupport[]
   listings                 Listing[]
   listingSaves             ListingSave[]
+  listingRecentViews       ListingRecentView[]
   listingComments          ListingComment[]
   listingConversations     ListingConversation[] @relation("ListingConversationBuyer")
   listingMessages          ListingMessage[]
@@ -708,6 +709,7 @@ model Listing {
 
   photos        ListingPhoto[]
   saves         ListingSave[]
+  recentViews   ListingRecentView[]
   comments      ListingComment[]
   conversations ListingConversation[]
 
@@ -802,4 +804,17 @@ model ListingMessage {
 
   @@index([conversationId, createdAt])
   @@index([senderId, kind])
+}
+
+// Riwayat tawaran yang terakhir dilihat pengguna (Menu Beli > Dilihat). Satu baris per pasangan
+// (pengguna, tawaran); melihat ulang hanya memperbarui `viewedAt`. Pribadi: hanya pemiliknya yang membaca.
+model ListingRecentView {
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listingId Int
+  listing   Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  viewedAt  DateTime @default(now())
+
+  @@id([userId, listingId])
+  @@index([userId, viewedAt])
 }

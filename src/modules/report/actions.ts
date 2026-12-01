@@ -5,6 +5,7 @@ import { requireRole } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db";
 import { deleteAsset } from "@/lib/cloudinary/upload";
 import { STATUS_LABELS } from "./constants";
+import { emitForumReportEvent, emitReportEvent } from "./realtime";
 import {
   allowedVisibilities,
   canChangeStatus,
@@ -119,6 +120,7 @@ export async function createReportAction(
     if (!report) throw new Error("Slug unik tidak dapat dibuat");
 
     revalidatePath("/laporan");
+    emitReportEvent({ slug: report.slug, authorId: user.id, visibility: data.visibility }, "created");
     return { ok: true, id: report.id, slug: report.slug };
   } catch (error) {
     console.error("[report] Gagal membuat laporan:", (error as Error).message);
@@ -176,6 +178,7 @@ export async function createForumPostReportAction(input: unknown): Promise<Actio
     revalidatePath("/moderator");
     revalidatePath("/admin/laporan");
     revalidatePath("/laporan");
+    emitForumReportEvent({ slug: report.slug, authorId: user.id });
     return { ok: true, id: report.id, slug: report.slug };
   } catch (error) {
     console.error("[report] Gagal melaporkan postingan:", (error as Error).message);
@@ -199,7 +202,7 @@ export async function updateReportStatusAction(input: unknown): Promise<ActionRe
 
   const report = await prisma.report.findUnique({
     where: { id: reportId },
-    select: { id: true, slug: true, status: true },
+    select: { id: true, slug: true, status: true, authorId: true, visibility: true },
   });
   if (!report) return { ok: false, error: "Laporan tidak ditemukan" };
   if (report.status === status) return { ok: false, error: "Status laporan sudah sama" };
@@ -243,6 +246,7 @@ export async function updateReportStatusAction(input: unknown): Promise<ActionRe
   revalidatePath("/laporan");
   revalidatePath(`/laporan/${report.slug}`);
   revalidatePath("/admin/laporan");
+  emitReportEvent(report, "status");
   return { ok: true };
 }
 
@@ -296,6 +300,7 @@ export async function toggleSupportAction(
 
   revalidatePath("/laporan");
   revalidatePath(`/laporan/${report.slug}`);
+  emitReportEvent(report, "support");
   return { ok: true, supported, count };
 }
 
@@ -322,6 +327,7 @@ export async function updateReportAction(
       authorId: true,
       groupId: true,
       status: true,
+      visibility: true,
       photos: { select: { publicId: true } },
     },
   });
@@ -397,5 +403,8 @@ export async function updateReportAction(
   revalidatePath("/laporan");
   revalidatePath(`/laporan/${report.slug}`);
   revalidatePath("/admin/laporan");
+  // Bila visibilitas berubah dari/ke Private, daftar publik perlu tahu laporan itu muncul atau hilang.
+  const publicSide = report.visibility !== "PRIVATE" ? report.visibility : data.visibility;
+  emitReportEvent({ slug: report.slug, authorId: report.authorId, visibility: publicSide }, "updated");
   return { ok: true, id: reportId, slug: report.slug };
 }

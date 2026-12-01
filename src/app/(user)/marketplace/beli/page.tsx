@@ -6,6 +6,6 @@ export const metadata = { title: "Menu Beli" };
 
 export default async function BuyMenuPage() {
   const { user } = await requireRole(["USER", "MODERATOR"]);
-  const { offers, saved, conversations } = await getBuyerDashboard(user.id);
-  return <BuyMenu offers={offers} saved={saved} conversations={conversations} />;
+  const { offers, saved, recent, conversations } = await getBuyerDashboard(user.id);
+  return <BuyMenu offers={offers} saved={saved} recent={recent} conversations={conversations} />;
 }

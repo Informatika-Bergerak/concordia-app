@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { Search, SlidersHorizontal } from "lucide-react";
+import { useRealtimeRefresh } from "@/lib/realtime/use-realtime";
+import { topics } from "@/lib/realtime/topics";
 import { CATEGORY_LABELS, STATUS_OPTIONS } from "@/modules/report/constants";
 import { canCreateReport, type ViewerRole } from "@/modules/report/rules";
 import type { ReportItem, ReportStatus } from "@/modules/report/types";
@@ -17,6 +19,9 @@ export function ReportFeed({
 }) {
   // Admin tidak membuat laporan, jadi seksi "Laporan Saya" disembunyikan.
   const canCreate = canCreateReport(viewerRole);
+  // Laporan baru, perubahan status, dan dukungan tampil langsung. Kanal pribadi ikut didengar agar
+  // perubahan pada laporan Private milik sendiri (yang tidak ada di daftar publik) juga muncul.
+  useRealtimeRefresh([topics.reports], { includeUser: true, types: ["report."] });
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<ReportStatus | null>(null);
   const [showFilters, setShowFilters] = useState(false);

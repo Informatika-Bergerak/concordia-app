@@ -2,11 +2,13 @@ import "server-only";
 import { prisma } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
 import type { ViewerRole } from "../report/rules";
+import { MAX_RECENT_VIEWS } from "./constants";
 import type {
   CommentItem,
   ConversationDetail,
   ConversationSummary,
   OfferActivity,
+  RecentItem,
   SavedItem,
 } from "./engagement-types";
 import type { ListingFilters } from "./filters";
@@ -154,10 +156,33 @@ async function getComments(listingId: number, sellerId: number, viewerId: number
   return rows.map((row) => toCommentItem(row, viewerId, sellerId));
 }
 
-/** Menambah hitungan kunjungan; dipanggil di luar jalur render (after) dan tidak pernah menggagalkan halaman. */
-export async function recordListingView(listingId: number): Promise<void> {
+/**
+ * Mencatat satu kunjungan: menambah hitungan tawaran dan, bila `viewerId` diberikan, memasukkan tawaran ke
+ * riwayat dilihat pengguna itu (melihat ulang hanya memperbarui waktunya; riwayat dibatasi MAX_RECENT_VIEWS,
+ * yang terlama dibuang). Dipanggil di luar jalur render (after) dan tidak pernah menggagalkan halaman.
+ */
+export async function recordListingView(listingId: number, viewerId?: number): Promise<void> {
   try {
     await prisma.listing.update({ where: { id: listingId }, data: { viewCount: { increment: 1 } }, select: { id: true } });
+    if (viewerId === undefined) return;
+
+    await prisma.listingRecentView.upsert({
+      where: { userId_listingId: { userId: viewerId, listingId } },
+      create: { userId: viewerId, listingId },
+      update: { viewedAt: new Date() },
+      select: { userId: true },
+    });
+    const overflow = await prisma.listingRecentView.findMany({
+      where: { userId: viewerId },
+      orderBy: { viewedAt: "desc" },
+      skip: MAX_RECENT_VIEWS,
+      select: { listingId: true },
+    });
+    if (overflow.length > 0) {
+      await prisma.listingRecentView.deleteMany({
+        where: { userId: viewerId, listingId: { in: overflow.map((row) => row.listingId) } },
+      });
+    }
   } catch (error) {
     console.error("[marketplace] Gagal mencatat kunjungan:", (error as Error).message);
   }
@@ -278,11 +303,12 @@ export async function getSellerListing(slug: string, userId: number): Promise<Se
 export type BuyerDashboardData = {
   offers: OfferActivity[];
   saved: SavedItem[];
+  recent: RecentItem[];
   conversations: ConversationSummary[];
 };
 
 export async function getBuyerDashboard(userId: number): Promise<BuyerDashboardData> {
-  const [offerRows, savedRows, conversationRows] = await Promise.all([
+  const [offerRows, savedRows, recentRows, conversationRows] = await Promise.all([
     prisma.listingMessage.findMany({
       where: { senderId: userId, kind: "OFFER" },
       orderBy: { createdAt: "desc" },
@@ -301,6 +327,15 @@ export async function getBuyerDashboard(userId: number): Promise<BuyerDashboardD
       take: 100,
       select: {
         createdAt: true,
+        listing: { select: { id: true, slug: true, title: true, price: true, availability: true, photos: firstPhoto } },
+      },
+    }),
+    prisma.listingRecentView.findMany({
+      where: { userId, listing: { isActive: true } },
+      orderBy: { viewedAt: "desc" },
+      take: 50,
+      select: {
+        viewedAt: true,
         listing: { select: { id: true, slug: true, title: true, price: true, availability: true, photos: firstPhoto } },
       },
     }),
@@ -332,6 +367,15 @@ export async function getBuyerDashboard(userId: number): Promise<BuyerDashboardD
       photoUrl: row.listing.photos[0]?.url ?? null,
       availability: row.listing.availability,
       savedAt: row.createdAt.toISOString(),
+    })),
+    recent: recentRows.map((row) => ({
+      id: row.listing.id,
+      slug: row.listing.slug,
+      title: row.listing.title,
+      price: priceToNumber(row.listing.price),
+      photoUrl: row.listing.photos[0]?.url ?? null,
+      availability: row.listing.availability,
+      viewedAt: row.viewedAt.toISOString(),
     })),
     conversations: conversationRows.map((c) => toConversationSummary(c as ConversationRow, userId)),
   };

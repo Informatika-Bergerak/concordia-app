@@ -505,6 +505,97 @@ describe.skipIf(!URL)("Marketplace (database sungguhan)", () => {
     });
   });
 
+  describe("riwayat dilihat", () => {
+    const recentOf = async (who: keyof typeof users) => (await queries.getBuyerDashboard(users[who].id)).recent;
+
+    it("satu baris per pasangan; melihat ulang menaikkan ke paling atas; hitungan kunjungan bertambah", async () => {
+      const a = await createListing({ title: "Barang A" });
+      const b = await createListing({ title: "Barang B" });
+      await queries.recordListingView(a.id, users.buyer.id);
+      await new Promise((r) => setTimeout(r, 5));
+      await queries.recordListingView(b.id, users.buyer.id);
+      expect((await recentOf("buyer")).map((r) => r.title)).toEqual(["Barang B", "Barang A"]);
+
+      await new Promise((r) => setTimeout(r, 5));
+      await queries.recordListingView(a.id, users.buyer.id);
+      expect((await recentOf("buyer")).map((r) => r.title)).toEqual(["Barang A", "Barang B"]);
+      expect(await prisma.listingRecentView.count({ where: { userId: users.buyer.id } })).toBe(2);
+      expect((await prisma.listing.findUnique({ where: { id: a.id } })).viewCount).toBe(2);
+    });
+
+    it("tanpa pengguna (hanya hitungan) tidak membuat riwayat; riwayat bersifat pribadi", async () => {
+      const a = await createListing();
+      await queries.recordListingView(a.id);
+      await queries.recordListingView(a.id, users.buyer.id);
+      expect(await prisma.listingRecentView.count({ where: { listingId: a.id } })).toBe(1);
+      expect(await recentOf("other")).toEqual([]);
+      expect(await recentOf("seller")).toEqual([]);
+    });
+
+    it("isi riwayat: sampul, harga, ketersediaan; tawaran nonaktif disembunyikan dan terhapus bersama tawarannya", async () => {
+      const a = await createListing({ title: "Barang Aktif", price: 75_000 });
+      const b = await createListing({ title: "Barang Mati" });
+      await queries.recordListingView(a.id, users.buyer.id);
+      await queries.recordListingView(b.id, users.buyer.id);
+      expect((await recentOf("buyer")).map((r) => r.title).sort()).toEqual(["Barang Aktif", "Barang Mati"]);
+
+      await prisma.listing.update({ where: { id: b.id }, data: { isActive: false } });
+      const recent = await recentOf("buyer");
+      expect(recent.map((r) => r.title)).toEqual(["Barang Aktif"]);
+      expect(recent[0]).toMatchObject({ price: 75_000, availability: "AVAILABLE" });
+      expect(recent[0].photoUrl).toContain("res.cloudinary.com");
+
+      await prisma.listing.delete({ where: { id: a.id } });
+      expect(await prisma.listingRecentView.count({ where: { userId: users.buyer.id, listingId: a.id } })).toBe(0);
+    });
+
+    it("dibatasi 100 per pengguna: yang terlama dibuang, yang lain tidak tersentuh", async () => {
+      const base = { description: "d", category: "OTHER", condition: "NEW", location: "l", sellerId: users.seller.id, price: 1000n, allowCod: true, allowShipping: false } as const;
+      await prisma.listing.createMany({ data: Array.from({ length: 101 }, (_, i) => ({ ...base, slug: `bulk-${i}-abc123`, title: `Bulk ${i}` })) });
+      const ids = (await prisma.listing.findMany({ where: { slug: { startsWith: "bulk-" }, sellerId: users.seller.id }, orderBy: { id: "asc" }, select: { id: true } })).map((l: any) => l.id);
+      expect(ids).toHaveLength(101);
+      const t0 = Date.now() - 1_000_000;
+      await prisma.listingRecentView.createMany({ data: ids.slice(0, 100).map((listingId: number, i: number) => ({ userId: users.buyer.id, listingId, viewedAt: new Date(t0 + i * 1000) })) });
+      await prisma.listingRecentView.create({ data: { userId: users.other.id, listingId: ids[0] } });
+
+      await queries.recordListingView(ids[100], users.buyer.id);
+
+      const rows = await prisma.listingRecentView.findMany({ where: { userId: users.buyer.id } });
+      expect(rows).toHaveLength(100);
+      expect(rows.map((r: any) => r.listingId)).not.toContain(ids[0]); // yang terlama keluar
+      expect(rows.map((r: any) => r.listingId)).toContain(ids[100]); // yang baru masuk
+      expect(await prisma.listingRecentView.count({ where: { userId: users.other.id } })).toBe(1);
+    });
+
+    it("hapus satu dan hapus semua hanya menyentuh riwayat milik sendiri", async () => {
+      const a = await createListing({ title: "Barang A" });
+      const b = await createListing({ title: "Barang B" });
+      for (const who of ["buyer", "other"] as const) {
+        await queries.recordListingView(a.id, users[who].id);
+        await queries.recordListingView(b.id, users[who].id);
+      }
+
+      as("buyer");
+      expect((await engagement.removeRecentViewAction({ listingId: a.id })).ok).toBe(true);
+      expect((await recentOf("buyer")).map((r) => r.title)).toEqual(["Barang B"]);
+      expect(await recentOf("other")).toHaveLength(2);
+
+      expect((await engagement.clearRecentViewsAction()).ok).toBe(true);
+      expect(await recentOf("buyer")).toEqual([]);
+      expect(await recentOf("other")).toHaveLength(2);
+    });
+
+    it("masukan tidak valid ditolak dan admin tidak dapat memakainya", async () => {
+      as("buyer");
+      for (const bad of [{}, { listingId: 0 }, { listingId: -3 }, { listingId: 1.5 }, { listingId: "1" }, null]) {
+        expect((await engagement.removeRecentViewAction(bad)).ok, JSON.stringify(bad)).toBe(false);
+      }
+      as("admin");
+      await expect(engagement.clearRecentViewsAction()).rejects.toThrow("NEXT_REDIRECT");
+      await expect(engagement.removeRecentViewAction({ listingId: 1 })).rejects.toThrow("NEXT_REDIRECT");
+    });
+  });
+
   describe("Menu Jual", () => {
     it("statistik dan insight dihitung dari data nyata; hanya milik penjual itu", async () => {
       const a = await createListing({ title: "Aktif" });

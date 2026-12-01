@@ -4,6 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Filter, MoreHorizontal, Search, Tag, TrendingUp } from "lucide-react";
+import { useRealtimeRefresh } from "@/lib/realtime/use-realtime";
 import { AVAILABILITY_LABELS } from "@/modules/marketplace/constants";
 import { formatDate, formatRupiah } from "@/modules/marketplace/format";
 import { setListingActiveAction } from "@/modules/marketplace/actions";
@@ -29,6 +30,8 @@ const TABS: { id: Tab; label: string; icon: typeof Tag }[] = [
 export function SellerMenu({ listings, stats, insight }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  // Pesan masuk, simpanan, dan perubahan tawaran memperbarui statistik tanpa memuat ulang halaman.
+  useRealtimeRefresh([], { includeUser: true, types: ["listing.", "chat."] });
   const [tab, setTab] = useState<Tab>("dashboard");
   const [query, setQuery] = useState("");
   const [onlyActive, setOnlyActive] = useState(false);

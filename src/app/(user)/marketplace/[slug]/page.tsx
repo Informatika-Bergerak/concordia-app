@@ -17,8 +17,9 @@ export default async function ListingDetailPage({ params }: Props) {
   const data = await getListingPage(slug, user);
   if (!data) notFound();
 
-  // Kunjungan penjual sendiri tidak dihitung; pencatatan dilakukan setelah respons terkirim.
-  if (!data.isOwner) after(() => recordListingView(data.listing.id));
+  // Kunjungan penjual sendiri tidak dihitung. Pencatatan (hitungan dan riwayat dilihat pembeli) dilakukan
+  // setelah respons terkirim.
+  if (!data.isOwner) after(() => recordListingView(data.listing.id, user.id));
 
   return (
     <ListingDetailView

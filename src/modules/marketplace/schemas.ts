@@ -106,6 +106,8 @@ export const addCommentSchema = z.object({
 
 export const deleteCommentSchema = z.object({ commentId: id() });
 
+export const removeRecentViewSchema = z.object({ listingId: id() });
+
 const messageText = z
   .string()
   .max(MAX_MESSAGE_LENGTH, `Pesan maksimal ${MAX_MESSAGE_LENGTH} karakter.`)

@@ -52,3 +52,6 @@ export const MAX_LISTING_LIMIT = 240;
 
 /** Jumlah foto maksimal per tawaran; foto pertama menjadi sampul. */
 export const MAX_LISTING_PHOTOS = 10;
+
+/** Riwayat tawaran yang dilihat disimpan paling banyak sejumlah ini per pengguna (yang terlama dibuang). */
+export const MAX_RECENT_VIEWS = 100;

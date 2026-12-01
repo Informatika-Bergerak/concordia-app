@@ -9,6 +9,8 @@ import {
   setListingActiveAction,
   setListingAvailabilityAction,
 } from "@/modules/marketplace/actions";
+import { useRealtimeRefresh } from "@/lib/realtime/use-realtime";
+import { topics } from "@/lib/realtime/topics";
 import { AVAILABILITY_LABELS, MAX_COMMENT_LENGTH } from "@/modules/marketplace/constants";
 import { addCommentAction, deleteCommentAction } from "@/modules/marketplace/engagement-actions";
 import type { CommentItem, ConversationSummary } from "@/modules/marketplace/engagement-types";
@@ -38,6 +40,8 @@ const TABS: { id: Tab; label: string }[] = [
 export function SellerListingView({ listing, comments, conversations, insight }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  // Komentar, pesan, dan simpanan baru muncul langsung di tab Komentar, Pesan, dan Insight.
+  useRealtimeRefresh([topics.listing(listing.slug)], { includeUser: true, types: ["listing.", "comment.", "chat."] });
   const [tab, setTab] = useState<Tab>("comments");
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);

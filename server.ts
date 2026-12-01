@@ -8,6 +8,7 @@ import { prisma } from "./src/lib/db";
 import { SESSION_IDLE_MINUTES } from "./src/lib/auth/session-config";
 import { subscribeForumEvents } from "./src/lib/realtime/forum-events";
 import { subscribeEventUpdates } from "./src/lib/realtime/event-events";
+import { createRealtimeServer, REALTIME_WS_PATH, type RealtimeUser } from "./src/lib/realtime/ws-server";
 
 const dev = process.env.NODE_ENV !== "production";
 const hostname = process.env.HOSTNAME ?? "localhost";
@@ -19,12 +20,12 @@ const HEARTBEAT_INTERVAL_MS = 25_000;
 
 type HeartbeatSocket = WebSocket & { isAlive?: boolean };
 
-async function authenticateUpgrade(req: IncomingMessage): Promise<number | null> {
+// Memverifikasi cookie sesi: pengguna aktif, sesi (sid) masih yang terbaru, dan belum idle terlalu lama.
+async function authenticateCookie(cookieHeader: string): Promise<RealtimeUser | null> {
   const secret = process.env.AUTH_SECRET;
   if (!secret) return null;
 
   try {
-    const cookieHeader = req.headers.cookie ?? "";
     const tokenReq = { headers: { cookie: cookieHeader } };
     const token =
       (await getToken({ req: tokenReq, secret, secureCookie: false })) ??
@@ -36,7 +37,7 @@ async function authenticateUpgrade(req: IncomingMessage): Promise<number | null>
 
     const user = await prisma.user.findUnique({
       where: { id: userId },
-      select: { isActive: true, activeSessionId: true, lastSeenAt: true },
+      select: { isActive: true, activeSessionId: true, lastSeenAt: true, role: true },
     });
 
     if (!user || !user.isActive || user.activeSessionId !== sid) return null;
@@ -44,11 +45,15 @@ async function authenticateUpgrade(req: IncomingMessage): Promise<number | null>
     const idleCutoff = new Date(Date.now() - SESSION_IDLE_MINUTES * 60 * 1000);
     if (!user.lastSeenAt || user.lastSeenAt < idleCutoff) return null;
 
-    return userId;
+    return { id: userId, role: user.role };
   } catch (error) {
     console.error("[ws] Gagal memverifikasi sesi upgrade:", (error as Error).message);
     return null;
   }
+}
+
+async function authenticateUpgrade(req: IncomingMessage): Promise<number | null> {
+  return (await authenticateCookie(req.headers.cookie ?? ""))?.id ?? null;
 }
 
 function rejectUpgrade(socket: Duplex, statusLine: string) {
@@ -69,6 +74,15 @@ async function main() {
 
   const wss = new WebSocketServer({ noServer: true });
   const eventWss = new WebSocketServer({ noServer: true });
+
+  // Realtime umum (laporan dan Marketplace): topik per pengguna, lihat src/lib/realtime/ws-server.ts.
+  const realtime = createRealtimeServer({
+    lookups: {
+      listing: (slug) => prisma.listing.findUnique({ where: { slug }, select: { sellerId: true, isActive: true } }),
+      report: (slug) => prisma.report.findUnique({ where: { slug }, select: { authorId: true, visibility: true } }),
+    },
+    revalidate: authenticateCookie,
+  });
 
   const attachSocketHandlers = (ws: HeartbeatSocket) => {
     ws.isAlive = true;
@@ -116,6 +130,19 @@ async function main() {
   server.on("upgrade", (req, socket, head) => {
     const { pathname } = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
 
+    if (pathname === REALTIME_WS_PATH) {
+      void authenticateCookie(req.headers.cookie ?? "").then((user) => {
+        if (!user) {
+          rejectUpgrade(socket, "401 Unauthorized");
+          return;
+        }
+        const result = realtime.accept(req, socket, head, user);
+        if (result === "forbidden") rejectUpgrade(socket, "403 Forbidden");
+        else if (result === "limit") rejectUpgrade(socket, "429 Too Many Requests");
+      });
+      return;
+    }
+
     if (pathname !== FORUM_WS_PATH && pathname !== EVENT_WS_PATH) {
       void nextUpgradeHandler(req, socket, head);
       return;
@@ -138,6 +165,7 @@ async function main() {
     clearInterval(heartbeat);
     unsubscribeForum();
     unsubscribeEvents();
+    realtime.close();
     wss.close();
     eventWss.close();
     server.close(() => process.exit(0));
@@ -147,7 +175,7 @@ async function main() {
   process.on("SIGTERM", shutdown);
 
   server.listen(port, hostname, () => {
-    console.log(`> Ready on http://${hostname}:${port} (WebSocket: ${FORUM_WS_PATH}, ${EVENT_WS_PATH})`);
+    console.log(`> Ready on http://${hostname}:${port} (WebSocket: ${FORUM_WS_PATH}, ${EVENT_WS_PATH}, ${REALTIME_WS_PATH})`);
   });
 }
 
