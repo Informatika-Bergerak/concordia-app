@@ -21,9 +21,18 @@ describe("Security upgrade and UI polish validation", () => {
     );
     expect(topBarCss).toContain(".profileLink");
     expect(topBarCss).toMatch(/@media\s*\(min-width:\s*768px\)\s*\{\s*\.profileLink\s*\{\s*display:\s*none;\s*\}\s*\}/);
+    expect(topBarCss).toMatch(/@media\s*\(min-width:\s*768px\)\s*\{\s*\.notificationBtn\s*\{\s*display:\s*none;\s*\}\s*\}/);
+    expect(topBarCss.indexOf(".notificationBtn")).toBeGreaterThan(topBarCss.indexOf(".round {"));
+    expect(topBarCss).toContain("padding-left: 14px;");
     expect(topBarCss).toContain("width: clamp(180px, 20vw, 300px);");
     expect(topBarCss).toContain("grid-template-columns: var(--sidebar-width) minmax(0, 1fr) auto;");
     expect(topBarCss).toContain("grid-template-columns: var(--sidebar-width) minmax(0, 1fr) var(--right-sidebar-width);");
+
+    const shellCss = readFileSync(
+      resolve(process.cwd(), "src/components/mobile/mobile-shell.module.css"),
+      "utf8",
+    );
+    expect(shellCss).toContain("right: max(24px, calc((100% - var(--shell-max)) / 2));");
   });
 
   it("desktop layout uses single page scrolling with sticky sidebars and no column overflow-y", () => {

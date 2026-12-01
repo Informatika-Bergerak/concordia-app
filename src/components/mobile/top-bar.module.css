@@ -80,6 +80,12 @@
   color: #fff;
 }
 
+@media (min-width: 768px) {
+  .notificationBtn {
+    display: none;
+  }
+}
+
 .tabs {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -170,6 +176,7 @@
     grid-column: 1;
     grid-row: 1;
     gap: 14px;
+    padding-left: 14px;
   }
 
   .brand {
@@ -267,10 +274,6 @@
     grid-column: 3;
     grid-row: 1;
     justify-content: flex-end;
-  }
-
-  .actions .round:first-child {
-    display: none;
   }
 }
 

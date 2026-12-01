@@ -77,7 +77,7 @@ export function TopBar({ userName, userPhoto, onMenuToggle }: TopBarProps) {
           <Link href="/search" aria-label="Cari" className={`${styles.round} ${styles.mobileSearch}`}>
             <Search size={16} />
           </Link>
-          <Link href="/notifikasi" aria-label="Notifikasi" className={styles.round}>
+          <Link href="/notifikasi" aria-label="Notifikasi" className={`${styles.round} ${styles.notificationBtn}`}>
             <Bell size={18} />
           </Link>
           <Link href="/profil" aria-label="Profil" className={styles.profileLink}>
