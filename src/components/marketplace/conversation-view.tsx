@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Send } from "lucide-react";
 import { AVAILABILITY_LABELS, MAX_MESSAGE_LENGTH } from "@/modules/marketplace/constants";
+import { useRealtimeRefresh } from "@/lib/realtime/use-realtime";
 import { sendMessageAction, startConversationAction } from "@/modules/marketplace/chat-actions";
 import type { ConversationDetail } from "@/modules/marketplace/engagement-types";
 import { dayKey, formatLongDate, formatRupiah, formatTime } from "@/modules/marketplace/format";
@@ -17,7 +18,7 @@ type Props = {
   backHref: string;
 };
 
-/** Selang pembaruan otomatis percakapan (milidetik); berhenti saat tab tidak terlihat. */
+/** Selang pembaruan cadangan (milidetik) yang hanya berjalan saat WebSocket terputus; berhenti saat tab tidak terlihat. */
 const REFRESH_INTERVAL = 6000;
 
 export function ConversationView({ conversation, backHref }: Props) {
@@ -28,14 +29,23 @@ export function ConversationView({ conversation, backHref }: Props) {
   const endRef = useRef<HTMLDivElement>(null);
   const { listing, messages } = conversation;
 
-  // Pesan baru dari lawan bicara: muat ulang data server secara berkala selama tab terlihat.
+  // Pesan baru dari lawan bicara tiba lewat WebSocket; membuka ulang halaman juga menandainya terbaca.
+  const { connected } = useRealtimeRefresh([], {
+    includeUser: true,
+    enabled: conversation.id !== null,
+    types: ["chat."],
+    filter: (event) => Number(event.data?.conversationId) === conversation.id,
+    delay: 80,
+  });
+
+  // Cadangan: bila WebSocket terputus, muat ulang berkala selama tab terlihat.
   useEffect(() => {
-    if (conversation.id === null) return;
+    if (conversation.id === null || connected) return;
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") router.refresh();
     }, REFRESH_INTERVAL);
     return () => window.clearInterval(timer);
-  }, [conversation.id, router]);
+  }, [conversation.id, connected, router]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: "end" });

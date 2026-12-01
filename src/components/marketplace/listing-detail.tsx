@@ -4,6 +4,8 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Bookmark, MessageCircle, Pencil, Settings2, Share2, Tag } from "lucide-react";
+import { useRealtimeRefresh } from "@/lib/realtime/use-realtime";
+import { topics } from "@/lib/realtime/topics";
 import { AVAILABILITY_LABELS, MAX_COMMENT_LENGTH } from "@/modules/marketplace/constants";
 import { addCommentAction, deleteCommentAction, setListingSavedAction } from "@/modules/marketplace/engagement-actions";
 import type { CommentItem } from "@/modules/marketplace/engagement-types";
@@ -30,6 +32,8 @@ export function ListingDetailView({ listing, isOwner, isActive, saved: initialSa
   const [pending, startTransition] = useTransition();
   const [offerOpen, setOfferOpen] = useState(false);
   const [messageOpen, setMessageOpen] = useState(false);
+  // Komentar baru dan perubahan harga/ketersediaan dari penjual tampil langsung bagi semua yang membuka tawaran ini.
+  useRealtimeRefresh([topics.listing(listing.slug)], { types: ["listing.", "comment."] });
   const [saved, setSaved] = useState(initialSaved);
   const [commentText, setCommentText] = useState("");
   const [notice, setNotice] = useState<string | null>(null);

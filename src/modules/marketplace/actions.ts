@@ -5,6 +5,7 @@ import { requireRole } from "@/lib/auth/guards";
 import { deleteAsset } from "@/lib/cloudinary/upload";
 import { prisma } from "@/lib/db";
 import { type ActionResult, collectFieldErrors, errorCode, INVALID_REQUEST, NOT_FOUND } from "./action-result";
+import { emitListingEvent } from "./realtime";
 import { listingManageBlockReason } from "./rules";
 import {
   createListingInputSchema,
@@ -96,6 +97,7 @@ export async function createListingAction(
     if (!listing) throw new Error("Slug unik tidak dapat dibuat");
 
     revalidateListing(listing.slug);
+    emitListingEvent({ slug: listing.slug, sellerId: user.id }, "created");
     return { ok: true, id: listing.id, slug: listing.slug };
   } catch (error) {
     console.error("[marketplace] Gagal membuat tawaran:", (error as Error).message);
@@ -181,6 +183,7 @@ export async function updateListingAction(
   await removeAssets(removed.map((p) => p.publicId));
 
   revalidateListing(listing.slug);
+  emitListingEvent(listing, "updated");
   return { ok: true, id: listing.id, slug: listing.slug };
 }
 
@@ -214,6 +217,7 @@ export async function setListingActiveAction(
   }
 
   revalidateListing(listing.slug);
+  emitListingEvent(listing, "status");
   return { ok: true, isActive };
 }
 
@@ -246,6 +250,7 @@ export async function deleteListingAction(input: unknown): Promise<ActionResult>
   await removeAssets(listing.photos.map((p) => p.publicId));
 
   revalidateListing(listing.slug);
+  emitListingEvent(listing, "deleted");
   return { ok: true };
 }
 
@@ -278,5 +283,6 @@ export async function setListingAvailabilityAction(
   }
 
   revalidateListing(listing.slug);
+  emitListingEvent(listing, "status");
   return { ok: true, availability };
 }

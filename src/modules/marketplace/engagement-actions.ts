@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db";
 import { type ActionResult, collectFieldErrors, errorCode, INVALID_REQUEST, NOT_FOUND } from "./action-result";
+import { emitCommentEvent, emitListingSaved } from "./realtime";
 import { canDeleteComment, canViewListing, commentReplyBlockReason } from "./rules";
 import { addCommentSchema, deleteCommentSchema, setListingSavedSchema } from "./schemas";
 
@@ -42,6 +43,7 @@ export async function setListingSavedAction(input: unknown): Promise<ActionResul
 
   revalidatePath("/marketplace/beli");
   revalidateEngagement(listing.slug);
+  emitListingSaved(listing);
   return { ok: true, saved };
 }
 
@@ -74,6 +76,7 @@ export async function addCommentAction(input: unknown): Promise<ActionResult<{ i
       select: { id: true },
     });
     revalidateEngagement(listing.slug);
+    emitCommentEvent(listing);
     return { ok: true, id: comment.id };
   } catch (error) {
     console.error("[marketplace] Gagal menambah komentar:", (error as Error).message);
@@ -106,5 +109,6 @@ export async function deleteCommentAction(input: unknown): Promise<ActionResult>
   }
 
   revalidateEngagement(comment.listing.slug);
+  emitCommentEvent(comment.listing);
   return { ok: true };
 }

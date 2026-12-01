@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db";
 import { type ActionResult, collectFieldErrors, INVALID_REQUEST, NOT_FOUND } from "./action-result";
+import { emitChatEvent } from "./realtime";
 import { conversationStartBlockReason, isConversationParticipant, offerBlockReason } from "./rules";
 import { makeOfferSchema, sendMessageSchema, startConversationSchema } from "./schemas";
 
@@ -20,7 +21,7 @@ function revalidateChat(slug: string) {
  * bila belum ada; pesan dan penghitung belum-dibaca penjual diperbarui dalam satu transaksi.
  */
 async function appendBuyerMessage(
-  listing: { id: number; slug: string },
+  listing: { id: number; slug: string; sellerId: number },
   buyerId: number,
   message: { kind: "TEXT"; text: string } | { kind: "OFFER"; amount: number },
 ): Promise<number> {
@@ -45,6 +46,7 @@ async function appendBuyerMessage(
     return conversation.id;
   });
   revalidateChat(listing.slug);
+  emitChatEvent({ id: conversationId, buyerId, sellerId: listing.sellerId, slug: listing.slug });
   return conversationId;
 }
 
@@ -128,6 +130,7 @@ export async function sendMessageAction(input: unknown): Promise<ActionResult<{ 
       return message.id;
     });
     revalidateChat(conversation.listing.slug);
+    emitChatEvent({ id: conversationId, buyerId: conversation.buyerId, sellerId: conversation.listing.sellerId, slug: conversation.listing.slug });
     return { ok: true, messageId };
   } catch (error) {
     console.error("[marketplace] Gagal mengirim pesan:", (error as Error).message);

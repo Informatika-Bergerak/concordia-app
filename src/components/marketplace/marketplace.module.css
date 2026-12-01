@@ -1417,3 +1417,23 @@
     height: min(74vh, 640px);
   }
 }
+
+/* ---------- Pil pembaruan realtime di beranda ---------- */
+
+.updatePill {
+  display: block;
+  margin: 12px auto 0;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--mp-red);
+  color: #fff;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  box-shadow: var(--mp-shadow);
+  cursor: pointer;
+}
+
+.updatePill:hover {
+  background: var(--mp-red-dark);
+}

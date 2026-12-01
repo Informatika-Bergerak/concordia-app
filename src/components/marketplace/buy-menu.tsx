@@ -4,6 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Bookmark, Clock, Filter, MessageCircle, Search } from "lucide-react";
+import { useRealtimeRefresh } from "@/lib/realtime/use-realtime";
 import { AVAILABILITY_LABELS } from "@/modules/marketplace/constants";
 import { setListingSavedAction } from "@/modules/marketplace/engagement-actions";
 import type { ConversationSummary, OfferActivity, SavedItem } from "@/modules/marketplace/engagement-types";
@@ -29,6 +30,8 @@ const TABS: { id: Tab; label: string; icon: typeof Clock }[] = [
 export function BuyMenu({ offers, saved, conversations }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  // Balasan penjual muncul langsung di tab Pesan beserta penanda belum dibaca.
+  useRealtimeRefresh([], { includeUser: true, types: ["chat."] });
   const [tab, setTab] = useState<Tab>("activity");
   const [query, setQuery] = useState("");
   const [onlyAvailable, setOnlyAvailable] = useState(false);

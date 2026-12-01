@@ -1,9 +1,11 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Filter, Plus, Search, ShoppingCart } from "lucide-react";
+import { useRealtime } from "@/lib/realtime/use-realtime";
+import { topics } from "@/lib/realtime/topics";
 import { CATEGORY_OPTIONS, CONDITION_OPTIONS, LISTING_PAGE_SIZE } from "@/modules/marketplace/constants";
 import { buildListingSearch, hasActiveFilters, type ListingFilters } from "@/modules/marketplace/filters";
 import { parseDigits } from "@/modules/marketplace/format";
@@ -26,6 +28,14 @@ export function MarketplaceBrowser({ listings, filters, hasMore }: Props) {
   const [min, setMin] = useState(filters.min?.toString() ?? "");
   const [max, setMax] = useState(filters.max?.toString() ?? "");
   const [panelOpen, setPanelOpen] = useState(false);
+
+  // Tawaran baru/berubah diumumkan lewat WebSocket. Daftar TIDAK dimuat ulang otomatis (akan menggeser
+  // kartu di bawah kursor); pengguna memuatnya lewat pil di atas daftar.
+  const [hasUpdates, setHasUpdates] = useState(false);
+  useRealtime([topics.marketplace], (event) => {
+    if (event.type.startsWith("listing.")) setHasUpdates(true);
+  });
+  useEffect(() => setHasUpdates(false), [listings]);
 
   const panelFilterCount = (filters.condition ? 1 : 0) + (filters.min !== null ? 1 : 0) + (filters.max !== null ? 1 : 0);
   const filtering = hasActiveFilters(filters);
@@ -135,6 +145,12 @@ export function MarketplaceBrowser({ listings, filters, hasMore }: Props) {
               </button>
             </div>
           </div>
+        )}
+
+        {hasUpdates && (
+          <button type="button" className={styles.updatePill} onClick={() => startTransition(() => { router.refresh(); setHasUpdates(false); })}>
+            Ada pembaruan tawaran · Tampilkan
+          </button>
         )}
 
         <h1 className={styles.sectionTitle} aria-live="polite">

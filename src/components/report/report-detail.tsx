@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { CalendarDays, EyeOff, Globe, Lock, MapPin, Pencil, UserRound } from "lucide-react";
+import { RealtimeRefresh } from "@/components/realtime-refresh";
+import { topics } from "@/lib/realtime/topics";
 import { CATEGORY_LABELS, VISIBILITY_LABELS } from "@/modules/report/constants";
 import { formatReportDate, formatReportDateTime } from "@/modules/report/format";
 import { editBlockReason, supportBlockReason, type ViewerRole } from "@/modules/report/rules";
@@ -33,6 +35,8 @@ export function ReportDetail({
 
   return (
     <article className={styles.detail}>
+      {/* Status, riwayat, dan jumlah dukungan diperbarui langsung saat admin atau pengguna lain bertindak. */}
+      {report.slug && <RealtimeRefresh topics={[topics.report(report.slug)]} types={["report."]} />}
       <header className={styles.detailHead}>
         <div className={styles.detailBadges}>
           <span className={styles.category}>{CATEGORY_LABELS[report.category]}</span>
