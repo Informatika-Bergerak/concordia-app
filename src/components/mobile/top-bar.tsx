@@ -10,15 +10,17 @@ import {
   MessageCircle,
   Search,
   ShoppingCart,
+  UsersRound,
 } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import styles from "./top-bar.module.css";
 
 const tabs = [
-  { href: "/beranda", label: "Beranda", Icon: Home },
-  { href: "/chat", label: "Chat", Icon: MessageCircle },
-  { href: "/event", label: "Event", Icon: CalendarDays },
-  { href: "/marketplace", label: "Marketplace", Icon: ShoppingCart },
+  { href: "/beranda", label: "Home", Icon: Home, tabletDesktopOnly: false },
+  { href: "/grup", label: "Grup", Icon: UsersRound, tabletDesktopOnly: true },
+  { href: "/chat", label: "Chat", Icon: MessageCircle, tabletDesktopOnly: false },
+  { href: "/event", label: "Event", Icon: CalendarDays, tabletDesktopOnly: false },
+  { href: "/marketplace", label: "Marketplace", Icon: ShoppingCart, tabletDesktopOnly: false },
 ] as const;
 
 type TopBarProps = {
@@ -56,11 +58,12 @@ export function TopBar({ userName, userPhoto, onMenuToggle }: TopBarProps) {
               <Link
                 key={href}
                 href={href}
+                title={label}
                 aria-label={label}
                 aria-current={active ? "page" : undefined}
                 className={active ? styles.tabActive : styles.tab}
               >
-                <Icon size={22} />
+                <Icon size={21} />
               </Link>
             );
           })}
@@ -83,9 +86,9 @@ export function TopBar({ userName, userPhoto, onMenuToggle }: TopBarProps) {
         </div>
       </div>
 
-      {/* Mobile bottom tabs */}
+      {/* Mobile & tablet bottom tabs */}
       <nav className={styles.tabs} aria-label="Navigasi utama">
-        {tabs.map(({ href, label, Icon }) => {
+        {tabs.map(({ href, label, Icon, tabletDesktopOnly }) => {
           const active = pathname === href || pathname.startsWith(href + "/");
           return (
             <Link
@@ -93,9 +96,9 @@ export function TopBar({ userName, userPhoto, onMenuToggle }: TopBarProps) {
               href={href}
               aria-label={label}
               aria-current={active ? "page" : undefined}
-              className={active ? styles.tabActive : styles.tab}
+              className={`${active ? styles.tabActive : styles.tab} ${tabletDesktopOnly ? styles.tabletOnlyTab : ""}`}
             >
-              <Icon size={26} />
+              <Icon size={24} />
             </Link>
           );
         })}
