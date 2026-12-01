@@ -4,12 +4,14 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Bell,
   ChevronDown,
   ChevronUp,
   AlertTriangle,
   CalendarDays,
   Heart,
-  MessageSquare,
+  Home,
+  MessageCircle,
   Plus,
   ShoppingCart,
   Users,
@@ -35,9 +37,11 @@ type MenuContentProps = {
 };
 
 const tiles = [
-  { href: "/beranda", label: "Threads", Icon: MessageSquare },
+  { href: "/beranda", label: "Home", Icon: Home },
   { href: "/teman", label: "Friends", Icon: Users },
   { href: "/grup", label: "Group", Icon: UsersRound },
+  { href: "/chat", label: "Chat", Icon: MessageCircle },
+  { href: "/notifikasi", label: "Notifikasi", Icon: Bell },
   { href: "/disukai", label: "Like", Icon: Heart },
   { href: "/event", label: "Event", Icon: CalendarDays },
   { href: "/marketplace", label: "Marketplace", Icon: ShoppingCart },
