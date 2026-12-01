@@ -11,6 +11,7 @@ export type FeedComment = {
   parentId: string | null;
   authorId: number;
   authorName: string;
+  authorPhoto?: string | null;
   authorRole?: Role;
   authorType?: UserType | null;
   authorTrustScore?: number;

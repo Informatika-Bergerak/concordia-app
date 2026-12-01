@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Bookmark, MessageCircle, Pencil, Settings2, Share2, Tag } from "lucide-react";
+import { Avatar } from "@/components/ui/avatar";
 import { useRealtimeRefresh } from "@/lib/realtime/use-realtime";
 import { topics } from "@/lib/realtime/topics";
 import { AVAILABILITY_LABELS, MAX_COMMENT_LENGTH } from "@/modules/marketplace/constants";
@@ -221,7 +222,7 @@ export function ListingDetailView({ listing, isOwner, isActive, saved: initialSa
           <section className={styles.block} aria-labelledby="penjual">
             <h2 id="penjual">Penjual</h2>
             <div className={styles.sellerRow}>
-              <span className={styles.avatar} aria-hidden="true">{listing.seller.name.charAt(0)}</span>
+              <Avatar name={listing.seller.name} src={listing.seller.photo} size={40} />
               <div className={styles.sellerText}>
                 <p className={styles.sellerName}>{listing.seller.name}</p>
                 {listing.seller.major && <p className={styles.sellerMajor}>{listing.seller.major}</p>}

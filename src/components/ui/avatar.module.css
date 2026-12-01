@@ -8,3 +8,10 @@
   font-weight: 800;
   flex-shrink: 0;
 }
+
+.avatarImage {
+  display: block;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}

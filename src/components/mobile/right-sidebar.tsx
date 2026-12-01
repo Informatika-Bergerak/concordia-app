@@ -22,7 +22,7 @@ export function RightSidebar({ people }: { people: Person[] }) {
             {people.map((person) => (
               <li key={person.id} className={styles.personRow}>
                 <div className={styles.person}>
-                  <Avatar name={person.name} size={36} />
+                  <Avatar name={person.name} src={person.fotoProfil} size={36} />
                   <span>{person.name}</span>
                 </div>
                 <FriendRequestButton userId={person.id} initialRelation={person.relation} />

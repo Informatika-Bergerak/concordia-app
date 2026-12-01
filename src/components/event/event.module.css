@@ -30,6 +30,12 @@
   line-height: 1.45;
 }
 
+@media (min-width: 1024px) {
+  .container {
+    padding: 8px 0 24px;
+  }
+}
+
 /* Toolbar */
 .toolbar {
   display: flex;
@@ -188,6 +194,13 @@
   align-items: stretch;
 }
 
+@media (min-width: 640px) {
+  .eventGrid {
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 16px;
+  }
+}
+
 @media (min-width: 768px) {
   .pageTitle {
     font-size: 22px;
@@ -198,8 +211,7 @@
   }
 
   .eventGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px;
+    gap: 20px;
   }
 }
 

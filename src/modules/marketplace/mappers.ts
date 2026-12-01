@@ -27,7 +27,7 @@ export type ListingRow = {
   allowShipping: boolean;
   isActive: boolean;
   createdAt: Date;
-  seller: { name: string; jurusan: string | null };
+  seller: { name: string; jurusan: string | null; fotoProfil?: string | null };
   photos: { url: string }[];
 };
 
@@ -64,7 +64,11 @@ export function toListingDetail(row: ListingRow): ListingDetail {
       { label: "Kategori", value: CATEGORY_LABELS[row.category] },
       { label: "Ketersediaan", value: AVAILABILITY_LABELS[row.availability] },
     ],
-    seller: { name: row.seller.name, major: row.seller.jurusan ?? "" },
+    seller: {
+      name: row.seller.name,
+      major: row.seller.jurusan ?? "",
+      ...(row.seller.fotoProfil ? { photo: row.seller.fotoProfil } : {}),
+    },
     allowCod: row.allowCod,
     allowShipping: row.allowShipping,
     postedAt: row.createdAt.toISOString(),
@@ -108,7 +112,7 @@ export function displayName(user: { name: string; nickname?: string | null }): s
   return user.nickname?.trim() || user.name;
 }
 
-type NamedUser = { name: string; nickname?: string | null };
+type NamedUser = { name: string; nickname?: string | null; fotoProfil?: string | null };
 
 export type CommentRow = {
   id: number;
@@ -122,6 +126,7 @@ export function toCommentReply(row: CommentRow, viewerId: number, sellerId: numb
   return {
     id: row.id,
     authorName: displayName(row.author),
+    ...(row.author.fotoProfil ? { authorPhoto: row.author.fotoProfil } : {}),
     text: row.text,
     createdAt: row.createdAt.toISOString(),
     isOwn: row.authorId === viewerId,
@@ -155,6 +160,7 @@ export function toChatMessage(row: MessageRow, viewerId: number): ChatMessage {
     id: row.id,
     isMine: row.senderId === viewerId,
     senderName: displayName(row.sender),
+    ...(row.sender.fotoProfil ? { senderPhoto: row.sender.fotoProfil } : {}),
     kind: row.kind,
     text: row.text,
     offerAmount: row.offerAmount === null ? null : priceToNumber(row.offerAmount),
@@ -192,9 +198,11 @@ export function describeLastMessage(message: ConversationRow["messages"][number]
 
 export function toConversationSummary(row: ConversationRow, viewerId: number): ConversationSummary {
   const viewerIsSeller = row.listing.sellerId === viewerId;
+  const partner = viewerIsSeller ? row.buyer : row.listing.seller;
   return {
     id: row.id,
-    partnerName: displayName(viewerIsSeller ? row.buyer : row.listing.seller),
+    partnerName: displayName(partner),
+    ...(partner.fotoProfil ? { partnerPhoto: partner.fotoProfil } : {}),
     listing: {
       slug: row.listing.slug,
       title: row.listing.title,

@@ -26,7 +26,7 @@ export function ChatDock({ people }: ChatDockProps) {
         <section className={styles.chatWindow} aria-label={`Chat dengan ${activePerson.name}`}>
           <header className={styles.chatWindowHeader}>
             <div className={styles.chatContact}>
-              <Avatar name={activePerson.name} size={34} />
+              <Avatar name={activePerson.name} src={activePerson.fotoProfil} size={34} />
               <span>
                 <strong>{activePerson.name}</strong>
                 <small>Chat pribadi</small>
@@ -38,7 +38,7 @@ export function ChatDock({ people }: ChatDockProps) {
             </div>
           </header>
           <div className={styles.chatWindowBody}>
-            <Avatar name={activePerson.name} size={48} />
+            <Avatar name={activePerson.name} src={activePerson.fotoProfil} size={48} />
             <strong>{activePerson.name}</strong>
             <span>Mulai percakapan pribadi</span>
           </div>
@@ -61,7 +61,7 @@ export function ChatDock({ people }: ChatDockProps) {
             ) : people.map((person) => (
               <button type="button" className={styles.chatContactRow} key={person.id} onClick={() => setActivePerson(person)}>
                 <span className={styles.chatAvatarWrap}>
-                  <Avatar name={person.name} size={38} />
+                  <Avatar name={person.name} src={person.fotoProfil} size={38} />
                   <i aria-hidden="true" />
                 </span>
                 <span className={styles.chatContactCopy}>

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Send } from "lucide-react";
+import { Avatar } from "@/components/ui/avatar";
 import { AVAILABILITY_LABELS, MAX_MESSAGE_LENGTH } from "@/modules/marketplace/constants";
 import { useRealtimeRefresh } from "@/lib/realtime/use-realtime";
 import { sendMessageAction, startConversationAction } from "@/modules/marketplace/chat-actions";
@@ -84,7 +85,7 @@ export function ConversationView({ conversation, backHref }: Props) {
           <Link href={backHref} className={base.backBtn} aria-label="Kembali">
             <ArrowLeft size={22} aria-hidden="true" />
           </Link>
-          <span className={styles.avatarLg} aria-hidden="true">{conversation.partnerName.charAt(0)}</span>
+          <Avatar name={conversation.partnerName} src={conversation.partnerPhoto} size={40} />
           <h1 className={styles.chatTitle}>{conversation.partnerName}</h1>
         </header>
 
@@ -109,7 +110,7 @@ export function ConversationView({ conversation, backHref }: Props) {
               <div key={message.id} style={{ display: "contents" }}>
                 {newDay && <div className={styles.dateDivider}>{formatLongDate(message.createdAt)}</div>}
                 <div className={styles.msgRow}>
-                  <span className={styles.avatarLg} aria-hidden="true">{message.senderName.charAt(0)}</span>
+                  <Avatar name={message.senderName} src={message.senderPhoto} size={40} />
                   <div className={styles.msgMain}>
                     <div className={styles.msgMeta}>
                       <span className={styles.msgName}>{message.isMine ? "Anda" : message.senderName}</span>

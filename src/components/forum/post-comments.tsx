@@ -470,7 +470,7 @@ export function PostComments({
     return (
       <div className={`${styles.comment} ${options.hasBranch ? styles.commentHasReplies : ""}`}>
         <Link href={`/profil/${comment.authorId}`} className={styles.commentAuthorLink} aria-label={`Lihat profil ${comment.authorName}`}>
-          <Avatar name={comment.authorName} size={26} />
+          <Avatar name={comment.authorName} src={comment.authorPhoto} size={26} />
         </Link>
         <div className={styles.commentBody}>
           <div className={styles.authorName}>
@@ -751,7 +751,7 @@ export function PostComments({
           <label className={styles.visuallyHidden} htmlFor={`comment-${postId}`}>Tulis komentar</label>
           <input ref={inputRef} id={`comment-${postId}`} value={text} onChange={(event) => { setText(event.target.value); setError(null); }} placeholder={activeParent ? "Tulis balasan...." : "Tulis Komentar...."} maxLength={500} disabled={isBusy} aria-invalid={Boolean(error)} />
           <button type="submit" className={styles.replySubmit} disabled={isBusy} aria-label="Kirim komentar">{isBusy ? <LoaderCircle className={styles.replySpinner} size={20} aria-hidden="true" /> : <Send size={20} aria-hidden="true" />}</button>
-          {suggestions.length > 0 && <div className={styles.mentionSuggestions}>{suggestions.map((candidate) => <button type="button" key={candidate.id} onClick={() => selectMention(candidate)}><Avatar name={candidate.name} size={24} /><span>{candidate.name}<small>@{candidate.username}</small></span></button>)}</div>}
+          {suggestions.length > 0 && <div className={styles.mentionSuggestions}>{suggestions.map((candidate) => <button type="button" key={candidate.id} onClick={() => selectMention(candidate)}><Avatar name={candidate.name} src={candidate.photo} size={24} /><span>{candidate.name}<small>@{candidate.username}</small></span></button>)}</div>}
         </form>
         {error && <p id={`comment-error-${postId}`} className={styles.commentError} role="alert">{error}</p>}
       </>}

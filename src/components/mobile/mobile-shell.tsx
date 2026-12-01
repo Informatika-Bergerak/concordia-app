@@ -6,6 +6,7 @@ import { TopBar } from "./top-bar";
 import { MenuContent } from "@/components/menu/menu-content";
 import { RightSidebar } from "./right-sidebar";
 import { ChatDock } from "./chat-dock";
+import { useXStickyNav } from "./x-sticky-sidebar";
 import type { Role, UserType } from "@/generated/prisma/enums";
 import type { FriendPerson } from "@/modules/friends/types";
 import styles from "./mobile-shell.module.css";
@@ -30,8 +31,15 @@ export function MobileShell({ user, people, children }: MobileShellProps) {
   const pathname = usePathname();
   const isProfileRoute = pathname === "/profil" || pathname.startsWith("/profil/");
   const isSearchRoute = pathname === "/search";
+  const showTopBar = !isProfileRoute && !isSearchRoute;
+  const stageRef = useRef<HTMLDivElement>(null);
+  const sidebarRef = useRef<HTMLElement>(null);
+  const rightSidebarRef = useRef<HTMLDivElement>(null);
   const drawerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
+
+  useXStickyNav(sidebarRef, stageRef, 16, showTopBar);
+  useXStickyNav(rightSidebarRef, stageRef, 16, showTopBar);
 
   const openDrawer = useCallback(() => {
     setDrawerOpen(true);
@@ -107,12 +115,18 @@ export function MobileShell({ user, people, children }: MobileShellProps) {
   }, [drawerOpen]);
 
   return (
-    <div className={styles.stage}>
-      {!isProfileRoute && !isSearchRoute && <TopBar userName={user.name} onMenuToggle={handleMenuToggle} />}
+    <div ref={stageRef} className={styles.stage}>
+      {showTopBar && (
+        <TopBar
+          userName={user.name}
+          userPhoto={user.fotoProfil}
+          onMenuToggle={handleMenuToggle}
+        />
+      )}
 
       <div className={styles.body}>
         {/* Desktop sidebar */}
-        <aside className={styles.sidebar} aria-label="Menu">
+        <aside ref={sidebarRef} className={styles.sidebar} aria-label="Menu">
           <MenuContent user={user} />
         </aside>
 
@@ -123,7 +137,7 @@ export function MobileShell({ user, people, children }: MobileShellProps) {
 
         <ChatDock people={people} />
 
-        <div className={styles.rightSidebar}>
+        <div ref={rightSidebarRef} className={styles.rightSidebar}>
           <RightSidebar people={people} />
         </div>
       </div>

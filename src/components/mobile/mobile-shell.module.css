@@ -3,6 +3,11 @@
   flex-direction: column;
   min-height: 100dvh;
   background: var(--surface-muted);
+  --sticky-top: 16px;
+}
+
+.stage:has(> header) {
+  --sticky-top: calc(66px + env(safe-area-inset-top, 0px));
 }
 
 .stage:has(.chatPage) {
@@ -145,20 +150,17 @@
   transform: translateX(0);
 }
 
-/* ── Desktop (≥1024) ── */
+/* ── Desktop (≥1024) — X-style 2-column ── */
 @media (min-width: 1024px) {
-  .stage {
-    display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
-    height: 100dvh;
-    overflow: hidden;
+  .stage:has(> header) {
+    --sticky-top: calc(58px + env(safe-area-inset-top, 0px));
   }
 
   .body {
     display: grid;
-    grid-template-columns: 280px minmax(0, 1fr);
-    gap: 20px;
-    width: min(calc(100% - 48px), 1760px);
+    grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+    width: min(calc(100% - 48px), var(--shell-max));
+    flex: 1 1 auto;
     min-height: 0;
     margin: 0 auto;
   }
@@ -167,48 +169,61 @@
     display: flex;
     flex-direction: column;
     min-width: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
+    align-self: start;
+    position: sticky;
+    top: var(--sticky-top);
+    border-right: 1px solid var(--line);
+    background: transparent;
   }
 
   .main {
     min-width: 0;
     min-height: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
   }
 
   .content {
     width: 100%;
-    max-width: 920px;
-    padding: 16px 0 32px;
+    max-width: none;
+    padding: 16px 20px 32px;
   }
 
-  @media (min-width: 1280px) {
-    .body {
-      grid-template-columns: 248px minmax(0, 1fr) 320px;
-      gap: 20px;
-    }
-
-    .rightSidebar {
-      position: sticky;
-      top: 0;
-      display: block;
-      align-self: start;
-      width: 100%;
-      height: calc(100dvh - 60px);
-      min-width: 0;
-      min-height: 0;
-      max-height: calc(100dvh - 60px);
-      overflow: hidden;
-      overscroll-behavior: none;
-    }
+  .content:has(.chatPage) {
+    height: 100%;
+    padding: 16px;
   }
 
   /* Hide drawer on desktop */
   .overlay,
   .drawer {
     display: none !important;
+  }
+
+  .chatDockButton,
+  .chatContacts,
+  .chatWindow {
+    right: max(24px, calc((100% - var(--shell-max)) / 2));
+  }
+}
+
+/* ── Wide desktop (≥1280) — X-style 3-column ── */
+@media (min-width: 1280px) {
+  .body {
+    grid-template-columns: var(--sidebar-width) minmax(0, 1fr) var(--right-sidebar-width);
+  }
+
+  .main {
+    border-right: 1px solid var(--line);
+  }
+
+  .rightSidebar {
+    display: block;
+    align-self: start;
+    position: sticky;
+    top: var(--sticky-top);
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    padding: 0 0 0 20px;
   }
 }
 
@@ -218,14 +233,17 @@
     max-width: var(--content-max);
     padding: 12px 16px 32px;
   }
+
+  .content:has(.chatPage) {
+    height: 100%;
+    padding: 16px;
+  }
 }
 
 /* ── Minimal scrollbar (tablet/desktop only) ── */
 @media (min-width: 768px) {
   :global(html),
   :global(body),
-  .sidebar,
-  .main,
   .drawer {
     scrollbar-width: thin;
     scrollbar-color: rgba(111, 104, 104, 0.48) transparent;
@@ -233,8 +251,6 @@
 
   :global(html)::-webkit-scrollbar,
   :global(body)::-webkit-scrollbar,
-  .sidebar::-webkit-scrollbar,
-  .main::-webkit-scrollbar,
   .drawer::-webkit-scrollbar {
     width: 6px;
     height: 6px;
@@ -242,16 +258,12 @@
 
   :global(html)::-webkit-scrollbar-track,
   :global(body)::-webkit-scrollbar-track,
-  .sidebar::-webkit-scrollbar-track,
-  .main::-webkit-scrollbar-track,
   .drawer::-webkit-scrollbar-track {
     background: transparent;
   }
 
   :global(html)::-webkit-scrollbar-thumb,
   :global(body)::-webkit-scrollbar-thumb,
-  .sidebar::-webkit-scrollbar-thumb,
-  .main::-webkit-scrollbar-thumb,
   .drawer::-webkit-scrollbar-thumb {
     background: rgba(111, 104, 104, 0.48);
     border-radius: 999px;
@@ -259,8 +271,6 @@
 
   :global(html)::-webkit-scrollbar-thumb:hover,
   :global(body)::-webkit-scrollbar-thumb:hover,
-  .sidebar::-webkit-scrollbar-thumb:hover,
-  .main::-webkit-scrollbar-thumb:hover,
   .drawer::-webkit-scrollbar-thumb:hover {
     background: rgba(78, 72, 72, 0.68);
   }

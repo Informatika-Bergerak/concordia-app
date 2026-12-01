@@ -4,12 +4,14 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Bell,
   ChevronDown,
   ChevronUp,
   AlertTriangle,
   CalendarDays,
   Heart,
-  MessageSquare,
+  Home,
+  MessageCircle,
   Plus,
   ShoppingCart,
   Users,
@@ -35,9 +37,11 @@ type MenuContentProps = {
 };
 
 const tiles = [
-  { href: "/beranda", label: "Threads", Icon: MessageSquare },
+  { href: "/beranda", label: "Home", Icon: Home },
   { href: "/teman", label: "Friends", Icon: Users },
   { href: "/grup", label: "Group", Icon: UsersRound },
+  { href: "/chat", label: "Chat", Icon: MessageCircle },
+  { href: "/notifikasi", label: "Notifikasi", Icon: Bell },
   { href: "/disukai", label: "Like", Icon: Heart },
   { href: "/event", label: "Event", Icon: CalendarDays },
   { href: "/marketplace", label: "Marketplace", Icon: ShoppingCart },
@@ -118,7 +122,7 @@ export function MenuContent({ user, onNavigate }: MenuContentProps) {
     <div className={styles.menuContent}>
       {/* Profile card */}
       <div className={styles.profileCard}>
-        <Avatar name={user.name} size={44} />
+        <Avatar name={user.name} src={user.fotoProfil} size={44} />
         <div className={styles.profileInfo}>
           <div className={styles.profileName}>{user.name}</div>
           <RoleBadge role={user.role} userType={user.userType} hideStudent={false} />
