@@ -3,31 +3,34 @@
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Bookmark, Clock, Filter, MessageCircle, Search } from "lucide-react";
+import { ArrowLeft, Bookmark, Clock, Filter, MessageCircle, Search, Tag } from "lucide-react";
 import { useRealtimeRefresh } from "@/lib/realtime/use-realtime";
 import { AVAILABILITY_LABELS } from "@/modules/marketplace/constants";
-import { setListingSavedAction } from "@/modules/marketplace/engagement-actions";
-import type { ConversationSummary, OfferActivity, SavedItem } from "@/modules/marketplace/engagement-types";
+import { clearRecentViewsAction, removeRecentViewAction, setListingSavedAction } from "@/modules/marketplace/engagement-actions";
+import type { ConversationSummary, OfferActivity, RecentItem, SavedItem } from "@/modules/marketplace/engagement-types";
 import { formatDate, formatRelative, formatRupiah } from "@/modules/marketplace/format";
+import { ConfirmDialog } from "./confirm-dialog";
 import { ListingPhoto } from "./listing-photo";
 import styles from "./marketplace.module.css";
 import extra from "./seller.module.css";
 
-type Tab = "activity" | "saved" | "messages";
+type Tab = "activity" | "saved" | "offers" | "messages";
 
 type Props = {
   offers: OfferActivity[];
   saved: SavedItem[];
+  recent: RecentItem[];
   conversations: ConversationSummary[];
 };
 
 const TABS: { id: Tab; label: string; icon: typeof Clock }[] = [
   { id: "activity", label: "Aktivitas Terbaru", icon: Clock },
   { id: "saved", label: "Tersimpan", icon: Bookmark },
+  { id: "offers", label: "Riwayat Tawaran", icon: Tag },
   { id: "messages", label: "Pesan", icon: MessageCircle },
 ];
 
-export function BuyMenu({ offers, saved, conversations }: Props) {
+export function BuyMenu({ offers, saved, recent, conversations }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   // Balasan penjual muncul langsung di tab Pesan beserta penanda belum dibaca.
@@ -37,6 +40,7 @@ export function BuyMenu({ offers, saved, conversations }: Props) {
   const [onlyAvailable, setOnlyAvailable] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
 
   const q = query.trim().toLowerCase();
   const unreadTotal = conversations.reduce((sum, item) => sum + item.unread, 0);
@@ -49,10 +53,33 @@ export function BuyMenu({ offers, saved, conversations }: Props) {
     () => saved.filter((item) => (q === "" || item.title.toLowerCase().includes(q)) && (!onlyAvailable || item.availability !== "SOLD")),
     [saved, q, onlyAvailable],
   );
+  const visibleRecent = useMemo(
+    () => recent.filter((item) => (q === "" || item.title.toLowerCase().includes(q)) && (!onlyAvailable || item.availability !== "SOLD")),
+    [recent, q, onlyAvailable],
+  );
   const visibleConversations = useMemo(
     () => conversations.filter((item) => (q === "" || item.listing.title.toLowerCase().includes(q) || item.partnerName.toLowerCase().includes(q)) && (!onlyAvailable || item.listing.availability !== "SOLD")),
     [conversations, q, onlyAvailable],
   );
+
+  function removeRecent(listingId: number) {
+    setError(null);
+    startTransition(async () => {
+      const result = await removeRecentViewAction({ listingId });
+      if (!result.ok) setError(result.error);
+      else router.refresh();
+    });
+  }
+
+  function clearRecent() {
+    setConfirmClear(false);
+    setError(null);
+    startTransition(async () => {
+      const result = await clearRecentViewsAction();
+      if (!result.ok) setError(result.error);
+      else router.refresh();
+    });
+  }
 
   function removeSaved(listingId: number) {
     setError(null);
@@ -64,8 +91,15 @@ export function BuyMenu({ offers, saved, conversations }: Props) {
   }
 
   const placeholder =
-    tab === "saved" ? "Telusuri tawaran yang Anda simpan" : tab === "messages" ? "Telusuri pesan Anda" : "Telusuri aktivitas Anda";
-  const heading = tab === "saved" ? "Tawaran Disimpan" : tab === "messages" ? "Pesan ke Penjual" : "Riwayat Tawaran";
+    tab === "saved"
+      ? "Telusuri tawaran yang Anda simpan"
+      : tab === "activity"
+        ? "Telusuri aktivitas Anda"
+        : tab === "messages"
+          ? "Telusuri pesan Anda"
+          : "Telusuri riwayat tawaran Anda";
+  const heading =
+    tab === "saved" ? "Tawaran Disimpan" : tab === "activity" ? "Terakhir Dilihat" : tab === "messages" ? "Pesan ke Penjual" : "Riwayat Tawaran";
 
   return (
     <div className={styles.page}>
@@ -114,9 +148,16 @@ export function BuyMenu({ offers, saved, conversations }: Props) {
           )}
           {error && <p className={styles.error} role="alert">{error}</p>}
 
-          <h2 className={styles.historyHeading}>{heading}</h2>
+          <div className={extra.headingRow}>
+            <h2 className={styles.historyHeading}>{heading}</h2>
+            {tab === "activity" && recent.length > 0 && (
+              <button type="button" className={styles.textBtn} onClick={() => setConfirmClear(true)} disabled={pending}>
+                Hapus semua riwayat
+              </button>
+            )}
+          </div>
 
-          {tab === "activity" &&
+          {tab === "offers" &&
             (visibleOffers.length === 0 ? (
               <p className={styles.empty}>Belum ada tawaran harga yang Anda ajukan. Telusuri marketplace untuk mulai.</p>
             ) : (
@@ -161,6 +202,32 @@ export function BuyMenu({ offers, saved, conversations }: Props) {
               </ul>
             ))}
 
+          {tab === "activity" &&
+            (visibleRecent.length === 0 ? (
+              <p className={styles.empty}>
+                {recent.length === 0 ? "Belum ada barang yang Anda lihat. Barang yang Anda buka akan muncul di sini." : "Tidak ada barang yang cocok."}
+              </p>
+            ) : (
+              <ul className={styles.historyList}>
+                {visibleRecent.map((item) => (
+                  <li key={item.id} className={extra.sellerItem}>
+                    <Link href={`/marketplace/${item.slug}`} className={extra.sellerItemMain}>
+                      <ListingPhoto src={item.photoUrl} alt={`Foto ${item.title}`} className={styles.historyThumb} />
+                      <div className={styles.historyBody}>
+                        <p className={styles.historyTitle}>{item.title}</p>
+                        <p className={styles.historyPrice}>{formatRupiah(item.price)}</p>
+                        <p className={styles.historyMeta}>Dilihat {formatRelative(item.viewedAt)}</p>
+                        <p className={styles.historyMeta}>{AVAILABILITY_LABELS[item.availability]}</p>
+                      </div>
+                    </Link>
+                    <button type="button" className={extra.removeBtn} onClick={() => removeRecent(item.id)} disabled={pending}>
+                      Hapus dari riwayat
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ))}
+
           {tab === "messages" &&
             (visibleConversations.length === 0 ? (
               <p className={styles.empty}>Belum ada percakapan dengan penjual. Buka sebuah tawaran lalu pilih Kirim Pesan.</p>
@@ -185,6 +252,15 @@ export function BuyMenu({ offers, saved, conversations }: Props) {
             ))}
         </div>
       </div>
+      {confirmClear && (
+        <ConfirmDialog
+          title="Hapus Semua Riwayat ?"
+          description="Seluruh riwayat barang yang pernah Anda lihat akan dihapus. Tindakan ini tidak dapat dibatalkan."
+          confirmLabel="Hapus Semua"
+          onCancel={() => setConfirmClear(false)}
+          onConfirm={clearRecent}
+        />
+      )}
     </div>
   );
 }

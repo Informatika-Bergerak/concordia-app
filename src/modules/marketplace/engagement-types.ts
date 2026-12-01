@@ -66,3 +66,14 @@ export type SavedItem = {
   availability: ListingSummary["availability"];
   savedAt: string;
 };
+
+/** Tawaran yang terakhir dilihat pengguna (Menu Beli > Dilihat). */
+export type RecentItem = {
+  id: number;
+  slug: string;
+  title: string;
+  price: number;
+  photoUrl: string | null;
+  availability: ListingSummary["availability"];
+  viewedAt: string;
+};

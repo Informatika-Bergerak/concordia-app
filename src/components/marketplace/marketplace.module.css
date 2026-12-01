@@ -922,7 +922,7 @@
   }
 
   .grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -989,11 +989,7 @@
   }
 }
 
-@media (min-width: 1200px) {
-  .grid {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-}
+/* Layar lebar tetap 3 kolom (bukan 4-5) agar kartu dan fotonya besar dan jelas. */
 
 /* ---------- Tambahan: chip kategori, muat lebih banyak, banner, komentar ---------- */
 

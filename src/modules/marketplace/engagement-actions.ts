@@ -6,7 +6,7 @@ import { prisma } from "@/lib/db";
 import { type ActionResult, collectFieldErrors, errorCode, INVALID_REQUEST, NOT_FOUND } from "./action-result";
 import { emitCommentEvent, emitListingSaved } from "./realtime";
 import { canDeleteComment, canViewListing, commentReplyBlockReason } from "./rules";
-import { addCommentSchema, deleteCommentSchema, setListingSavedSchema } from "./schemas";
+import { addCommentSchema, deleteCommentSchema, removeRecentViewSchema, setListingSavedSchema } from "./schemas";
 
 const listingGate = { id: true, slug: true, sellerId: true, isActive: true } as const;
 
@@ -110,5 +110,35 @@ export async function deleteCommentAction(input: unknown): Promise<ActionResult>
 
   revalidateEngagement(comment.listing.slug);
   emitCommentEvent(comment.listing);
+  return { ok: true };
+}
+
+// Riwayat dilihat bersifat pribadi: setiap pengguna hanya dapat menghapus miliknya sendiri.
+export async function removeRecentViewAction(input: unknown): Promise<ActionResult> {
+  const { user } = await requireRole(["USER", "MODERATOR"]);
+
+  const parsed = removeRecentViewSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: INVALID_REQUEST };
+
+  try {
+    await prisma.listingRecentView.deleteMany({ where: { userId: user.id, listingId: parsed.data.listingId } });
+  } catch (error) {
+    console.error("[marketplace] Gagal menghapus riwayat:", (error as Error).message);
+    return { ok: false, error: "Gagal menghapus riwayat, coba lagi" };
+  }
+  revalidatePath("/marketplace/beli");
+  return { ok: true };
+}
+
+export async function clearRecentViewsAction(): Promise<ActionResult> {
+  const { user } = await requireRole(["USER", "MODERATOR"]);
+
+  try {
+    await prisma.listingRecentView.deleteMany({ where: { userId: user.id } });
+  } catch (error) {
+    console.error("[marketplace] Gagal mengosongkan riwayat:", (error as Error).message);
+    return { ok: false, error: "Gagal menghapus riwayat, coba lagi" };
+  }
+  revalidatePath("/marketplace/beli");
   return { ok: true };
 }
