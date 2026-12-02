@@ -114,10 +114,13 @@ export async function getListingPage(slug: string, viewer: Viewer): Promise<List
   const row = await prisma.listing.findUnique({ where: { slug }, select: detailSelect });
   if (!row || !canViewListing(viewer, row)) return null;
 
-  const isOwner = row.sellerId === viewer.id;
+  const isAdmin = viewer.role === "ADMIN";
+  const isOwner = !isAdmin && row.sellerId === viewer.id;
   const [save, conversation, comments] = await Promise.all([
-    prisma.listingSave.findUnique({ where: { listingId_userId: { listingId: row.id, userId: viewer.id } }, select: { userId: true } }),
-    isOwner
+    isAdmin
+      ? null
+      : prisma.listingSave.findUnique({ where: { listingId_userId: { listingId: row.id, userId: viewer.id } }, select: { userId: true } }),
+    isAdmin || isOwner
       ? null
       : prisma.listingConversation.findUnique({
           where: { listingId_buyerId: { listingId: row.id, buyerId: viewer.id } },

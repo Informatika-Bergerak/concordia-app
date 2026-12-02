@@ -10,8 +10,8 @@ type Props = {
 };
 
 export default async function MarketplacePage({ searchParams }: Props) {
-  await requireRole(["USER", "MODERATOR"]);
+  const { user } = await requireRole(["USER", "MODERATOR", "ADMIN"]);
   const filters = parseListingFilters(await searchParams);
   const { items, hasMore } = await getListings(filters);
-  return <MarketplaceBrowser listings={items} filters={filters} hasMore={hasMore} />;
+  return <MarketplaceBrowser listings={items} filters={filters} hasMore={hasMore} viewerRole={user.role} />;
 }

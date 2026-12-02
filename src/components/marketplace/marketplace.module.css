@@ -144,6 +144,56 @@
   text-decoration: none;
 }
 
+.cardLink {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  color: inherit;
+  text-decoration: none;
+}
+
+.cardManage {
+  display: flex;
+  gap: 6px;
+  padding: 0 10px 10px;
+}
+
+.cardManageBtn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--mp-line);
+  border-radius: 6px;
+  background: var(--mp-surface);
+  color: var(--mp-ink);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cardManageBtn:hover:not(:disabled) {
+  background: var(--mp-field);
+}
+
+.cardManageDanger {
+  border-color: transparent;
+  background: #fbeaea;
+  color: var(--mp-red-dark);
+}
+
+.cardManageDanger:hover:not(:disabled) {
+  background: #f6d5d5;
+}
+
+.cardManageBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .cardMedia {
   position: relative;
 }
@@ -901,7 +951,7 @@
   }
 
   .filterPanel {
-    grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     align-items: end;
   }
 
@@ -991,15 +1041,31 @@
 
 /* Layar lebar tetap 3 kolom (bukan 4-5) agar kartu dan fotonya besar dan jelas. */
 
-/* ---------- Tambahan: chip kategori, muat lebih banyak, banner, komentar ---------- */
+/* ---------- Tambahan: tombol kelola, muat lebih banyak, banner, komentar ---------- */
 
-.chipRow {
-  display: flex;
+.manageSecondaryBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   gap: 8px;
-  margin: 12px 0 0;
-  padding: 0 0 4px;
-  overflow-x: auto;
-  scrollbar-width: thin;
+  flex: 1;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--mp-line);
+  border-radius: 8px;
+  background: var(--mp-surface);
+  color: var(--mp-ink);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.manageSecondaryBtn:hover:not(:disabled) {
+  background: var(--mp-field);
+}
+
+.manageSecondaryBtn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .chip {
@@ -1013,12 +1079,6 @@
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
-}
-
-.chipActive {
-  border-color: var(--mp-red);
-  background: var(--mp-red);
-  color: #fff;
 }
 
 .filterActions {

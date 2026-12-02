@@ -274,15 +274,16 @@ describe.skipIf(!URL)("Marketplace (database sungguhan)", () => {
   });
 
   describe("halaman tawaran dan aturan lihat", () => {
-    it("pembeli melihat tawaran aktif; nonaktif hanya terlihat penjual; admin tidak dapat melihat", async () => {
+    it("pembeli melihat tawaran aktif; nonaktif terlihat penjual dan admin; admin dapat melihat detail", async () => {
       const r = await createListing();
       expect((await queries.getListingPage(r.slug, users.buyer))?.isOwner).toBe(false);
       expect((await queries.getListingPage(r.slug, users.seller))?.isOwner).toBe(true);
-      expect(await queries.getListingPage(r.slug, users.admin)).toBeNull();
+      expect((await queries.getListingPage(r.slug, users.admin))?.isOwner).toBe(false);
 
       await prisma.listing.update({ where: { id: r.id }, data: { isActive: false } });
       expect(await queries.getListingPage(r.slug, users.buyer)).toBeNull();
       expect((await queries.getListingPage(r.slug, users.seller))?.isActive).toBe(false);
+      expect((await queries.getListingPage(r.slug, users.admin))?.isActive).toBe(false);
       expect(await queries.getListingPage("slug-tidak-ada-abc123", users.buyer)).toBeNull();
     });
 

@@ -3,15 +3,18 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Bookmark, MessageCircle, Pencil, Settings2, Share2, Tag } from "lucide-react";
+import { ArrowLeft, Bookmark, Eye, EyeOff, MessageCircle, Pencil, Settings2, Share2, Tag, Trash2 } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { useRealtimeRefresh } from "@/lib/realtime/use-realtime";
 import { topics } from "@/lib/realtime/topics";
+import { deleteListingAction, setListingActiveAction } from "@/modules/marketplace/actions";
 import { AVAILABILITY_LABELS, MAX_COMMENT_LENGTH } from "@/modules/marketplace/constants";
 import { addCommentAction, deleteCommentAction, setListingSavedAction } from "@/modules/marketplace/engagement-actions";
 import type { CommentItem } from "@/modules/marketplace/engagement-types";
 import { formatRelative, formatRupiah } from "@/modules/marketplace/format";
 import type { ListingDetail } from "@/modules/marketplace/types";
+import type { ViewerRole } from "@/modules/report/rules";
+import { ConfirmDialog } from "./confirm-dialog";
 import { MessageSheet } from "./message-sheet";
 import { OfferSheet } from "./offer-sheet";
 import { PhotoGallery } from "./photo-gallery";
@@ -26,13 +29,23 @@ type Props = {
   comments: CommentItem[];
   /** Percakapan yang sudah ada dengan penjual; bila ada, "Kirim Pesan" membukanya. */
   conversationId: number | null;
+  viewerRole?: ViewerRole;
 };
 
-export function ListingDetailView({ listing, isOwner, isActive, saved: initialSaved, comments, conversationId }: Props) {
+export function ListingDetailView({
+  listing,
+  isOwner,
+  isActive,
+  saved: initialSaved,
+  comments,
+  conversationId,
+  viewerRole = "USER",
+}: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [offerOpen, setOfferOpen] = useState(false);
   const [messageOpen, setMessageOpen] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   // Komentar baru dan perubahan harga/ketersediaan dari penjual tampil langsung bagi semua yang membuka tawaran ini.
   useRealtimeRefresh([topics.listing(listing.slug)], { types: ["listing.", "comment."] });
   const [saved, setSaved] = useState(initialSaved);
@@ -40,6 +53,7 @@ export function ListingDetailView({ listing, isOwner, isActive, saved: initialSa
   const [notice, setNotice] = useState<string | null>(null);
   const [commentError, setCommentError] = useState<string | null>(null);
 
+  const isAdmin = viewerRole === "ADMIN";
   const sold = listing.availability === "SOLD";
 
   async function handleShare() {
@@ -91,6 +105,33 @@ export function ListingDetailView({ listing, isOwner, isActive, saved: initialSa
     });
   }
 
+  function toggleVisibility() {
+    setNotice(null);
+    startTransition(async () => {
+      const result = await setListingActiveAction({ listingId: listing.id, isActive: !isActive });
+      if (!result.ok) {
+        setNotice(result.error);
+        return;
+      }
+      setNotice(result.isActive ? "Tawaran ditampilkan kembali." : "Tawaran disembunyikan.");
+      router.refresh();
+    });
+  }
+
+  function confirmDeleteListing() {
+    setConfirmDeleteOpen(false);
+    setNotice(null);
+    startTransition(async () => {
+      const result = await deleteListingAction({ listingId: listing.id });
+      if (!result.ok) {
+        setNotice(result.error);
+        return;
+      }
+      router.push("/marketplace");
+      router.refresh();
+    });
+  }
+
   return (
     <div className={styles.page}>
       <Link href="/marketplace" className={styles.backLink}>
@@ -100,6 +141,12 @@ export function ListingDetailView({ listing, isOwner, isActive, saved: initialSa
       {isOwner && !isActive && (
         <p className={styles.banner} role="status">
           Tawaran ini dinonaktifkan dan hanya terlihat oleh Anda. <Link href={`/marketplace/jual/${listing.slug}`} className={styles.linkBtn}>Aktifkan di Menu Jual</Link>
+        </p>
+      )}
+
+      {isAdmin && !isActive && (
+        <p className={styles.banner} role="status">
+          Tawaran ini sedang disembunyikan dan tidak tampil di daftar umum Marketplace.
         </p>
       )}
 
@@ -123,7 +170,17 @@ export function ListingDetailView({ listing, isOwner, isActive, saved: initialSa
           </section>
 
           <div className={styles.actions}>
-            {isOwner ? (
+            {isAdmin ? (
+              <>
+                <button type="button" className={styles.manageSecondaryBtn} onClick={toggleVisibility} disabled={pending} aria-pressed={!isActive}>
+                  {isActive ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+                  {isActive ? "Sembunyikan" : "Tampilkan"}
+                </button>
+                <button type="button" className={styles.primaryBtn} onClick={() => setConfirmDeleteOpen(true)} disabled={pending}>
+                  <Trash2 size={18} aria-hidden="true" /> Hapus Tawaran
+                </button>
+              </>
+            ) : isOwner ? (
               <>
                 <Link href={`/marketplace/jual/${listing.slug}`} className={styles.primaryBtn}>
                   <Settings2 size={18} aria-hidden="true" /> Kelola Tawaran
@@ -151,7 +208,7 @@ export function ListingDetailView({ listing, isOwner, isActive, saved: initialSa
             <button type="button" className={styles.squareBtn} onClick={handleShare} aria-label="Bagikan">
               <Share2 size={20} aria-hidden="true" />
             </button>
-            {!isOwner && (
+            {!isAdmin && !isOwner && (
               <button
                 type="button"
                 className={`${styles.squareBtn} ${saved ? extra.squareBtnActive : ""}`}
@@ -168,21 +225,25 @@ export function ListingDetailView({ listing, isOwner, isActive, saved: initialSa
 
           <section className={styles.block} aria-labelledby="diskusi">
             <h2 id="diskusi">Komentar dan Diskusi</h2>
-            <div className={styles.commentRow}>
-              <input
-                className={styles.input}
-                placeholder="Apa ini masih ada?"
-                value={commentText}
-                maxLength={MAX_COMMENT_LENGTH}
-                onChange={(event) => setCommentText(event.target.value)}
-                onKeyDown={(event) => { if (event.key === "Enter") submitComment(); }}
-                aria-label="Tulis komentar"
-              />
-              <button type="button" className={styles.smallPrimaryBtn} onClick={submitComment} disabled={pending || commentText.trim() === ""}>Kirim</button>
-            </div>
+            {!isAdmin && (
+              <div className={styles.commentRow}>
+                <input
+                  className={styles.input}
+                  placeholder="Apa ini masih ada?"
+                  value={commentText}
+                  maxLength={MAX_COMMENT_LENGTH}
+                  onChange={(event) => setCommentText(event.target.value)}
+                  onKeyDown={(event) => { if (event.key === "Enter") submitComment(); }}
+                  aria-label="Tulis komentar"
+                />
+                <button type="button" className={styles.smallPrimaryBtn} onClick={submitComment} disabled={pending || commentText.trim() === ""}>Kirim</button>
+              </div>
+            )}
             {commentError && <p className={styles.error} role="alert">{commentError}</p>}
             {comments.length === 0 ? (
-              <p className={styles.note}>Belum ada komentar. Tanyakan sesuatu kepada penjual.</p>
+              <p className={styles.note}>
+                {isAdmin ? "Belum ada komentar." : "Belum ada komentar. Tanyakan sesuatu kepada penjual."}
+              </p>
             ) : (
               <ul className={styles.commentList}>
                 {comments.map((comment) => (
@@ -243,17 +304,27 @@ export function ListingDetailView({ listing, isOwner, isActive, saved: initialSa
         </div>
       </div>
 
-      {messageOpen && (
+      {!isAdmin && messageOpen && (
         <MessageSheet
           target={{ listingId: listing.id, title: listing.title, price: listing.price, photoUrl: listing.photoUrl, sellerName: listing.seller.name }}
           onClose={() => setMessageOpen(false)}
         />
       )}
 
-      {offerOpen && (
+      {!isAdmin && offerOpen && (
         <OfferSheet
           target={{ listingId: listing.id, title: listing.title, price: listing.price, location: listing.location, photoUrl: listing.photoUrl }}
           onClose={() => setOfferOpen(false)}
+        />
+      )}
+
+      {isAdmin && confirmDeleteOpen && (
+        <ConfirmDialog
+          title="Hapus Tawaran?"
+          description={`Tawaran "${listing.title}" akan dihapus permanen beserta seluruh foto, komentar, dan percakapannya.`}
+          confirmLabel="Hapus"
+          onCancel={() => setConfirmDeleteOpen(false)}
+          onConfirm={confirmDeleteListing}
         />
       )}
     </div>
