@@ -6,7 +6,7 @@ import { deleteAsset } from "@/lib/cloudinary/upload";
 import { prisma } from "@/lib/db";
 import { type ActionResult, collectFieldErrors, errorCode, INVALID_REQUEST, NOT_FOUND } from "./action-result";
 import { emitListingEvent } from "./realtime";
-import { listingCreateBlockReason, listingManageBlockReason, listingModerateBlockReason } from "./rules";
+import { listingCreateBlockReason, listingManageBlockReason, listingModerateBlockReason, normalizeCategoryOther } from "./rules";
 import {
   createListingInputSchema,
   deleteListingSchema,
@@ -62,7 +62,7 @@ export async function createListingAction(
       fieldErrors: collectFieldErrors(parsed.error.issues),
     };
   }
-  const { photos, price, ...data } = parsed.data;
+  const { photos, price, categoryOther, ...data } = parsed.data;
   if (!photos.every(isTrustedPhoto)) {
     return { ok: false, error: INVALID_PHOTO, fieldErrors: { photo: INVALID_PHOTO } };
   }
@@ -75,6 +75,7 @@ export async function createListingAction(
         listing = await prisma.listing.create({
           data: {
             ...data,
+            categoryOther: normalizeCategoryOther(data.category, categoryOther),
             price: BigInt(price),
             slug: generateListingSlug(data.title),
             sellerId: user.id,
@@ -124,7 +125,7 @@ export async function updateListingAction(
       fieldErrors: collectFieldErrors(parsed.error.issues),
     };
   }
-  const { listingId, photos, price, ...data } = parsed.data;
+  const { listingId, photos, price, categoryOther, ...data } = parsed.data;
 
   const listing = await prisma.listing.findUnique({
     where: { id: listingId },
@@ -149,7 +150,7 @@ export async function updateListingAction(
     await prisma.$transaction(async (tx) => {
       await tx.listing.update({
         where: { id: listingId },
-        data: { ...data, price: BigInt(price) },
+        data: { ...data, categoryOther: normalizeCategoryOther(data.category, categoryOther), price: BigInt(price) },
       });
       if (!photos) return;
       if (removed.length > 0) {

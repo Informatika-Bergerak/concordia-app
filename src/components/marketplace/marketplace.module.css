@@ -18,7 +18,7 @@
   width: 100%;
   max-width: 1200px;
   margin: 0 auto;
-  padding: 12px 12px 112px;
+  padding: 12px 12px 200px;
   color: var(--mp-ink);
 }
 
@@ -220,6 +220,22 @@
   aspect-ratio: 1 / 1;
 }
 
+.cardOwn {
+  box-shadow: 0 0 0 2px var(--mp-red), var(--mp-shadow);
+}
+
+.ownBadge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--mp-red);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
 .badge {
   position: absolute;
   top: 8px;
@@ -262,10 +278,12 @@
   display: contents;
 }
 
+/* Tombol Chat global (mobile-shell) menempati pojok kanan bawah (bottom 20px, tinggi 46px, z-index 40);
+   tombol beli/jual ditaruh tepat di atasnya agar tidak saling menimpa. */
 .fabGroup {
   position: fixed;
-  right: 16px;
-  bottom: 20px;
+  right: 20px;
+  bottom: 78px;
   z-index: 20;
   display: grid;
   gap: 12px;
@@ -285,6 +303,13 @@
 .fab:focus-visible {
   outline: 2px solid #b80e0e;
   outline-offset: 3px;
+}
+
+/* Sejajar dengan tombol Chat pada tata letak desktop (aturan yang sama dengan .chatDockButton). */
+@media (min-width: 1024px) {
+  .fabGroup {
+    right: max(24px, calc((100% - var(--shell-max)) / 2));
+  }
 }
 
 /* ---------- Tombol & teks umum ---------- */
@@ -1366,8 +1391,8 @@
 
 .photoGrid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  gap: 10px;
   margin: 8px 0 0;
   padding: 0;
   list-style: none;
@@ -1403,12 +1428,25 @@
   background: linear-gradient(transparent, rgba(0, 0, 0, 0.6));
 }
 
+/* Di perangkat dengan kursor, tombol geser/hapus muncul saat kursor atau fokus di atas foto. */
+@media (hover: hover) {
+  .tileBar {
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+
+  .photoTile:hover .tileBar,
+  .photoTile:focus-within .tileBar {
+    opacity: 1;
+  }
+}
+
 .tileBtn {
   display: grid;
   place-items: center;
-  min-width: 28px;
-  height: 28px;
-  padding: 0 6px;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 4px;
   border: 0;
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.92);
@@ -1449,6 +1487,22 @@
   color: var(--mp-red);
 }
 
+.dropCell {
+  grid-column: 1 / -1;
+}
+
+.dropAddEmpty {
+  aspect-ratio: auto;
+  min-height: 112px;
+  padding: 12px;
+}
+
+.dropAddActive {
+  border-color: var(--mp-red);
+  background: #fbeaea;
+  color: var(--mp-red);
+}
+
 @media (min-width: 640px) {
   .overlayCenter {
     align-items: center;
@@ -1456,10 +1510,6 @@
 
   .overlayCenter .sheet {
     border-radius: 16px;
-  }
-
-  .photoGrid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 

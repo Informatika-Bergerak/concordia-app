@@ -14,11 +14,13 @@ type Props = {
 };
 
 export function ListingCard({ listing, onHide, onDelete, disabled }: Props) {
+  const cardClass = listing.isOwn ? `${styles.card} ${styles.cardOwn}` : styles.card;
   const content = (
     <>
       <div className={styles.cardMedia}>
         <ListingPhoto src={listing.photoUrl} alt={`Foto ${listing.title}`} className={styles.cardPhoto} />
         {listing.availability === "SOLD" && <span className={styles.badge}>{AVAILABILITY_LABELS.SOLD}</span>}
+        {listing.isOwn && <span className={styles.ownBadge}>Tawaran Anda</span>}
       </div>
       <div className={styles.cardBody}>
         <p className={styles.cardPrice}>{formatRupiah(listing.price)}</p>
@@ -30,14 +32,14 @@ export function ListingCard({ listing, onHide, onDelete, disabled }: Props) {
 
   if (!onHide && !onDelete) {
     return (
-      <Link href={`/marketplace/${listing.slug}`} className={styles.card}>
+      <Link href={`/marketplace/${listing.slug}`} className={cardClass}>
         {content}
       </Link>
     );
   }
 
   return (
-    <div className={styles.card}>
+    <div className={cardClass}>
       <Link href={`/marketplace/${listing.slug}`} className={styles.cardLink}>
         {content}
       </Link>

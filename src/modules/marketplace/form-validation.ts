@@ -1,4 +1,11 @@
-import { ALLOWED_PHOTO_TYPES, MAX_LISTING_PHOTOS, MAX_PHOTO_BYTES, MAX_PRICE } from "./constants";
+import {
+  ALLOWED_PHOTO_TYPES,
+  MAX_CATEGORY_OTHER_LENGTH,
+  MAX_LISTING_PHOTOS,
+  MAX_PHOTO_BYTES,
+  MAX_PRICE,
+  MIN_CATEGORY_OTHER_LENGTH,
+} from "./constants";
 import { parseDigits } from "./format";
 import type { ListingAvailability, ListingCategory, ListingCondition } from "./types";
 
@@ -6,6 +13,8 @@ export type ListingFormValues = {
   title: string;
   price: string;
   category: ListingCategory | "";
+  /** Teks kategori; hanya dipakai (dan wajib) bila kategori "Lainnya". */
+  categoryOther?: string;
   condition: ListingCondition | "";
   availability: ListingAvailability | "";
   description: string;
@@ -37,6 +46,11 @@ export function validateListingForm(
   else if (price > MAX_PRICE) errors.price = "Harga terlalu besar.";
 
   if (!values.category) errors.category = "Pilih kategori.";
+  if (values.category === "OTHER") {
+    const other = (values.categoryOther ?? "").trim();
+    if (other.length < MIN_CATEGORY_OTHER_LENGTH) errors.categoryOther = "Sebutkan kategori barang (minimal 2 karakter).";
+    else if (other.length > MAX_CATEGORY_OTHER_LENGTH) errors.categoryOther = `Kategori maksimal ${MAX_CATEGORY_OTHER_LENGTH} karakter.`;
+  }
   if (!values.condition) errors.condition = "Pilih kondisi barang.";
   if (!values.availability) errors.availability = "Pilih ketersediaan barang.";
 

@@ -1,4 +1,4 @@
-import { AVAILABILITY_LABELS, CATEGORY_LABELS, CONDITION_LABELS } from "./constants";
+import { AVAILABILITY_LABELS, categoryDisplayLabel, CONDITION_LABELS } from "./constants";
 import type { ChatMessage, CommentItem, CommentReply, ConversationSummary } from "./engagement-types";
 import type { SellerListing, SellerStats } from "./seller-types";
 import type {
@@ -20,6 +20,7 @@ export type ListingRow = {
   description: string;
   price: bigint | number;
   category: ListingCategory;
+  categoryOther?: string | null;
   condition: ListingCondition;
   availability: ListingAvailability;
   location: string;
@@ -27,6 +28,7 @@ export type ListingRow = {
   allowShipping: boolean;
   isActive: boolean;
   createdAt: Date;
+  sellerId?: number;
   seller: { name: string; jurusan: string | null; fotoProfil?: string | null };
   photos: { url: string }[];
 };
@@ -38,7 +40,8 @@ export function priceToNumber(price: bigint | number): number {
   return value;
 }
 
-export function toListingSummary(row: ListingRow): ListingSummary {
+/** `viewerId` (bila ada) dipakai menandai tawaran milik pengguna itu (`isOwn`). */
+export function toListingSummary(row: ListingRow, viewerId?: number): ListingSummary {
   return {
     id: row.id,
     slug: row.slug,
@@ -49,6 +52,8 @@ export function toListingSummary(row: ListingRow): ListingSummary {
     category: row.category,
     condition: row.condition,
     availability: row.availability,
+    ...(row.categoryOther ? { categoryOther: row.categoryOther } : {}),
+    ...(viewerId !== undefined && row.sellerId === viewerId ? { isOwn: true } : {}),
   };
 }
 
@@ -61,7 +66,7 @@ export function toListingDetail(row: ListingRow): ListingDetail {
     specs: [],
     details: [
       { label: "Kondisi", value: CONDITION_LABELS[row.condition] },
-      { label: "Kategori", value: CATEGORY_LABELS[row.category] },
+      { label: "Kategori", value: categoryDisplayLabel(row.category, row.categoryOther) },
       { label: "Ketersediaan", value: AVAILABILITY_LABELS[row.availability] },
     ],
     seller: {

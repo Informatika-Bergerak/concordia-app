@@ -50,6 +50,7 @@ const listingSelect = {
   description: true,
   price: true,
   category: true,
+  categoryOther: true,
   condition: true,
   availability: true,
   location: true,
@@ -73,7 +74,11 @@ function toRow(row: ListingQueryRow): ListingRow {
 
 // ── Beranda ──────────────────────────────────────────────────
 
-export async function getListings(filters: ListingFilters): Promise<{ items: ListingSummary[]; hasMore: boolean }> {
+/** `viewerId` menandai tawaran milik pengguna yang sedang melihat (`isOwn`) pada hasilnya. */
+export async function getListings(
+  filters: ListingFilters,
+  viewerId?: number,
+): Promise<{ items: ListingSummary[]; hasMore: boolean }> {
   const where: Prisma.ListingWhereInput = { isActive: true };
   if (filters.category) where.category = filters.category;
   if (filters.condition) where.condition = filters.condition;
@@ -94,7 +99,10 @@ export async function getListings(filters: ListingFilters): Promise<{ items: Lis
     take: filters.limit + 1,
     select: listingSelect,
   });
-  return { items: rows.slice(0, filters.limit).map((row) => toListingSummary(toRow(row))), hasMore: rows.length > filters.limit };
+  return {
+    items: rows.slice(0, filters.limit).map((row) => toListingSummary(toRow(row), viewerId)),
+    hasMore: rows.length > filters.limit,
+  };
 }
 
 // ── Halaman tawaran ──────────────────────────────────────────

@@ -1,10 +1,17 @@
 import type { ViewerRole } from "../report/rules";
+import type { ListingCategory } from "./types";
 
 // Aturan murni (tanpa akses database) untuk Marketplace, supaya mudah diuji.
 
 /** Marketplace dipakai mahasiswa, dosen, dan moderator untuk berjual beli; admin hanya mengelola. */
 export function canUseMarketplace(role: ViewerRole): boolean {
   return role !== "ADMIN";
+}
+
+/** Teks kategori hanya disimpan untuk kategori "Lainnya"; kategori lain selalu null. */
+export function normalizeCategoryOther(category: ListingCategory, other?: string | null): string | null {
+  if (category !== "OTHER") return null;
+  return other?.trim() || null;
 }
 
 /** Semua peran (termasuk admin) dapat membuka halaman Marketplace. */

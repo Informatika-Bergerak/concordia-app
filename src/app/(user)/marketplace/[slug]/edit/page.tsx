@@ -28,6 +28,7 @@ export default async function EditListingPage({ params }: Props) {
         title: listing.title,
         price: String(listing.price),
         category: listing.category,
+        categoryOther: listing.categoryOther ?? "",
         condition: listing.condition,
         availability: listing.availability,
         description: listing.description,
