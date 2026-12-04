@@ -865,11 +865,13 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 46px;
-  padding: 0 14px;
+  min-height: 44px;
+  padding: 0 12px;
   border: 1px solid var(--mp-line);
   border-radius: 8px;
-  background: #e9e7ec;
+  background: #f1eff3;
+  color: var(--mp-ink);
+  font-size: 0.8125rem;
   font-weight: 700;
   text-align: left;
   cursor: pointer;
@@ -993,11 +995,13 @@
 
 @media (min-width: 960px) {
   .page {
-    padding: 24px 32px 48px;
+    max-width: 760px;
+    padding: 24px 28px 48px;
   }
 
   .grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
   }
 }
 
@@ -1021,7 +1025,7 @@
 @media (min-width: 960px) {
   .detail {
     grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-    gap: 32px;
+    gap: 24px;
     align-items: start;
   }
 
@@ -1042,12 +1046,12 @@
   }
 
   .buyLayout {
-    grid-template-columns: 260px minmax(0, 1fr);
+    grid-template-columns: 220px minmax(0, 1fr);
     grid-template-areas:
       "head head"
       "tabs content";
-    gap: 16px 28px;
-    padding: 20px 24px;
+    gap: 14px 18px;
+    padding: 18px 20px;
   }
 
   .buyHead {
