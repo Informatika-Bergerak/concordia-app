@@ -153,26 +153,33 @@
 }
 
 .cardManage {
-  display: flex;
-  gap: 6px;
-  padding: 0 10px 10px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px;
+  padding: 0 8px 8px;
 }
 
-.cardManageBtn {
-  flex: 1;
+.page .cardManageBtn {
+  min-width: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  min-height: 30px;
-  padding: 0 8px;
+  gap: 3px;
+  min-height: 32px;
+  padding: 0 5px;
   border: 1px solid var(--mp-line);
   border-radius: 6px;
   background: var(--mp-surface);
   color: var(--mp-ink);
-  font-size: 0.75rem;
+  font-size: 0.6875rem;
   font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
   cursor: pointer;
+}
+
+.cardManageBtn svg {
+  flex: none;
 }
 
 .cardManageBtn:hover:not(:disabled) {
@@ -192,6 +199,12 @@
 .cardManageBtn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+@media (max-width: 767px) {
+  .cardManage {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .cardMedia {
@@ -486,6 +499,11 @@
 .detail {
   display: grid;
   gap: 16px;
+  min-width: 0;
+}
+
+.detailMedia {
+  min-width: 0;
 }
 
 .detailPhoto {
@@ -543,11 +561,32 @@
 
 .actions {
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
 }
 
 .actions .primaryBtn {
-  flex: 1;
+  flex: 1 1 110px;
+  min-width: 0;
+  gap: 4px;
+  padding-inline: 6px;
+  font-size: 0.75rem;
+}
+
+.actions .manageSecondaryBtn {
+  flex: 1 1 110px;
+  min-width: 0;
+  gap: 4px;
+  min-height: 40px;
+  padding-inline: 6px;
+  font-size: 0.75rem;
+}
+
+.actions .squareBtn {
+  flex: 0 0 36px;
+  width: 36px;
+  min-height: 40px;
 }
 
 .commentRow {
@@ -995,8 +1034,8 @@
 
 @media (min-width: 960px) {
   .page {
-    max-width: 760px;
-    padding: 24px 28px 48px;
+    max-width: 680px;
+    padding: 20px 20px 40px;
   }
 
   .grid {
@@ -1024,8 +1063,8 @@
 
 @media (min-width: 960px) {
   .detail {
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-    gap: 24px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.95fr);
+    gap: 18px;
     align-items: start;
   }
 
@@ -1519,12 +1558,12 @@
 
 @media (min-width: 960px) {
   .detail {
-    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.95fr);
   }
 
   .gStage {
     aspect-ratio: auto;
-    height: min(74vh, 640px);
+    height: min(64vh, 560px);
   }
 }
 

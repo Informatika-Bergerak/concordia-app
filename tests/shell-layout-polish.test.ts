@@ -35,6 +35,58 @@ describe("Security upgrade and UI polish validation", () => {
     expect(shellCss).toContain("right: max(24px, calc((100% - var(--shell-max)) / 2));");
   });
 
+  it("mobile navigation keeps all five main tabs visible", () => {
+    const topBarCss = readFileSync(
+      resolve(process.cwd(), "src/components/mobile/top-bar.module.css"),
+      "utf8",
+    );
+    expect(topBarCss).toMatch(/\.tabs\s*\{[^}]*grid-template-columns:\s*repeat\(5,\s*minmax\(0,\s*1fr\)\)/);
+    expect(topBarCss).not.toContain("tabletOnlyTab");
+  });
+
+  it("admin shell grids mobile navigation and scrolls the tablet nav when needed", () => {
+    const appCss = readFileSync(resolve(process.cwd(), "src/styles/app.css"), "utf8");
+    expect(appCss).toMatch(/@media\s*\(max-width:\s*640px\)\s*\{[\s\S]*?\.topbar\s*\{[^}]*flex-direction:\s*column/);
+    expect(appCss).toMatch(/@media\s*\(max-width:\s*640px\)\s*\{[\s\S]*?\.nav\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fit,\s*minmax\(116px,\s*1fr\)\)/);
+    expect(appCss).toMatch(/\.nav a\s*\{[^}]*white-space:\s*nowrap/);
+    expect(appCss).toMatch(/@media\s*\(min-width:\s*641px\)\s*and\s*\(max-width:\s*1023px\)\s*\{[\s\S]*?\.nav\s*\{[^}]*flex:\s*0 0 100%[^}]*overflow-x:\s*auto/);
+  });
+
+  it("admin report filters have separated labels and wrap status chips cleanly on mobile", () => {
+    const reportCss = readFileSync(
+      resolve(process.cwd(), "src/components/report/report.module.css"),
+      "utf8",
+    );
+    expect(reportCss).toMatch(/@media\s*\(max-width:\s*640px\)\s*\{[\s\S]*?\.adminToolbar\s*\{[^}]*align-items:\s*stretch/);
+    expect(reportCss).toMatch(/\.toolbarLabel\s*\{[^}]*flex:\s*0 0 100%/);
+    expect(reportCss).toMatch(/\.chip\s*\{[^}]*white-space:\s*nowrap/);
+    expect(reportCss).toMatch(/@media\s*\(max-width:\s*640px\)\s*\{[\s\S]*?\.statGrid\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
+    expect(reportCss).toMatch(/@media\s*\(min-width:\s*641px\)\s*and\s*\(max-width:\s*1023px\)\s*\{[^}]*\.statGrid\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
+    expect(reportCss).not.toMatch(/\.statAlert\s*\{[^}]*grid-column:/);
+    expect(reportCss).not.toMatch(/\.stat:nth-child\(3\):not\(\.statAlert\)/);
+  });
+
+  it("marketplace hide confirmation stays opaque outside the page color scope", () => {
+    const sellerCss = readFileSync(
+      resolve(process.cwd(), "src/components/marketplace/seller.module.css"),
+      "utf8",
+    );
+    expect(sellerCss).toContain("background: var(--mp-surface, #fff);");
+    expect(sellerCss).toContain("background: var(--mp-field, #d9d7dc);");
+  });
+
+  it("marketplace management buttons fit narrow listing cards", () => {
+    const marketplaceCss = readFileSync(
+      resolve(process.cwd(), "src/components/marketplace/marketplace.module.css"),
+      "utf8",
+    );
+    expect(marketplaceCss).toMatch(/\.cardManage\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+auto/);
+    expect(marketplaceCss).toMatch(/\.page \.cardManageBtn\s*\{[^}]*font-size:\s*0\.6875rem/);
+    expect(marketplaceCss).toMatch(/@media\s*\(max-width:\s*767px\)\s*\{[^}]*\.cardManage\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/);
+    expect(marketplaceCss).toMatch(/\.actions\s*\{[^}]*flex-wrap:\s*wrap/);
+    expect(marketplaceCss).toMatch(/\.actions \.primaryBtn\s*\{[^}]*flex:\s*1 1 110px/);
+  });
+
   it("desktop layout uses single page scrolling with sticky sidebars and no column overflow-y", () => {
     const shellCss = readFileSync(
       resolve(process.cwd(), "src/components/mobile/mobile-shell.module.css"),

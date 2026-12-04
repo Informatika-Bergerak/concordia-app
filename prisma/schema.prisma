@@ -58,6 +58,7 @@ enum ReportStatus {
   REJECTED
   IN_PROGRESS
   RESOLVED
+  CLOSED
 }
 
 enum ReportVisibility {

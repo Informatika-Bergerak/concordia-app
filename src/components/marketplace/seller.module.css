@@ -515,10 +515,11 @@
 .dialog {
   width: 100%;
   max-width: 340px;
-  padding: 18px;
+  padding: 20px;
   border: 1px solid rgba(255, 255, 255, 0.7);
   border-radius: 14px;
-  background: var(--mp-surface);
+  background: var(--mp-surface, #fff);
+  color: var(--mp-ink, #1d1a22);
   box-shadow: 0 16px 40px rgba(46, 4, 4, 0.28);
 }
 
@@ -529,8 +530,9 @@
 
 .dialog p {
   margin: 4px 0 0;
-  font-size: 0.75rem;
-  color: var(--mp-muted);
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--mp-muted, #6c6872);
 }
 
 .dialogActions {
@@ -551,7 +553,7 @@
 }
 
 .ghostBtn {
-  background: var(--mp-field);
+  background: var(--mp-field, #d9d7dc);
   color: #111;
 }
 

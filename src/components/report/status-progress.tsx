@@ -3,10 +3,9 @@ import { STATUS_FLOW, STATUS_LABELS } from "@/modules/report/constants";
 import type { ReportStatus } from "@/modules/report/types";
 import styles from "./report.module.css";
 
-// Indikator tahap penanganan: Belum Terverifikasi, Terverifikasi, Diproses, Selesai.
-// Laporan yang ditolak tidak mengikuti alur ini, jadi indikatornya disembunyikan.
+// Status ditolak dan ditutup tidak mengikuti alur penanganan progres.
 export function StatusProgress({ status }: { status: ReportStatus }) {
-  if (status === "REJECTED") return null;
+  if (status === "REJECTED" || status === "CLOSED") return null;
   const current = STATUS_FLOW.indexOf(status);
 
   return (

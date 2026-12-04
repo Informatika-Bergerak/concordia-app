@@ -76,17 +76,15 @@ export function canViewReport(
 }
 
 /**
- * Perpindahan status yang diizinkan, dari tahap verifikasi sampai penanganan selesai:
- * Belum Terverifikasi -> Terverifikasi -> Diproses -> Selesai.
- * Disertakan jalur koreksi bagi admin: membatalkan Diproses, membuka kembali laporan Selesai,
- * dan meninjau ulang laporan yang ditolak.
+ * Perpindahan status yang dapat dipilih admin. Selesai dan Ditutup adalah status akhir.
  */
 const NEXT_STATUSES: Record<ReportStatus, ReportStatus[]> = {
   UNVERIFIED: ["VERIFIED", "REJECTED"],
-  VERIFIED: ["IN_PROGRESS", "RESOLVED", "REJECTED"],
-  IN_PROGRESS: ["RESOLVED", "VERIFIED"],
-  RESOLVED: ["IN_PROGRESS"],
-  REJECTED: ["UNVERIFIED"],
+  VERIFIED: ["IN_PROGRESS", "REJECTED"],
+  IN_PROGRESS: ["RESOLVED", "CLOSED"],
+  RESOLVED: [],
+  REJECTED: ["CLOSED"],
+  CLOSED: [],
 };
 
 /** Status yang dapat dipilih admin sebagai langkah berikutnya dari status saat ini. */
@@ -120,6 +118,7 @@ export function supportBlockReason(
   if (report.visibility === "PRIVATE") return "Laporan Private tidak dapat didukung";
   if (report.status === "REJECTED") return "Laporan yang ditolak tidak dapat didukung";
   if (report.status === "RESOLVED") return "Laporan yang sudah selesai tidak dapat didukung";
+  if (report.status === "CLOSED") return "Laporan yang sudah ditutup tidak dapat didukung";
   return null;
 }
 
@@ -135,7 +134,7 @@ export function editBlockReason(
   if (role === "ADMIN") return "Admin tidak mengubah laporan";
   if (!report.isOwn) return "Hanya pelapor yang dapat mengubah laporan";
   if (report.status === "REJECTED") return "Laporan yang ditolak tidak dapat diubah";
-  if (report.status !== "UNVERIFIED") return "Laporan yang sudah terverifikasi atau diproses tidak dapat diubah";
+  if (report.status !== "UNVERIFIED") return "Laporan yang sudah diverifikasi, diproses, atau ditutup tidak dapat diubah";
   return null;
 }
 

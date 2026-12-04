@@ -88,12 +88,8 @@
 
 .tabs {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   padding: 4px 0 6px;
-}
-
-.tabletOnlyTab {
-  display: none;
 }
 
 .tab,
@@ -149,10 +145,6 @@
     border-radius: 3px 3px 0 0;
     background: var(--brand-primary);
     content: "";
-  }
-
-  .tabletOnlyTab {
-    display: flex;
   }
 }
 

@@ -16,11 +16,11 @@ import { Avatar } from "@/components/ui/avatar";
 import styles from "./top-bar.module.css";
 
 const tabs = [
-  { href: "/beranda", label: "Home", Icon: Home, tabletDesktopOnly: false },
-  { href: "/grup", label: "Grup", Icon: UsersRound, tabletDesktopOnly: true },
-  { href: "/chat", label: "Chat", Icon: MessageCircle, tabletDesktopOnly: false },
-  { href: "/event", label: "Event", Icon: CalendarDays, tabletDesktopOnly: false },
-  { href: "/marketplace", label: "Marketplace", Icon: ShoppingCart, tabletDesktopOnly: false },
+  { href: "/beranda", label: "Home", Icon: Home },
+  { href: "/grup", label: "Grup", Icon: UsersRound },
+  { href: "/chat", label: "Chat", Icon: MessageCircle },
+  { href: "/event", label: "Event", Icon: CalendarDays },
+  { href: "/marketplace", label: "Marketplace", Icon: ShoppingCart },
 ] as const;
 
 type TopBarProps = {
@@ -88,7 +88,7 @@ export function TopBar({ userName, userPhoto, onMenuToggle }: TopBarProps) {
 
       {/* Mobile & tablet bottom tabs */}
       <nav className={styles.tabs} aria-label="Navigasi utama">
-        {tabs.map(({ href, label, Icon, tabletDesktopOnly }) => {
+        {tabs.map(({ href, label, Icon }) => {
           const active = pathname === href || pathname.startsWith(href + "/");
           return (
             <Link
@@ -96,7 +96,7 @@ export function TopBar({ userName, userPhoto, onMenuToggle }: TopBarProps) {
               href={href}
               aria-label={label}
               aria-current={active ? "page" : undefined}
-              className={`${active ? styles.tabActive : styles.tab} ${tabletDesktopOnly ? styles.tabletOnlyTab : ""}`}
+              className={active ? styles.tabActive : styles.tab}
             >
               <Icon size={24} />
             </Link>
