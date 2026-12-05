@@ -13,9 +13,11 @@ import {
 import {
   canUseMarketplace,
   canViewListing,
+  canViewMarketplace,
   isPubliclyListed,
   listingCreateBlockReason,
   listingManageBlockReason,
+  listingModerateBlockReason,
 } from "../src/modules/marketplace/rules";
 import {
   createListingInputSchema,
@@ -300,24 +302,35 @@ describe("aturan akses Marketplace", () => {
   const seller = { id: 7, role: "USER" as const };
   const listing = { sellerId: 7, isActive: true };
 
-  it("admin tidak memakai Marketplace; mahasiswa, dosen, dan moderator boleh", () => {
+  it("admin tidak memakai Marketplace untuk jual/beli, tetapi boleh membuka Marketplace; mahasiswa, dosen, dan moderator boleh semua", () => {
     expect(canUseMarketplace("USER")).toBe(true);
     expect(canUseMarketplace("MODERATOR")).toBe(true);
     expect(canUseMarketplace("ADMIN")).toBe(false);
+    expect(canViewMarketplace("USER")).toBe(true);
+    expect(canViewMarketplace("MODERATOR")).toBe(true);
+    expect(canViewMarketplace("ADMIN")).toBe(true);
     expect(listingCreateBlockReason("USER")).toBeNull();
     expect(listingCreateBlockReason("MODERATOR")).toBeNull();
     expect(listingCreateBlockReason("ADMIN")).not.toBeNull();
   });
 
-  it("hanya penjual yang boleh mengelola tawarannya", () => {
+  it("hanya penjual yang boleh mengubah tawarannya", () => {
     expect(listingManageBlockReason(seller, listing)).toBeNull();
     expect(listingManageBlockReason({ id: 7, role: "MODERATOR" }, listing)).toBeNull();
     expect(listingManageBlockReason({ id: 8, role: "USER" }, listing)).not.toBeNull();
     expect(listingManageBlockReason({ id: 8, role: "MODERATOR" }, listing)).not.toBeNull();
   });
 
-  it("admin tidak boleh mengelola tawaran, bahkan bila id-nya sama dengan penjual", () => {
+  it("admin tidak boleh mengubah tawaran, bahkan bila id-nya sama dengan penjual", () => {
     expect(listingManageBlockReason({ id: 7, role: "ADMIN" }, listing)).not.toBeNull();
+  });
+
+  it("admin dan penjual boleh menyembunyikan atau menghapus tawaran; pengguna lain tidak", () => {
+    expect(listingModerateBlockReason({ id: 1, role: "ADMIN" }, listing)).toBeNull();
+    expect(listingModerateBlockReason(seller, listing)).toBeNull();
+    expect(listingModerateBlockReason({ id: 7, role: "MODERATOR" }, listing)).toBeNull();
+    expect(listingModerateBlockReason({ id: 8, role: "USER" }, listing)).not.toBeNull();
+    expect(listingModerateBlockReason({ id: 8, role: "MODERATOR" }, listing)).not.toBeNull();
   });
 
   it("tawaran aktif terlihat semua pengguna Marketplace", () => {
@@ -325,15 +338,16 @@ describe("aturan akses Marketplace", () => {
     expect(canViewListing({ id: 9, role: "MODERATOR" }, listing)).toBe(true);
   });
 
-  it("tawaran nonaktif hanya terlihat penjualnya", () => {
+  it("tawaran nonaktif terlihat penjualnya dan admin", () => {
     const inactive = { sellerId: 7, isActive: false };
     expect(canViewListing(seller, inactive)).toBe(true);
     expect(canViewListing({ id: 8, role: "USER" }, inactive)).toBe(false);
     expect(canViewListing({ id: 9, role: "MODERATOR" }, inactive)).toBe(false);
+    expect(canViewListing({ id: 1, role: "ADMIN" }, inactive)).toBe(true);
   });
 
-  it("admin tidak dapat membuka halaman tawaran", () => {
-    expect(canViewListing({ id: 1, role: "ADMIN" }, listing)).toBe(false);
+  it("admin dapat membuka halaman detail tawaran aktif", () => {
+    expect(canViewListing({ id: 1, role: "ADMIN" }, listing)).toBe(true);
   });
 
   it("hanya tawaran aktif yang tampil di daftar umum", () => {

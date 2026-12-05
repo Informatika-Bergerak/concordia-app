@@ -1,4 +1,4 @@
-import { canViewListing, canUseMarketplace } from "@/modules/marketplace/rules";
+import { canViewListing, canViewMarketplace } from "@/modules/marketplace/rules";
 import { canViewReport, type ViewerRole } from "@/modules/report/rules";
 import { MAX_TOPICS, parseTopic, topics } from "./topics";
 
@@ -24,7 +24,7 @@ export async function authorizeTopics(viewer: Viewer, requested: readonly string
 
     switch (topic.kind) {
       case "marketplace":
-        if (canUseMarketplace(viewer.role)) allowed.add(raw);
+        if (canViewMarketplace(viewer.role)) allowed.add(raw);
         break;
       case "reports":
         allowed.add(raw);

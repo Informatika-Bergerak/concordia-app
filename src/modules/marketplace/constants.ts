@@ -12,6 +12,17 @@ export const CATEGORY_LABELS: Record<ListingCategory, string> = {
   OTHER: "Lainnya",
 };
 
+/** Batas teks kategori yang diisi penjual saat memilih "Lainnya". */
+export const MIN_CATEGORY_OTHER_LENGTH = 2;
+export const MAX_CATEGORY_OTHER_LENGTH = 60;
+
+/** Nama kategori untuk ditampilkan; "Lainnya" memuat teks yang diisi penjual bila ada. */
+export function categoryDisplayLabel(category: ListingCategory, other?: string | null): string {
+  const label = CATEGORY_LABELS[category];
+  const text = category === "OTHER" ? other?.trim() : "";
+  return text ? `${label}: ${text}` : label;
+}
+
 export const CONDITION_LABELS: Record<ListingCondition, string> = {
   NEW: "Baru",
   USED: "Bekas",

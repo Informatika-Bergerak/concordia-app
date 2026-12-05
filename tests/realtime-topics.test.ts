@@ -55,20 +55,20 @@ describe("authorizeTopics", () => {
     expect(await authorizeTopics(admin, ["reports:admin"], lookups())).toContain("reports:admin");
   });
 
-  it("Marketplace tidak untuk admin; daftar laporan untuk semua peran", async () => {
-    expect(await authorizeTopics(admin, ["marketplace"], lookups())).not.toContain("marketplace");
-    expect(await authorizeTopics(buyer, ["marketplace"], lookups())).toContain("marketplace");
+  it("Marketplace dan daftar laporan terbuka untuk semua peran", async () => {
     for (const v of [buyer, admin, { id: 2, role: "MODERATOR" as const }]) {
+      expect(await authorizeTopics(v, ["marketplace"], lookups())).toContain("marketplace");
       expect(await authorizeTopics(v, ["reports"], lookups())).toContain("reports");
     }
   });
 
-  it("tawaran nonaktif hanya untuk penjualnya; yang tidak ada ditolak tanpa pesan", async () => {
+  it("tawaran nonaktif hanya untuk penjualnya dan admin; yang tidak ada ditolak tanpa pesan", async () => {
     expect(await authorizeTopics(buyer, ["listing:aktif-aaa111"], lookups())).toContain("listing:aktif-aaa111");
     expect(await authorizeTopics(buyer, ["listing:mati-bbb222"], lookups())).not.toContain("listing:mati-bbb222");
     expect(await authorizeTopics(seller, ["listing:mati-bbb222"], lookups())).toContain("listing:mati-bbb222");
     expect(await authorizeTopics(buyer, ["listing:tidak-ada-ccc333"], lookups())).toEqual([topics.user(5)]);
-    expect(await authorizeTopics(admin, ["listing:aktif-aaa111"], lookups())).not.toContain("listing:aktif-aaa111");
+    expect(await authorizeTopics(admin, ["listing:aktif-aaa111"], lookups())).toContain("listing:aktif-aaa111");
+    expect(await authorizeTopics(admin, ["listing:mati-bbb222"], lookups())).toContain("listing:mati-bbb222");
   });
 
   it("laporan Private hanya untuk pelapor dan admin", async () => {

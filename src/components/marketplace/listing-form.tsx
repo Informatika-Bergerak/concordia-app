@@ -7,7 +7,14 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, ChevronLeft, ChevronRight, ImagePlus, X } from "lucide-react";
 import { uploadFile, type UploadResult } from "@/lib/uploads/client";
 import { createListingAction, updateListingAction } from "@/modules/marketplace/actions";
-import { AVAILABILITY_OPTIONS, CATEGORY_OPTIONS, CONDITION_OPTIONS, MAX_LISTING_PHOTOS } from "@/modules/marketplace/constants";
+import {
+  ALLOWED_PHOTO_TYPES,
+  AVAILABILITY_OPTIONS,
+  CATEGORY_OPTIONS,
+  CONDITION_OPTIONS,
+  MAX_CATEGORY_OTHER_LENGTH,
+  MAX_LISTING_PHOTOS,
+} from "@/modules/marketplace/constants";
 import { validateListingForm, type ListingFormErrors, type ListingFormValues } from "@/modules/marketplace/form-validation";
 import { parseDigits } from "@/modules/marketplace/format";
 import type { EditablePhoto } from "@/modules/marketplace/queries";
@@ -17,6 +24,7 @@ const EMPTY_VALUES: ListingFormValues = {
   title: "",
   price: "",
   category: "",
+  categoryOther: "",
   condition: "",
   availability: "",
   description: "",
@@ -53,6 +61,7 @@ export function ListingForm({ mode, listingId, cancelHref = "/marketplace/jual",
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
   const router = useRouter();
 
   const isEdit = mode === "edit";
@@ -64,7 +73,7 @@ export function ListingForm({ mode, listingId, cancelHref = "/marketplace/jual",
     return () => urls.forEach((url) => URL.revokeObjectURL(url));
   }, []);
 
-  function addFiles(list: FileList | null) {
+  function addFiles(list: ArrayLike<File> | null) {
     if (!list || list.length === 0) return;
     const room = MAX_LISTING_PHOTOS - items.length;
     const chosen = Array.from(list);
@@ -80,6 +89,16 @@ export function ListingForm({ mode, listingId, cancelHref = "/marketplace/jual",
       }),
     ]);
     setSubmitError(null);
+  }
+
+  // Seret-dan-lepas ke area unggah: hanya gambar yang diterima; berkas lain ditolak dengan pesan galat foto.
+  function handleDrop(event: React.DragEvent<HTMLLabelElement>) {
+    event.preventDefault();
+    setDragging(false);
+    const dropped = Array.from(event.dataTransfer.files);
+    const images = dropped.filter((file) => ALLOWED_PHOTO_TYPES.includes(file.type));
+    addFiles(images);
+    if (images.length < dropped.length) setErrors((prev) => ({ ...prev, photo: "Format gambar harus JPG, PNG, atau WebP." }));
   }
 
   function removeItem(key: string) {
@@ -151,6 +170,7 @@ export function ListingForm({ mode, listingId, cancelHref = "/marketplace/jual",
         title: values.title,
         price: parseDigits(values.price) ?? 0,
         category: values.category,
+        categoryOther: values.category === "OTHER" ? (values.categoryOther ?? "").trim() : null,
         condition: values.condition,
         availability: values.availability,
         description: values.description,
@@ -210,12 +230,33 @@ export function ListingForm({ mode, listingId, cancelHref = "/marketplace/jual",
 
             <label className={styles.field}>
               <span className={styles.label}>Kategori <span className={styles.required} aria-hidden="true">*</span></span>
-              <select className={styles.select} required value={values.category} onChange={(event) => setField("category", event.target.value as ListingFormValues["category"])} aria-invalid={!!errors.category}>
+              <select className={styles.select} required value={values.category} onChange={(event) => {
+                const next = event.target.value as ListingFormValues["category"];
+                setValues((prev) => ({ ...prev, category: next, ...(next !== "OTHER" && { categoryOther: "" }) }));
+                setErrors((prev) => ({ ...prev, categoryOther: undefined }));
+                setSubmitError(null);
+              }} aria-invalid={!!errors.category}>
                 <option value="">Termasuk kategori apa?</option>
                 {CATEGORY_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
               </select>
               {errors.category && <span className={styles.error} role="alert">{errors.category}</span>}
             </label>
+
+            {values.category === "OTHER" && (
+              <label className={styles.field}>
+                <span className={styles.label}>Sebutkan kategori <span className={styles.required} aria-hidden="true">*</span></span>
+                <input
+                  className={styles.input}
+                  required
+                  value={values.categoryOther ?? ""}
+                  onChange={(event) => setField("categoryOther", event.target.value)}
+                  placeholder="Contoh: Alat musik, Jasa fotokopi"
+                  aria-invalid={!!errors.categoryOther}
+                  maxLength={MAX_CATEGORY_OTHER_LENGTH}
+                />
+                {errors.categoryOther && <span className={styles.error} role="alert">{errors.categoryOther}</span>}
+              </label>
+            )}
 
             <label className={styles.field}>
               <span className={styles.label}>Kondisi <span className={styles.required} aria-hidden="true">*</span></span>
@@ -237,7 +278,7 @@ export function ListingForm({ mode, listingId, cancelHref = "/marketplace/jual",
 
             <div className={styles.field}>
               <span className={styles.label}>Foto Produk <span className={styles.required} aria-hidden="true">*</span></span>
-              <p className={styles.hint}>Foto pertama menjadi sampul. Maksimal {MAX_LISTING_PHOTOS} foto (JPG, PNG, WebP, 4 MB per foto).</p>
+              <p className={styles.hint}>Foto pertama menjadi sampul. Pilih beberapa foto sekaligus atau seret ke area unggah. Maksimal {MAX_LISTING_PHOTOS} foto (JPG, PNG, WebP, 4 MB per foto).</p>
               <ul className={styles.photoGrid}>
                 {items.map((item, index) => (
                   <li key={item.key} className={styles.photoTile}>
@@ -250,25 +291,34 @@ export function ListingForm({ mode, listingId, cancelHref = "/marketplace/jual",
                     />
                     {index === 0 && <span className={styles.coverTag}>Sampul</span>}
                     <div className={styles.tileBar}>
-                      <span style={{ display: "flex", gap: 4 }}>
-                        <button type="button" className={styles.tileBtn} onClick={() => moveItem(item.key, index - 1)} disabled={index === 0 || submitting} aria-label={`Geser foto ${index + 1} ke kiri`}>
-                          <ChevronLeft size={16} aria-hidden="true" />
-                        </button>
-                        <button type="button" className={styles.tileBtn} onClick={() => moveItem(item.key, index + 1)} disabled={index === items.length - 1 || submitting} aria-label={`Geser foto ${index + 1} ke kanan`}>
-                          <ChevronRight size={16} aria-hidden="true" />
-                        </button>
-                      </span>
+                      {items.length > 1 ? (
+                        <span style={{ display: "flex", gap: 4 }}>
+                          <button type="button" className={styles.tileBtn} onClick={() => moveItem(item.key, index - 1)} disabled={index === 0 || submitting} aria-label={`Geser foto ${index + 1} ke kiri`}>
+                            <ChevronLeft size={14} aria-hidden="true" />
+                          </button>
+                          <button type="button" className={styles.tileBtn} onClick={() => moveItem(item.key, index + 1)} disabled={index === items.length - 1 || submitting} aria-label={`Geser foto ${index + 1} ke kanan`}>
+                            <ChevronRight size={14} aria-hidden="true" />
+                          </button>
+                        </span>
+                      ) : (
+                        <span />
+                      )}
                       <button type="button" className={`${styles.tileBtn} ${styles.tileBtnDanger}`} onClick={() => removeItem(item.key)} disabled={submitting} aria-label={`Hapus foto ${index + 1}`}>
-                        <X size={16} aria-hidden="true" />
+                        <X size={14} aria-hidden="true" />
                       </button>
                     </div>
                   </li>
                 ))}
                 {items.length < MAX_LISTING_PHOTOS && (
-                  <li>
-                    <label className={styles.dropAdd}>
+                  <li className={items.length === 0 ? styles.dropCell : undefined}>
+                    <label
+                      className={`${styles.dropAdd} ${items.length === 0 ? styles.dropAddEmpty : ""} ${dragging ? styles.dropAddActive : ""}`}
+                      onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
+                      onDragLeave={() => setDragging(false)}
+                      onDrop={handleDrop}
+                    >
                       <ImagePlus size={22} aria-hidden="true" />
-                      <span>{items.length === 0 ? "Tambah foto" : "Tambah lagi"}</span>
+                      <span>{items.length === 0 ? "Pilih foto (boleh lebih dari satu)" : "Tambah lagi"}</span>
                       <input
                         className={styles.visuallyHidden}
                         type="file"

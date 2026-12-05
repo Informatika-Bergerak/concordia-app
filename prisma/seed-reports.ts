@@ -231,6 +231,16 @@ const SAMPLES: SampleReport[] = [
     daysAgo: 10,
     supporters: [MAHASISWA.eka, MAHASISWA.fajar],
   },
+  {
+    title: "Lampu Area Parkir Ditutup",
+    description: "Laporan lampu area parkir telah ditinjau dan ditutup oleh petugas.",
+    location: "Area Parkir Kampus",
+    category: "FASILITAS",
+    status: "CLOSED",
+    visibility: "PUBLIC",
+    author: MAHASISWA.joko,
+    daysAgo: 11,
+  },
 ];
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -242,11 +252,13 @@ const STATUS_CHAIN: Record<ReportStatus, ReportStatus[]> = {
   REJECTED: ["REJECTED"],
   IN_PROGRESS: ["VERIFIED", "IN_PROGRESS"],
   RESOLVED: ["VERIFIED", "IN_PROGRESS", "RESOLVED"],
+  CLOSED: ["VERIFIED", "IN_PROGRESS", "CLOSED"],
 };
 
 const HANDLING_NOTES: Partial<Record<ReportStatus, string>> = {
   IN_PROGRESS: "Sedang ditangani oleh tim terkait.",
   RESOLVED: "Penanganan selesai.",
+  CLOSED: "Laporan ditutup oleh admin.",
 };
 
 type HistoryRow = {

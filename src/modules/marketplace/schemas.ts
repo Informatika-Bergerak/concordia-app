@@ -3,11 +3,13 @@ import {
   AVAILABILITY_OPTIONS,
   CATEGORY_OPTIONS,
   CONDITION_OPTIONS,
+  MAX_CATEGORY_OTHER_LENGTH,
   MAX_COMMENT_LENGTH,
   MAX_LISTING_PHOTOS,
   MAX_MESSAGE_LENGTH,
   MAX_PHOTO_BYTES,
   MAX_PRICE,
+  MIN_CATEGORY_OTHER_LENGTH,
 } from "./constants";
 import type { ListingAvailability, ListingCategory, ListingCondition } from "./types";
 
@@ -40,6 +42,8 @@ const listingFields = z.object({
     .positive("Masukkan harga lebih dari 0.")
     .max(MAX_PRICE, "Harga terlalu besar."),
   category: z.enum(CATEGORY_VALUES, { message: "Pilih kategori." }),
+  // Wajib hanya bila kategori "Lainnya" (lihat requireCategoryOther); untuk kategori lain diabaikan.
+  categoryOther: z.string().trim().max(MAX_CATEGORY_OTHER_LENGTH, `Kategori maksimal ${MAX_CATEGORY_OTHER_LENGTH} karakter.`).nullish(),
   condition: z.enum(CONDITION_VALUES, { message: "Pilih kondisi barang." }),
   availability: z.enum(AVAILABILITY_VALUES, { message: "Pilih ketersediaan barang." }),
   // Batas atas dihitung pada teks apa adanya (seperti di form); batas bawah pada teks yang dipangkas.
@@ -57,6 +61,10 @@ const requirePreference = <T extends { allowCod: boolean; allowShipping: boolean
   v.allowCod || v.allowShipping;
 const PREFERENCE_ERROR = { path: ["preference"], message: "Pilih minimal satu preferensi penjualan." };
 
+const requireCategoryOther = <T extends { category: ListingCategory; categoryOther?: string | null }>(v: T) =>
+  v.category !== "OTHER" || (v.categoryOther?.trim().length ?? 0) >= MIN_CATEGORY_OTHER_LENGTH;
+const CATEGORY_OTHER_ERROR = { path: ["categoryOther"], message: "Sebutkan kategori barang (minimal 2 karakter)." };
+
 // Daftar foto berurutan (indeks 0 = sampul). Satu berkas tidak boleh muncul dua kali.
 const photoList = z
   .array(listingPhotoSchema)
@@ -66,7 +74,8 @@ const photoList = z
 /** Tawaran baru: minimal satu foto (sampul). */
 export const createListingInputSchema = listingFields
   .extend({ photos: photoList.min(1, "Unggah minimal 1 foto.") })
-  .refine(requirePreference, PREFERENCE_ERROR);
+  .refine(requirePreference, PREFERENCE_ERROR)
+  .refine(requireCategoryOther, CATEGORY_OTHER_ERROR);
 
 /**
  * Ubah tawaran: `photos` tidak dikirim berarti foto tetap; bila dikirim, itulah daftar akhir berurutan
@@ -74,7 +83,8 @@ export const createListingInputSchema = listingFields
  */
 export const updateListingInputSchema = listingFields
   .extend({ listingId: z.number().int().positive(), photos: photoList.min(1, "Unggah minimal 1 foto.").optional() })
-  .refine(requirePreference, PREFERENCE_ERROR);
+  .refine(requirePreference, PREFERENCE_ERROR)
+  .refine(requireCategoryOther, CATEGORY_OTHER_ERROR);
 
 export const setListingActiveSchema = z.object({
   listingId: z.number().int().positive(),

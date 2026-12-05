@@ -5,7 +5,7 @@ import { requireRole } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db";
 import { type ActionResult, collectFieldErrors, INVALID_REQUEST, NOT_FOUND } from "./action-result";
 import { emitChatEvent } from "./realtime";
-import { conversationStartBlockReason, isConversationParticipant, offerBlockReason } from "./rules";
+import { canUseMarketplace, conversationStartBlockReason, isConversationParticipant, offerBlockReason } from "./rules";
 import { makeOfferSchema, sendMessageSchema, startConversationSchema } from "./schemas";
 
 const listingGate = { id: true, slug: true, sellerId: true, isActive: true, availability: true } as const;
@@ -99,6 +99,7 @@ export async function makeOfferAction(input: unknown): Promise<ActionResult<{ co
 // Balasan di percakapan yang sudah ada, oleh pembeli maupun penjual. Penghitung belum-dibaca bertambah untuk lawan bicara.
 export async function sendMessageAction(input: unknown): Promise<ActionResult<{ messageId: number }>> {
   const { user } = await requireRole(["USER", "MODERATOR"]);
+  if (!canUseMarketplace(user.role)) return { ok: false, error: "Admin tidak memakai Marketplace" };
 
   const parsed = sendMessageSchema.safeParse(input);
   if (!parsed.success) {

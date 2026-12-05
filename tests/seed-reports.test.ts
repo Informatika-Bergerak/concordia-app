@@ -51,7 +51,7 @@ describe("seedReports", () => {
     const { prisma, created, idFor } = fakePrisma();
     await seedReports(prisma);
     expect(new Set(created.map((r) => r.status))).toEqual(
-      new Set(["UNVERIFIED", "VERIFIED", "IN_PROGRESS", "RESOLVED", "REJECTED"]),
+      new Set(["UNVERIFIED", "VERIFIED", "IN_PROGRESS", "RESOLVED", "REJECTED", "CLOSED"]),
     );
     expect(new Set(created.map((r) => r.visibility))).toEqual(
       new Set(["PUBLIC", "ANONYMOUS", "PRIVATE"]),
@@ -75,7 +75,9 @@ describe("seedReports", () => {
       const supporters = r.supports.createMany.data.map((d) => d.userId);
       expect(supporters).not.toContain(r.authorId);
       expect(new Set(supporters).size).toBe(supporters.length);
-      if (r.visibility === "PRIVATE" || r.status === "REJECTED") expect(supporters).toHaveLength(0);
+      if (r.visibility === "PRIVATE" || r.status === "REJECTED" || r.status === "CLOSED") {
+        expect(supporters).toHaveLength(0);
+      }
     }
   });
 

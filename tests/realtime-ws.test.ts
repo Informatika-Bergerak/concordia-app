@@ -118,7 +118,7 @@ describe("WebSocket realtime", () => {
     const ack = await admin.set(["reports:admin", "report:privat-bbb222", "marketplace"]);
     expect(ack.data?.topics).toContain("reports:admin");
     expect(ack.data?.topics).toContain("report:privat-bbb222");
-    expect(ack.data?.topics).not.toContain("marketplace"); // admin tidak memakai Marketplace
+    expect(ack.data?.topics).toContain("marketplace");
     hub.publish(["reports:admin"], "report.created", { slug: "baru" });
     expect((await admin.next("report.created")).data?.slug).toBe("baru");
   });

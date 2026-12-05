@@ -148,7 +148,7 @@ export async function createForumPostReportAction(input: unknown): Promise<Actio
   if (post.authorId === user.id) return { ok: false, error: "Anda tidak dapat melaporkan postingan sendiri" };
 
   const duplicate = await prisma.report.findFirst({
-    where: { authorId: user.id, forumPostId: post.id, category: "KONTEN_FORUM", status: { notIn: ["REJECTED", "RESOLVED"] } },
+    where: { authorId: user.id, forumPostId: post.id, category: "KONTEN_FORUM", status: { notIn: ["REJECTED", "RESOLVED", "CLOSED"] } },
     select: { id: true },
   });
   if (duplicate) return { ok: false, error: "Anda sudah melaporkan postingan ini" };

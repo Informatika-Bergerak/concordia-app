@@ -12,12 +12,14 @@ const NOTE_LABEL: Partial<Record<ReportStatus, string>> = {
   REJECTED: "Alasan penolakan (wajib)",
   IN_PROGRESS: "Keterangan penanganan (opsional)",
   RESOLVED: "Hasil penanganan (opsional)",
+  CLOSED: "Catatan penutupan (opsional)",
 };
 
 const NOTE_PLACEHOLDER: Partial<Record<ReportStatus, string>> = {
   REJECTED: "Mengapa laporan ini ditolak?",
   IN_PROGRESS: "Mis. sedang diperbaiki oleh tim fasilitas",
   RESOLVED: "Mis. lampu koridor sudah diganti",
+  CLOSED: "Mis. laporan ditutup setelah ditinjau",
 };
 
 export function ReviewForm({ reportId, current }: { reportId: number; current: ReportStatus }) {

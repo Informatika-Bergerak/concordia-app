@@ -50,6 +50,7 @@ const listingSelect = {
   description: true,
   price: true,
   category: true,
+  categoryOther: true,
   condition: true,
   availability: true,
   location: true,
@@ -73,7 +74,11 @@ function toRow(row: ListingQueryRow): ListingRow {
 
 // ── Beranda ──────────────────────────────────────────────────
 
-export async function getListings(filters: ListingFilters): Promise<{ items: ListingSummary[]; hasMore: boolean }> {
+/** `viewerId` menandai tawaran milik pengguna yang sedang melihat (`isOwn`) pada hasilnya. */
+export async function getListings(
+  filters: ListingFilters,
+  viewerId?: number,
+): Promise<{ items: ListingSummary[]; hasMore: boolean }> {
   const where: Prisma.ListingWhereInput = { isActive: true };
   if (filters.category) where.category = filters.category;
   if (filters.condition) where.condition = filters.condition;
@@ -94,7 +99,10 @@ export async function getListings(filters: ListingFilters): Promise<{ items: Lis
     take: filters.limit + 1,
     select: listingSelect,
   });
-  return { items: rows.slice(0, filters.limit).map((row) => toListingSummary(toRow(row))), hasMore: rows.length > filters.limit };
+  return {
+    items: rows.slice(0, filters.limit).map((row) => toListingSummary(toRow(row), viewerId)),
+    hasMore: rows.length > filters.limit,
+  };
 }
 
 // ── Halaman tawaran ──────────────────────────────────────────
@@ -114,10 +122,13 @@ export async function getListingPage(slug: string, viewer: Viewer): Promise<List
   const row = await prisma.listing.findUnique({ where: { slug }, select: detailSelect });
   if (!row || !canViewListing(viewer, row)) return null;
 
-  const isOwner = row.sellerId === viewer.id;
+  const isAdmin = viewer.role === "ADMIN";
+  const isOwner = !isAdmin && row.sellerId === viewer.id;
   const [save, conversation, comments] = await Promise.all([
-    prisma.listingSave.findUnique({ where: { listingId_userId: { listingId: row.id, userId: viewer.id } }, select: { userId: true } }),
-    isOwner
+    isAdmin
+      ? null
+      : prisma.listingSave.findUnique({ where: { listingId_userId: { listingId: row.id, userId: viewer.id } }, select: { userId: true } }),
+    isAdmin || isOwner
       ? null
       : prisma.listingConversation.findUnique({
           where: { listingId_buyerId: { listingId: row.id, buyerId: viewer.id } },

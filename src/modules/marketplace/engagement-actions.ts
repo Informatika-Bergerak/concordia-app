@@ -5,7 +5,7 @@ import { requireRole } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db";
 import { type ActionResult, collectFieldErrors, errorCode, INVALID_REQUEST, NOT_FOUND } from "./action-result";
 import { emitCommentEvent, emitListingSaved } from "./realtime";
-import { canDeleteComment, canViewListing, commentReplyBlockReason } from "./rules";
+import { canDeleteComment, canUseMarketplace, canViewListing, commentReplyBlockReason } from "./rules";
 import { addCommentSchema, deleteCommentSchema, removeRecentViewSchema, setListingSavedSchema } from "./schemas";
 
 const listingGate = { id: true, slug: true, sellerId: true, isActive: true } as const;
@@ -15,9 +15,12 @@ function revalidateEngagement(slug: string) {
   revalidatePath(`/marketplace/jual/${slug}`);
 }
 
+const ADMIN_BLOCKED = "Admin tidak memakai Marketplace";
+
 // Menyimpan atau membatalkan simpan. Idempoten: mengirim `saved: true` dua kali tidak membuat dua baris.
 export async function setListingSavedAction(input: unknown): Promise<ActionResult<{ saved: boolean }>> {
   const { user } = await requireRole(["USER", "MODERATOR"]);
+  if (!canUseMarketplace(user.role)) return { ok: false, error: ADMIN_BLOCKED };
 
   const parsed = setListingSavedSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: INVALID_REQUEST };
@@ -50,6 +53,7 @@ export async function setListingSavedAction(input: unknown): Promise<ActionResul
 // Komentar baru, atau balasan (parentId) yang hanya boleh dari penjual untuk komentar tingkat atas.
 export async function addCommentAction(input: unknown): Promise<ActionResult<{ id: number }>> {
   const { user } = await requireRole(["USER", "MODERATOR"]);
+  if (!canUseMarketplace(user.role)) return { ok: false, error: ADMIN_BLOCKED };
 
   const parsed = addCommentSchema.safeParse(input);
   if (!parsed.success) {
@@ -87,6 +91,7 @@ export async function addCommentAction(input: unknown): Promise<ActionResult<{ i
 // Penulis atau penjual tawaran boleh menghapus komentar; balasan ikut terhapus bersama komentar induknya.
 export async function deleteCommentAction(input: unknown): Promise<ActionResult> {
   const { user } = await requireRole(["USER", "MODERATOR"]);
+  if (!canUseMarketplace(user.role)) return { ok: false, error: ADMIN_BLOCKED };
 
   const parsed = deleteCommentSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: INVALID_REQUEST };
@@ -116,6 +121,7 @@ export async function deleteCommentAction(input: unknown): Promise<ActionResult>
 // Riwayat dilihat bersifat pribadi: setiap pengguna hanya dapat menghapus miliknya sendiri.
 export async function removeRecentViewAction(input: unknown): Promise<ActionResult> {
   const { user } = await requireRole(["USER", "MODERATOR"]);
+  if (!canUseMarketplace(user.role)) return { ok: false, error: ADMIN_BLOCKED };
 
   const parsed = removeRecentViewSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: INVALID_REQUEST };
@@ -132,6 +138,7 @@ export async function removeRecentViewAction(input: unknown): Promise<ActionResu
 
 export async function clearRecentViewsAction(): Promise<ActionResult> {
   const { user } = await requireRole(["USER", "MODERATOR"]);
+  if (!canUseMarketplace(user.role)) return { ok: false, error: ADMIN_BLOCKED };
 
   try {
     await prisma.listingRecentView.deleteMany({ where: { userId: user.id } });

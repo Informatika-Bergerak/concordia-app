@@ -58,6 +58,7 @@ enum ReportStatus {
   REJECTED
   IN_PROGRESS
   RESOLVED
+  CLOSED
 }
 
 enum ReportVisibility {
@@ -692,6 +693,7 @@ model Listing {
   price         BigInt
   category      ListingCategory
   condition     ListingCondition
+  categoryOther String? @db.VarChar(60)
   availability  ListingAvailability @default(AVAILABLE)
   location      String
   // Preferensi penjualan; minimal salah satu harus true (dijaga constraint di database).

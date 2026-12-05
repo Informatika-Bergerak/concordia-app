@@ -1,17 +1,29 @@
 import type { ViewerRole } from "../report/rules";
+import type { ListingCategory } from "./types";
 
 // Aturan murni (tanpa akses database) untuk Marketplace, supaya mudah diuji.
 
-/** Marketplace dipakai mahasiswa, dosen, dan moderator; admin tidak ikut berjual beli. */
+/** Marketplace dipakai mahasiswa, dosen, dan moderator untuk berjual beli; admin hanya mengelola. */
 export function canUseMarketplace(role: ViewerRole): boolean {
   return role !== "ADMIN";
+}
+
+/** Teks kategori hanya disimpan untuk kategori "Lainnya"; kategori lain selalu null. */
+export function normalizeCategoryOther(category: ListingCategory, other?: string | null): string | null {
+  if (category !== "OTHER") return null;
+  return other?.trim() || null;
+}
+
+/** Semua peran (termasuk admin) dapat membuka halaman Marketplace. */
+export function canViewMarketplace(role: ViewerRole): boolean {
+  return role === "USER" || role === "MODERATOR" || role === "ADMIN";
 }
 
 export function listingCreateBlockReason(role: ViewerRole): string | null {
   return canUseMarketplace(role) ? null : "Admin tidak membuat tawaran";
 }
 
-/** Alasan pengguna tidak boleh mengubah, menonaktifkan, atau menghapus tawaran ini; null bila boleh. */
+/** Alasan pengguna tidak boleh mengubah atau menandai ketersediaan tawaran ini; null bila boleh. */
 export function listingManageBlockReason(
   viewer: { id: number; role: ViewerRole },
   listing: { sellerId: number },
@@ -21,12 +33,22 @@ export function listingManageBlockReason(
   return null;
 }
 
-/** Tawaran yang dinonaktifkan hanya dapat dibuka penjualnya; yang aktif dapat dibuka semua pengguna Marketplace. */
+/** Alasan pengguna tidak boleh menyembunyikan atau menghapus tawaran ini; null bila boleh. */
+export function listingModerateBlockReason(
+  viewer: { id: number; role: ViewerRole },
+  listing: { sellerId: number },
+): string | null {
+  if (viewer.role === "ADMIN") return null;
+  if (listing.sellerId !== viewer.id) return "Hanya penjual yang dapat mengelola tawaran ini";
+  return null;
+}
+
+/** Tawaran yang dinonaktifkan hanya dapat dibuka penjualnya atau admin; yang aktif dapat dibuka semua peran. */
 export function canViewListing(
   viewer: { id: number; role: ViewerRole },
   listing: { sellerId: number; isActive: boolean },
 ): boolean {
-  if (!canUseMarketplace(viewer.role)) return false;
+  if (viewer.role === "ADMIN") return true;
   return listing.isActive || listing.sellerId === viewer.id;
 }
 

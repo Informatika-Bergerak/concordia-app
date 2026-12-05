@@ -13,7 +13,7 @@ import { formatReportDate } from "@/modules/report/format";
 import { getAdminReports } from "@/modules/report/queries";
 import type { AdminReportItem, ReportStatus } from "@/modules/report/types";
 
-const VALID: ReportStatus[] = ["UNVERIFIED", "VERIFIED", "IN_PROGRESS", "RESOLVED", "REJECTED"];
+const VALID: ReportStatus[] = ["UNVERIFIED", "VERIFIED", "IN_PROGRESS", "RESOLVED", "REJECTED", "CLOSED"];
 const VISIBILITY_ICON = { PUBLIC: Globe, ANONYMOUS: EyeOff, PRIVATE: Lock } as const;
 
 function AdminReportCard({ r }: { r: AdminReportItem }) {

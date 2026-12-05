@@ -19,6 +19,7 @@ export const STATUS_LABELS: Record<ReportStatus, string> = {
   IN_PROGRESS: "Diproses",
   RESOLVED: "Selesai",
   REJECTED: "Gagal Terverifikasi",
+  CLOSED: "Ditutup",
 };
 
 /** Urutan tahap penanganan laporan yang berhasil diverifikasi (untuk indikator progres). */

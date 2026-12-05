@@ -22,6 +22,10 @@ export type ListingSummary = {
   category: ListingCategory;
   condition: ListingCondition;
   availability: ListingAvailability;
+  /** Teks kategori yang diisi penjual saat memilih "Lainnya". */
+  categoryOther?: string | null;
+  /** True bila tawaran ini milik pengguna yang sedang melihat. */
+  isOwn?: boolean;
 };
 
 export type ListingSeller = {

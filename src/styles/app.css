@@ -161,8 +161,66 @@ th { background: #f9fafb; font-weight: 600; color: var(--muted); }
 tr:last-child td { border-bottom: none; }
 
 @media (max-width: 640px) {
-  .topbar { flex-wrap: wrap; }
-  .nav { order: 3; width: 100%; margin-left: 0; }
+  .topbar {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px;
+  }
+  .brand { order: 0; }
+  .nav {
+    order: 1;
+    flex: 0 0 auto;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(116px, 1fr));
+    width: 100%;
+    min-width: 0;
+    margin-left: 0;
+    gap: 4px;
+  }
+  .nav a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    padding: 8px 6px;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .user-box {
+    order: 2;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-width: 0;
+    font-size: 12px;
+  }
+  .user-box > span:first-child {
+    max-width: 140px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .user-box .btn-ghost { padding: 6px 9px; font-size: 12px; }
+  .container { padding: 20px 12px; }
+}
+
+@media (min-width: 641px) and (max-width: 1023px) {
+  .topbar { flex-wrap: wrap; gap: 8px 12px; padding: 10px 16px; }
+  .brand { flex: 0 0 auto; }
+  .nav {
+    order: 3;
+    flex: 0 0 100%;
+    width: 100%;
+    min-width: 0;
+    margin-left: 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+  }
+  .nav a { flex: 0 0 auto; padding: 8px 10px; white-space: nowrap; }
+  .user-box { flex: 1 1 auto; flex-wrap: wrap; justify-content: flex-end; gap: 8px; min-width: 0; font-size: 12px; }
+  .user-box > span:first-child { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .user-box .btn-ghost { padding: 6px 9px; font-size: 12px; }
 }
 
 .field select {

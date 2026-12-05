@@ -66,8 +66,16 @@ import {
   createListingAction,
   deleteListingAction,
   setListingActiveAction,
+  setListingAvailabilityAction,
   updateListingAction,
 } from "../src/modules/marketplace/actions";
+import { makeOfferAction, sendMessageAction, startConversationAction } from "../src/modules/marketplace/chat-actions";
+import {
+  addCommentAction,
+  clearRecentViewsAction,
+  removeRecentViewAction,
+  setListingSavedAction,
+} from "../src/modules/marketplace/engagement-actions";
 
 const uuid = (n: number) => `123e4567-e89b-12d3-a456-4266141740${String(n).padStart(2, "0")}`;
 const photoOf = (n: number, cloud = "demo") => {
@@ -379,10 +387,12 @@ describe("setListingActiveAction", () => {
     expect(h.state.listings[0].isActive).toBe(true);
   });
 
-  it("admin ditolak", async () => {
+  it("admin dapat menyembunyikan dan menampilkan kembali tawaran pengguna lain", async () => {
     const id = seed();
-    asUser({ id: 7, role: "ADMIN" });
-    expect((await setListingActiveAction({ listingId: id, isActive: false })).ok).toBe(false);
+    asUser({ id: 1, role: "ADMIN" });
+    expect(await setListingActiveAction({ listingId: id, isActive: false })).toMatchObject({ ok: true, isActive: false });
+    expect(h.state.listings[0].isActive).toBe(false);
+    expect(await setListingActiveAction({ listingId: id, isActive: true })).toMatchObject({ ok: true, isActive: true });
     expect(h.state.listings[0].isActive).toBe(true);
   });
 
@@ -410,11 +420,13 @@ describe("deleteListingAction", () => {
     expect(h.deleteAsset).not.toHaveBeenCalled();
   });
 
-  it("admin ditolak", async () => {
+  it("admin dapat menghapus tawaran pengguna lain beserta fotonya", async () => {
     const id = seed();
-    asUser({ id: 7, role: "ADMIN" });
-    expect((await deleteListingAction({ listingId: id })).ok).toBe(false);
-    expect(h.state.listings).toHaveLength(1);
+    asUser({ id: 1, role: "ADMIN" });
+    expect(await deleteListingAction({ listingId: id })).toEqual({ ok: true });
+    expect(h.state.listings).toHaveLength(0);
+    expect(h.state.photos).toHaveLength(0);
+    expect(h.deleteAsset).toHaveBeenCalledWith(photoOf(50).publicId);
   });
 
   it("tawaran tidak ada atau input tidak valid", async () => {
@@ -442,6 +454,29 @@ describe("deleteListingAction", () => {
     const id = seed();
     h.db.listing.delete.mockRejectedValueOnce(Object.assign(new Error("x"), { code: "P2025" }));
     expect(await deleteListingAction({ listingId: id })).toMatchObject({ ok: false, error: "Tawaran tidak ditemukan" });
+  });
+});
+
+describe("penolakan ADMIN di server action jual-beli", () => {
+  it("ADMIN ditolak pada create, update, availability, beli/tawar, pesan, simpan, komentar, dan riwayat", async () => {
+    const id = seed();
+    asUser({ id: 1, role: "ADMIN" });
+
+    expect((await createListingAction(input)).ok).toBe(false);
+    expect(h.requireRole).toHaveBeenLastCalledWith(["USER", "MODERATOR"]);
+
+    const { photos: _omit, ...rest } = input;
+    void _omit;
+    expect((await updateListingAction({ ...rest, listingId: id })).ok).toBe(false);
+    expect((await setListingAvailabilityAction({ listingId: id, availability: "SOLD" })).ok).toBe(false);
+    expect((await startConversationAction({ listingId: id, text: "Halo" })).ok).toBe(false);
+    expect((await makeOfferAction({ listingId: id, amount: 5_000_000 })).ok).toBe(false);
+    expect((await sendMessageAction({ conversationId: 1, text: "Halo" })).ok).toBe(false);
+    expect((await setListingSavedAction({ listingId: id, saved: true })).ok).toBe(false);
+    expect((await addCommentAction({ listingId: id, text: "Masih ada?" })).ok).toBe(false);
+    expect((await removeRecentViewAction({ listingId: id })).ok).toBe(false);
+    expect((await clearRecentViewsAction()).ok).toBe(false);
+    expect(h.state.listings).toHaveLength(1);
   });
 });
 

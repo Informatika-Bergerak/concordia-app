@@ -6,7 +6,7 @@ import { deleteAsset } from "@/lib/cloudinary/upload";
 import { prisma } from "@/lib/db";
 import { type ActionResult, collectFieldErrors, errorCode, INVALID_REQUEST, NOT_FOUND } from "./action-result";
 import { emitListingEvent } from "./realtime";
-import { listingManageBlockReason } from "./rules";
+import { listingCreateBlockReason, listingManageBlockReason, listingModerateBlockReason, normalizeCategoryOther } from "./rules";
 import {
   createListingInputSchema,
   deleteListingSchema,
@@ -51,6 +51,8 @@ export async function createListingAction(
   input: unknown,
 ): Promise<ActionResult<{ id: number; slug: string }>> {
   const { user } = await requireRole(["USER", "MODERATOR"]);
+  const blocked = listingCreateBlockReason(user.role);
+  if (blocked) return { ok: false, error: blocked };
 
   const parsed = createListingInputSchema.safeParse(input);
   if (!parsed.success) {
@@ -60,7 +62,7 @@ export async function createListingAction(
       fieldErrors: collectFieldErrors(parsed.error.issues),
     };
   }
-  const { photos, price, ...data } = parsed.data;
+  const { photos, price, categoryOther, ...data } = parsed.data;
   if (!photos.every(isTrustedPhoto)) {
     return { ok: false, error: INVALID_PHOTO, fieldErrors: { photo: INVALID_PHOTO } };
   }
@@ -73,6 +75,7 @@ export async function createListingAction(
         listing = await prisma.listing.create({
           data: {
             ...data,
+            categoryOther: normalizeCategoryOther(data.category, categoryOther),
             price: BigInt(price),
             slug: generateListingSlug(data.title),
             sellerId: user.id,
@@ -122,7 +125,7 @@ export async function updateListingAction(
       fieldErrors: collectFieldErrors(parsed.error.issues),
     };
   }
-  const { listingId, photos, price, ...data } = parsed.data;
+  const { listingId, photos, price, categoryOther, ...data } = parsed.data;
 
   const listing = await prisma.listing.findUnique({
     where: { id: listingId },
@@ -147,7 +150,7 @@ export async function updateListingAction(
     await prisma.$transaction(async (tx) => {
       await tx.listing.update({
         where: { id: listingId },
-        data: { ...data, price: BigInt(price) },
+        data: { ...data, categoryOther: normalizeCategoryOther(data.category, categoryOther), price: BigInt(price) },
       });
       if (!photos) return;
       if (removed.length > 0) {
@@ -187,12 +190,11 @@ export async function updateListingAction(
   return { ok: true, id: listing.id, slug: listing.slug };
 }
 
-// Mengaktifkan atau menonaktifkan tawaran ("Non-Aktifkan Produk"). Yang nonaktif tidak tampil
-// di daftar umum, tetapi tetap ada di Menu Jual.
+// Mengaktifkan atau menonaktifkan tawaran ("Non-Aktifkan Produk" oleh penjual, atau sembunyikan/tampilkan oleh admin).
 export async function setListingActiveAction(
   input: unknown,
 ): Promise<ActionResult<{ isActive: boolean }>> {
-  const { user } = await requireRole(["USER", "MODERATOR"]);
+  const { user } = await requireRole(["USER", "MODERATOR", "ADMIN"]);
 
   const parsed = setListingActiveSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: INVALID_REQUEST };
@@ -202,10 +204,10 @@ export async function setListingActiveAction(
     where: { id: listingId },
     select: { id: true, slug: true, sellerId: true, isActive: true },
   });
-  if (!listing || (listing.sellerId !== user.id && !listing.isActive)) {
+  if (!listing || (user.role !== "ADMIN" && listing.sellerId !== user.id && !listing.isActive)) {
     return { ok: false, error: NOT_FOUND };
   }
-  const blocked = listingManageBlockReason(user, listing);
+  const blocked = listingModerateBlockReason(user, listing);
   if (blocked) return { ok: false, error: blocked };
 
   try {
@@ -221,9 +223,9 @@ export async function setListingActiveAction(
   return { ok: true, isActive };
 }
 
-// Menghapus tawaran milik sendiri beserta fotonya (database dihapus lebih dulu, lalu Cloudinary).
+// Menghapus tawaran milik sendiri (atau oleh admin) beserta fotonya (database dihapus lebih dulu, lalu Cloudinary).
 export async function deleteListingAction(input: unknown): Promise<ActionResult> {
-  const { user } = await requireRole(["USER", "MODERATOR"]);
+  const { user } = await requireRole(["USER", "MODERATOR", "ADMIN"]);
 
   const parsed = deleteListingSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: INVALID_REQUEST };
@@ -233,10 +235,10 @@ export async function deleteListingAction(input: unknown): Promise<ActionResult>
     where: { id: listingId },
     select: { id: true, slug: true, sellerId: true, isActive: true, photos: { select: { publicId: true } } },
   });
-  if (!listing || (listing.sellerId !== user.id && !listing.isActive)) {
+  if (!listing || (user.role !== "ADMIN" && listing.sellerId !== user.id && !listing.isActive)) {
     return { ok: false, error: NOT_FOUND };
   }
-  const blocked = listingManageBlockReason(user, listing);
+  const blocked = listingModerateBlockReason(user, listing);
   if (blocked) return { ok: false, error: blocked };
 
   try {
