@@ -15,7 +15,7 @@ describe("daftar folder unggahan", () => {
     expect(UPLOAD_FOLDERS.avatars).toEqual(["image"]);
     expect(UPLOAD_FOLDERS.forum).toEqual(["image", "video"]);
     expect(UPLOAD_FOLDERS.groups).toEqual(["image"]);
-    expect(UPLOAD_FOLDERS.groupChat).toEqual(["image"]);
+    expect(UPLOAD_FOLDERS.groupChat).toEqual(["image", "video"]);
     expect(UPLOAD_FOLDERS.activities).toEqual(["image", "document"]);
   });
 

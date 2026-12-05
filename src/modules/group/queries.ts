@@ -63,6 +63,7 @@ export async function getGroupDetail(groupId: number, userId: number): Promise<G
 export async function getGroupMessages(groupId: number, userId: number, cursor?: number): Promise<GroupChatMessage[]> {
   const membership = await prisma.groupMember.findUnique({ where: { groupId_userId: { groupId, userId } }, select: { id: true } });
   if (!membership) return [];
+  await cleanupExpiredEvents();
   const messages = await prisma.groupMessage.findMany({ where: { groupId, deletedAt: null, ...(cursor ? { id: { lt: cursor } } : {}) }, take: 50, orderBy: { createdAt: "asc" }, select: { id: true, content: true, imageUrl: true, createdAt: true, updatedAt: true, deletedAt: true, senderId: true, isSystem: true } });
   const senders = messages.length ? await prisma.user.findMany({ where: { id: { in: [...new Set(messages.map((message) => message.senderId))] } }, select: { id: true, name: true } }) : [];
   const senderMap = new Map(senders.map((sender) => [sender.id, sender.name]));
@@ -78,22 +79,76 @@ export async function getGroupMessages(groupId: number, userId: number, cursor?:
   const events = uniqueEventIds.length
     ? await prisma.event.findMany({
         where: { id: { in: uniqueEventIds } },
-        select: { id: true, creatorId: true, status: true, participants: { where: { userId }, select: { userId: true } } },
+        select: {
+          id: true,
+          title: true,
+          description: true,
+          coverImage: true,
+          startDate: true,
+          startTime: true,
+          endDate: true,
+          endTime: true,
+          location: true,
+          isOnline: true,
+          status: true,
+          creatorId: true,
+          creator: { select: { name: true, nickname: true, fotoProfil: true } },
+          group: { select: { name: true, photo: true } },
+          groupName: true,
+          _count: { select: { participants: true } },
+          participants: { where: { userId }, select: { userId: true } },
+        },
       })
     : [];
   const eventMap = new Map(
-    events.map((evt) => [evt.id, { id: evt.id, creatorId: evt.creatorId, isJoined: evt.participants.length > 0, status: evt.status }]),
+    events.map((evt) => [
+      evt.id,
+      {
+        id: evt.id,
+        title: evt.title,
+        description: evt.description,
+        coverImage: evt.coverImage,
+        startDate: evt.startDate.toISOString().slice(0, 10),
+        startTime: evt.startTime,
+        endDate: evt.endDate.toISOString().slice(0, 10),
+        endTime: evt.endTime,
+        location: evt.location,
+        isOnline: evt.isOnline,
+        status: evt.status,
+        creatorId: evt.creatorId,
+        creatorName: getDisplayName(evt.creator.nickname, evt.creator.name),
+        creatorPhoto: evt.creator.fotoProfil,
+        groupName: evt.group?.name ?? evt.groupName,
+        groupPhoto: evt.group?.photo ?? null,
+        participantCount: evt._count.participants,
+        isJoined: evt.participants.length > 0,
+      },
+    ]),
   );
 
-  return messages.map((message) => {
-    const eventId = messageEventIds.get(message.id);
-    return {
-      ...message,
-      senderName: senderMap.get(message.senderId) ?? "Unknown",
-      isSystem: message.isSystem,
-      sharedEvent: eventId ? (eventMap.get(eventId) ?? null) : null,
-    };
-  });
+  // Clean up any shared event messages whose event no longer exists (e.g. expired/deleted earlier)
+  const orphanedMsgIds = messages
+    .filter((m) => {
+      const eid = messageEventIds.get(m.id);
+      return eid !== undefined && !eventMap.has(eid);
+    })
+    .map((m) => m.id);
+  if (orphanedMsgIds.length > 0) {
+    await prisma.groupMessage.deleteMany({ where: { id: { in: orphanedMsgIds } } });
+  }
+  const orphanedSet = new Set(orphanedMsgIds);
+
+  return messages
+    .filter((message) => !orphanedSet.has(message.id))
+    .map((message) => {
+      const eventId = messageEventIds.get(message.id);
+      return {
+        ...message,
+        senderName: senderMap.get(message.senderId) ?? "Unknown",
+        isSystem: message.isSystem,
+        sharedEvent: eventId ? (eventMap.get(eventId) ?? null) : null,
+      };
+    });
 }
 
 export async function getGroupMembers(groupId: number, userId: number): Promise<GroupMemberListItem[]> {

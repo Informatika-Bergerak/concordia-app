@@ -126,10 +126,23 @@ export async function toggleEventParticipationAction(input: unknown) {
   if (!parsed.success) return { ok: false as const, error: "Event tidak valid" };
   const event = await prisma.event.findUnique({
     where: { id: parsed.data.eventId },
-    select: { creatorId: true, status: true, groupId: true },
+    select: {
+      creatorId: true,
+      status: true,
+      groupId: true,
+      startDate: true,
+      startTime: true,
+      endDate: true,
+      endTime: true,
+    },
   });
   if (!event) return { ok: false as const, error: "Event tidak ditemukan" };
   if (event.status === "CANCELLED") return { ok: false as const, error: "Event sudah dibatalkan" };
+  const endDateStr = event.endDate.toISOString().slice(0, 10);
+  const endAt = new Date(`${endDateStr}T${event.endTime}:00`);
+  if (event.status === "COMPLETED" || (Number.isFinite(endAt.getTime()) && new Date() > endAt)) {
+    return { ok: false as const, error: "Event sudah selesai, tidak dapat bergabung" };
+  }
   if (event.creatorId === user.id) {
     return { ok: false as const, error: "Pembuat event tidak dapat bergabung atau keluar dari event sendiri" };
   }

@@ -150,14 +150,21 @@ export function ShareEventModal({
                   {joinedGroups.map((group) => {
                     const checked = selectedGroupIds.includes(group.id);
                     return (
-                      <label key={group.id} className={styles.shareGroupItem}>
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => toggleGroup(group.id)}
-                        />
-                        <span>{group.name}</span>
-                      </label>
+                      <button
+                        key={group.id}
+                        type="button"
+                        aria-pressed={checked}
+                        className={`${styles.shareGroupItem} ${checked ? styles.shareGroupItemSelected : ""}`}
+                        onClick={() => toggleGroup(group.id)}
+                      >
+                        <span className={styles.shareGroupItemInfo}>
+                          <Users size={15} />
+                          <span>{group.name}</span>
+                        </span>
+                        <span className={styles.shareGroupCheck}>
+                          {checked && <Check size={14} />}
+                        </span>
+                      </button>
                     );
                   })}
                 </div>

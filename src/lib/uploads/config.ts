@@ -38,7 +38,7 @@ export const UPLOAD_RULES: Record<
 export const UPLOAD_FOLDERS = {
   avatars: ["image"],
   groups: ["image"],
-  groupChat: ["image"],
+  groupChat: ["image", "video"],
   forum: ["image", "video"],
   forumComments: ["gif"],
   // Foto tawaran Marketplace (cover image). Hanya gambar; hasilnya concordia/marketplace/<uuid>.
@@ -51,4 +51,4 @@ export const UPLOAD_FOLDERS = {
 export type UploadFolder = keyof typeof UPLOAD_FOLDERS;
 
 // Batas kasar ukuran seluruh request (file + overhead multipart)
-export const MAX_REQUEST_BYTES = 5 * 1024 * 1024;
+export const MAX_REQUEST_BYTES = 26 * 1024 * 1024;

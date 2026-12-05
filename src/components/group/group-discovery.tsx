@@ -23,7 +23,6 @@ export function GroupDiscovery({ initialGroups }: { initialGroups: Group[] }) {
   const [groups, setGroups] = useState(initialGroups);
   const [query, setQuery] = useState("");
   const [cancelTarget, setCancelTarget] = useState<Group | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const router = useRouter();
@@ -65,7 +64,6 @@ export function GroupDiscovery({ initialGroups }: { initialGroups: Group[] }) {
     const result = await joinPublicGroupAction({ groupId: id });
     if (result.ok) {
       setGroups((items) => items.map((item) => item.id === id ? { ...item, requestStatus: "PENDING" } : item));
-      setNotice("Pengajuan masuk grup berhasil dikirim.");
       await searchGroups(query);
     }
   });
@@ -76,7 +74,6 @@ export function GroupDiscovery({ initialGroups }: { initialGroups: Group[] }) {
     if (result.ok) {
       setGroups((items) => items.map((item) => item.id === id ? { ...item, requestStatus: null } : item));
       setCancelTarget(null);
-      setNotice("Pengajuan masuk grup berhasil dibatalkan.");
     } else {
       setError(result.error);
     }
@@ -103,7 +100,6 @@ export function GroupDiscovery({ initialGroups }: { initialGroups: Group[] }) {
         <input placeholder="Cari nama grup atau komunitas..." value={query} onChange={(e) => search(e.target.value)} />
       </div>
       {error && <p className={styles.groupError} role="alert">{error}</p>}
-      {notice && <p className={styles.groupNotice} role="status">{notice}</p>}
       {groups.length === 0 ? (
         <p className={styles.emptyText}>Grup publik tidak ditemukan.</p>
       ) : (
@@ -116,21 +112,23 @@ export function GroupDiscovery({ initialGroups }: { initialGroups: Group[] }) {
               <h3>{group.name}</h3>
               <p>{group.description || "Belum ada deskripsi grup."}</p>
               <small>Dibuat oleh {group.creator.name} · {group.memberCount} anggota</small>
-              {group.isMember ? (
-                <button disabled>Sudah Bergabung</button>
-              ) : group.requestStatus === "PENDING" ? (
-                <div className={styles.pendingJoin}>
-                  <span>Menunggu Persetujuan</span>
-                  <button type="button" disabled={pending} onClick={() => setCancelTarget(group)}>
-                    Batalkan Pengajuan
-                  </button>
-                </div>
-              ) : (
-                <button disabled={pending} onClick={() => join(group.id)}>Ikuti Grup</button>
-              )}
-              <a className={styles.reportCardBtn} href={`/laporan/baru?groupId=${group.id}`}>
-                <Flag size={14} /> Laporkan Grup
-              </a>
+              <div className={styles.discoveryActions}>
+                {group.isMember ? (
+                  <button disabled>Sudah Bergabung</button>
+                ) : group.requestStatus === "PENDING" ? (
+                  <div className={styles.pendingJoin}>
+                    <span>Menunggu Persetujuan</span>
+                    <button type="button" disabled={pending} onClick={() => setCancelTarget(group)}>
+                      Batalkan Pengajuan
+                    </button>
+                  </div>
+                ) : (
+                  <button disabled={pending} onClick={() => join(group.id)}>Ikuti Grup</button>
+                )}
+                <a className={styles.reportCardBtn} href={`/laporan/baru?groupId=${group.id}`}>
+                  <Flag size={14} /> Laporkan Grup
+                </a>
+              </div>
             </article>
           ))}
         </div>
