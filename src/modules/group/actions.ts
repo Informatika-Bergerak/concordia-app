@@ -335,11 +335,16 @@ export async function removeGroupMemberAction(input: unknown): Promise<ActionRes
   return { ok: true };
 }
 
+const EDIT_WINDOW_MS = 30 * 60 * 1000;
+
 export async function editGroupMessageAction(input: unknown): Promise<ActionResult> {
   const { user } = await requireRole(["USER", "MODERATOR", "ADMIN"]); const parsed = messageMutationInput.safeParse(input);
   if (!parsed.success || !parsed.data.content) return { ok: false, error: "Pesan tidak valid" };
-  const message = await prisma.groupMessage.findUnique({ where: { id: parsed.data.messageId }, select: { groupId: true, senderId: true, deletedAt: true } });
+  const message = await prisma.groupMessage.findUnique({ where: { id: parsed.data.messageId }, select: { groupId: true, senderId: true, createdAt: true, deletedAt: true } });
   if (!message || message.groupId !== parsed.data.groupId || message.senderId !== user.id || message.deletedAt) return { ok: false, error: "Pesan tidak dapat diedit" };
+  if (Date.now() - message.createdAt.getTime() > EDIT_WINDOW_MS) {
+    return { ok: false, error: "Batas waktu edit pesan (30 menit) sudah lewat" };
+  }
   await prisma.groupMessage.update({ where: { id: parsed.data.messageId }, data: { content: parsed.data.content } });
   revalidatePath(`/grup/${message.groupId}`);
   emitGroupEvent(message.groupId, "message.updated");

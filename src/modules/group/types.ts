@@ -53,9 +53,23 @@ export type GroupChatMessage = {
   isSystem: boolean;
   sharedEvent?: {
     id: number;
-    creatorId: number;
-    isJoined: boolean;
+    title: string;
+    description: string;
+    coverImage: string | null;
+    startDate: string;
+    startTime: string;
+    endDate: string;
+    endTime: string;
+    location: string;
+    isOnline: boolean;
     status: string;
+    creatorId: number;
+    creatorName: string;
+    creatorPhoto: string | null;
+    groupName: string | null;
+    groupPhoto: string | null;
+    participantCount: number;
+    isJoined: boolean;
   } | null;
 };
 

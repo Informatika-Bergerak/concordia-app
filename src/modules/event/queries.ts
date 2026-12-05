@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { emitEventUpdate } from "@/lib/realtime/event-events";
+import { emitGroupEvent } from "@/lib/realtime/group-events";
 import type { EventItem, EventStatus } from "./types";
 
 function dateString(value: Date) {
@@ -86,6 +87,24 @@ export async function cleanupExpiredEvents() {
     })
     .map((evt) => evt.id);
   if (expiredIds.length > 0) {
+    const expiredIdSet = new Set(expiredIds);
+    const shareMessages = await prisma.groupMessage.findMany({
+      where: { content: { startsWith: "📅 Event: " } },
+      select: { id: true, groupId: true, content: true },
+    });
+    const expiredMessages = shareMessages.filter((msg) => {
+      const match = msg.content.match(/\/event\?event=(\d+)/);
+      return match ? expiredIdSet.has(Number(match[1])) : false;
+    });
+    if (expiredMessages.length > 0) {
+      await prisma.groupMessage.deleteMany({
+        where: { id: { in: expiredMessages.map((m) => m.id) } },
+      });
+      for (const groupId of new Set(expiredMessages.map((m) => m.groupId))) {
+        emitGroupEvent(groupId, "message.deleted");
+      }
+    }
+
     await prisma.event.deleteMany({ where: { id: { in: expiredIds } } });
     emitEventUpdate({ type: "event.deleted" });
   }

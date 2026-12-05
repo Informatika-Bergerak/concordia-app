@@ -78,8 +78,13 @@
   transition: background 150ms ease, transform 100ms ease;
 }
 
-.btnPrimary:hover {
+.btnPrimary:hover:not(:disabled) {
   background: #8A0B0B;
+}
+
+.btnPrimary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .btnSecondary {
@@ -1149,8 +1154,10 @@
 .shareGroupItem {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 10px;
-  padding: 8px 10px;
+  width: 100%;
+  padding: 10px 12px;
   border-radius: 8px;
   background: #ffffff;
   border: 1px solid #F4DBDB;
@@ -1158,17 +1165,56 @@
   font-weight: 600;
   color: #2E0404;
   cursor: pointer;
+  text-align: left;
+  transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
 }
 
 .shareGroupItem:hover {
   border-color: #CD5656;
 }
 
-.shareGroupItem input[type="checkbox"] {
-  accent-color: #B80E0E;
-  width: 16px;
-  height: 16px;
-  cursor: pointer;
+.shareGroupItemSelected {
+  background: #B80E0E;
+  border-color: #B80E0E;
+  color: #ffffff;
+}
+
+.shareGroupItemSelected:hover {
+  background: #8A0B0B;
+  border-color: #8A0B0B;
+}
+
+.shareGroupItemInfo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.shareGroupItemInfo span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shareGroupCheck {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  border: 1.5px solid #E49F9F;
+  background: #fff9f9;
+  color: #B80E0E;
+  flex-shrink: 0;
+}
+
+.shareGroupItemSelected .shareGroupCheck {
+  border-color: rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
 }
 
 .shareEmptyText {
