@@ -18,6 +18,7 @@ export type ProfileUser = {
   userType: UserType | null;
   fotoProfil: string | null;
   jurusan: string | null;
+  bio?: string | null;
   trustScore: number;
   isActive: boolean;
   isProfilePrivate: boolean;
@@ -111,6 +112,7 @@ export function ProfilePage({
   isOwnProfile,
 }: ProfilePageProps) {
   const displayName = user.nickname?.trim() || user.name;
+  const bio = user.bio?.trim();
   const trust = getTrustProgress(user.trustScore);
   const roleLabel = getRoleLabel(user.role, user.userType);
   const profileLine = user.jurusan ? `${roleLabel} - ${user.jurusan}` : roleLabel;
@@ -138,8 +140,9 @@ export function ProfilePage({
 
           <section className={styles.identity} aria-labelledby="profile-name">
             <h1 id="profile-name">{displayName}</h1>
-            <p>{profileLine}</p>
-            <p className={styles.joined}><CalendarDays size={18} aria-hidden="true" /> Joined {formatJoinedDate(user.createdAt)}</p>
+            <p className={styles.roleLine}>{profileLine}</p>
+            {bio && <p className={styles.bio}>{bio}</p>}
+            <p className={styles.joined}><CalendarDays size={16} aria-hidden="true" /> Joined {formatJoinedDate(user.createdAt)}</p>
           </section>
 
           {user.role !== "ADMIN" && (

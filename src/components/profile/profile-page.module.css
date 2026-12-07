@@ -64,8 +64,9 @@
 .avatarImage { width: 100%; height: 100%; object-fit: cover; }
 
 .identity h1 { margin: 0; font-size: clamp(22px, 5.8vw, 28px); line-height: 1.2; }
-.identity p { margin: 5px 0 0; font-size: 17px; }
-.joined { display: flex; align-items: center; gap: 9px; margin-top: 15px !important; }
+.roleLine { margin: 4px 0 0; color: #625d60; font-size: 15px; }
+.bio { margin: 12px 0 0; color: #272326; font-size: 15px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: break-word; }
+.joined { display: flex; align-items: center; gap: 7px; margin: 12px 0 0; color: #625d60; font-size: 14px; }
 .trustSection { margin-top: 30px; }
 .trustHeading { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .trustHeading h2 { margin: 0; font-size: 15px; }

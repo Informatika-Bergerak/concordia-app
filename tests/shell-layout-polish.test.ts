@@ -222,4 +222,16 @@ describe("Security upgrade and UI polish validation", () => {
     expect(profileCss).not.toContain('grid-template-areas:');
     expect(profileCss).not.toMatch(/@media\s*\(min-width:\s*768px\)[\s\S]*?\.trustSection\s*\{/);
   });
+
+  it("profile detail fetches and displays bio with X-style layout", () => {
+    const profileQueries = readFileSync(resolve(process.cwd(), "src/modules/profile/queries.ts"), "utf8");
+    const ownProfilePage = readFileSync(resolve(process.cwd(), "src/app/(user)/profil/page.tsx"), "utf8");
+    const profilePage = readFileSync(resolve(process.cwd(), "src/components/profile/profile-page.tsx"), "utf8");
+    const profileCss = readFileSync(resolve(process.cwd(), "src/components/profile/profile-page.module.css"), "utf8");
+
+    expect(profileQueries).toContain("bio: true");
+    expect(ownProfilePage).toContain("bio: user.bio");
+    expect(profilePage).toContain("styles.bio");
+    expect(profileCss).toContain("white-space: pre-wrap");
+  });
 });
