@@ -7,6 +7,7 @@ import type { FeedPost } from "@/modules/forum/types";
 import { PostCard } from "@/components/forum/post-card";
 import { getDisplayName } from "@/lib/users/display-name";
 import { ProfileMenu } from "./profile-menu";
+import type { EditProfileUser } from "./edit-profile-form";
 import styles from "./profile-page.module.css";
 
 export type ProfileUser = {
@@ -53,6 +54,7 @@ export type ProfilePageProps = {
   groups: ProfileGroup[];
   recommendations?: { id: number; name: string; jurusan: string | null; fotoProfil: string | null }[];
   isOwnProfile: boolean;
+  editUser?: EditProfileUser;
 };
 
 function getRoleLabel(role: Role, userType: UserType | null) {
@@ -110,6 +112,7 @@ export function ProfilePage({
   replies,
   groups,
   isOwnProfile,
+  editUser,
 }: ProfilePageProps) {
   const displayName = user.nickname?.trim() || user.name;
   const bio = user.bio?.trim();
@@ -135,7 +138,7 @@ export function ProfilePage({
             <div className={styles.avatar}>
               <ProfileAvatar user={{ ...user, name: displayName }} />
             </div>
-            {isOwnProfile && <ProfileMenu isProfilePrivate={user.isProfilePrivate} />}
+            {isOwnProfile && <ProfileMenu isProfilePrivate={user.isProfilePrivate} editUser={editUser} />}
           </div>
 
           <section className={styles.identity} aria-labelledby="profile-name">

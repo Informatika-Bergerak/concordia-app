@@ -1,13 +1,22 @@
 "use client";
 
 import { useRef, useState, useTransition, useEffect } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { MoreVertical } from "lucide-react";
 import { toggleProfilePrivacyAction } from "@/app/(user)/profil/actions";
+import { EditProfileForm, type EditProfileUser } from "./edit-profile-form";
 import styles from "./profile-menu.module.css";
 
-export function ProfileMenu({ isProfilePrivate }: { isProfilePrivate: boolean }) {
+export function ProfileMenu({
+  isProfilePrivate,
+  editUser,
+}: {
+  isProfilePrivate: boolean;
+  editUser?: EditProfileUser;
+}) {
   const [open, setOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
   const [isPrivate, setIsPrivate] = useState(isProfilePrivate);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -54,7 +63,18 @@ export function ProfileMenu({ isProfilePrivate }: { isProfilePrivate: boolean })
 
       {open && (
         <div role="menu" className={styles.menu}>
-          <Link href="/profil/ubah" role="menuitem" className={styles.item} onClick={() => setOpen(false)}>
+          <Link
+            href="/profil/ubah"
+            role="menuitem"
+            className={styles.item}
+            onClick={(e) => {
+              setOpen(false);
+              if (editUser && window.matchMedia("(min-width: 768px)").matches) {
+                e.preventDefault();
+                setEditOpen(true);
+              }
+            }}
+          >
             Set Up Profile
           </Link>
           <button
@@ -70,6 +90,12 @@ export function ProfileMenu({ isProfilePrivate }: { isProfilePrivate: boolean })
       )}
 
       {error && <p className={styles.error} role="alert">{error}</p>}
+
+      {editOpen && editUser &&
+        createPortal(
+          <EditProfileForm user={editUser} mode="modal" onClose={() => setEditOpen(false)} />,
+          document.body,
+        )}
     </div>
   );
 }

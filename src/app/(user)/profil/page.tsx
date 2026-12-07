@@ -50,6 +50,17 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
       replies={replies}
       groups={groups}
       isOwnProfile={true}
+      editUser={{
+        name: user.officialName,
+        nickname: user.nickname,
+        username: user.username,
+        email: user.email,
+        jurusan: user.jurusan,
+        bio: user.bio,
+        fotoProfil: user.fotoProfil,
+        userType: user.userType,
+        createdAt: user.createdAt,
+      }}
     />
   );
 }

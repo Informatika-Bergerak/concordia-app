@@ -1,15 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition, type ChangeEvent, type FormEvent } from "react";
-import { ArrowLeft, CalendarDays, ImagePlus, UserRound } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, useTransition, type ChangeEvent, type FormEvent } from "react";
+import { ArrowLeft, CalendarDays, Eye, EyeOff, ImagePlus, UserRound, X } from "lucide-react";
 import { signOut } from "next-auth/react";
 import { uploadFile, type UploadResult } from "@/lib/uploads/client";
 import { UPLOAD_RULES } from "@/lib/uploads/config";
 import { updateProfileAction } from "@/app/(user)/profil/ubah/actions";
 import styles from "./edit-profile.module.css";
 
-type EditProfileUser = {
+export type EditProfileUser = {
   name: string;
   nickname: string | null;
   username: string;
@@ -21,16 +22,59 @@ type EditProfileUser = {
   createdAt: Date;
 };
 
-export function EditProfileForm({ user }: { user: EditProfileUser }) {
+type EditProfileFormProps = {
+  user: EditProfileUser;
+  mode?: "page" | "modal";
+  onClose?: () => void;
+};
+
+export function EditProfileForm({ user, mode = "page", onClose }: EditProfileFormProps) {
+  const router = useRouter();
   const [nickname, setNickname] = useState(user.nickname ?? "");
   const [email, setEmail] = useState(user.email ?? "");
   const [bio, setBio] = useState(user.bio ?? "");
   const [photo, setPhoto] = useState<UploadResult | null>(null);
   const [committedName, setCommittedName] = useState(user.nickname?.trim() || user.name);
   const [preview, setPreview] = useState(user.fotoProfil);
+  const [isPreview, setIsPreview] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+
+  const roleLabel = user.userType === "DOSEN" ? "Dosen" : "Mahasiswa";
+  const profileLine = user.jurusan ? `${roleLabel} - ${user.jurusan}` : roleLabel;
+  const displayName = nickname.trim() || user.name;
+  const joinedText = new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(new Date(user.createdAt));
+
+  function handleDismiss() {
+    if (pending) return;
+    if (mode === "modal") onClose?.();
+    else router.push("/profil");
+  }
+
+  useEffect(() => {
+    if (mode === "modal") {
+      const previousOverflow = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+      return () => {
+        document.body.style.overflow = previousOverflow;
+      };
+    }
+  }, [mode]);
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== "Escape" || pending) return;
+      if (mode === "modal") onClose?.();
+      else if (window.matchMedia("(min-width: 768px)").matches) router.push("/profil");
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [mode, onClose, pending, router]);
 
   function handlePhoto(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -77,76 +121,202 @@ export function EditProfileForm({ user }: { user: EditProfileUser }) {
         return;
       }
       setCommittedName(nickname.trim() || user.name);
+      if (mode === "modal") {
+        router.refresh();
+        onClose?.();
+        return;
+      }
       setNotice("Profil berhasil disimpan.");
-      window.setTimeout(() => { window.location.href = "/profil"; }, 400);
+      window.setTimeout(() => {
+        window.location.href = "/profil";
+      }, 400);
     });
   }
 
   return (
-    <form className={styles.page} onSubmit={submit}>
-      <header className={styles.header}>
-        <Link href="/profil" className={styles.backButton} aria-label="Kembali ke profil">
-          <ArrowLeft size={32} aria-hidden="true" />
-        </Link>
-        <h1>Edit Profil</h1>
-        <button type="submit" className={styles.saveButton} disabled={pending}>{pending ? "Menyimpan..." : "Simpan"}</button>
-      </header>
-
-      <main className={styles.card}>
-        <div className={styles.cover}>
-          <label className={styles.coverUpload}>
-            <ImagePlus size={56} strokeWidth={1.6} aria-hidden="true" />
-            <span className={styles.visuallyHidden}>Ganti foto profil</span>
-            <input type="file" accept={UPLOAD_RULES.image.mimes.join(",")} onChange={handlePhoto} disabled={pending} />
-          </label>
-        </div>
-        <div className={styles.body}>
-          <div className={styles.avatar}>
-            {preview ? (
-              // URL is returned by the validated upload endpoint or existing profile data.
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={preview} alt={`Foto profil ${committedName}`} />
-            ) : <UserRound size={68} aria-hidden="true" />}
+    <div
+      className={`${styles.backdrop} ${mode === "modal" ? styles.modalBackdrop : ""}`}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) handleDismiss();
+      }}
+    >
+      <form
+        className={`${styles.page} ${mode === "modal" ? styles.modalPage : ""}`}
+        role={mode === "modal" ? "dialog" : undefined}
+        aria-modal={mode === "modal" ? "true" : undefined}
+        aria-labelledby="edit-profile-title"
+        onSubmit={submit}
+      >
+        <header className={styles.header}>
+          <div className={styles.headerLeft}>
+            {mode === "modal" ? (
+              <button
+                type="button"
+                className={styles.backButton}
+                aria-label="Tutup edit profil"
+                onClick={handleDismiss}
+              >
+                <X size={22} aria-hidden="true" />
+              </button>
+            ) : (
+              <Link href="/profil" className={styles.backButton} aria-label="Kembali ke profil">
+                <ArrowLeft size={28} className={styles.mobileIcon} aria-hidden="true" />
+                <X size={22} className={styles.desktopIcon} aria-hidden="true" />
+              </Link>
+            )}
+            <h1 id="edit-profile-title">Edit Profil</h1>
           </div>
 
-          <section className={styles.identity} aria-labelledby="edit-profile-name">
-            <h2 id="edit-profile-name">{committedName || "Nama pengguna"}</h2>
-            <p>{user.userType === "DOSEN" ? "Dosen" : "Mahasiswa"}{user.jurusan ? ` - ${user.jurusan}` : ""}</p>
-            <p className={styles.joined}><CalendarDays size={18} aria-hidden="true" /> Joined {new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric" }).format(user.createdAt)}</p>
-          </section>
+          <div className={styles.headerActions}>
+            <button
+              type="button"
+              className={`${styles.previewButton} ${isPreview ? styles.previewButtonActive : ""}`}
+              aria-pressed={isPreview}
+              onClick={() => setIsPreview((value) => !value)}
+              disabled={pending}
+            >
+              {isPreview ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}
+              <span>Preview</span>
+            </button>
+            <button type="submit" className={styles.saveButton} disabled={pending}>
+              {pending ? "Menyimpan..." : "Simpan"}
+            </button>
+          </div>
+        </header>
 
-          <section className={styles.formSection} aria-labelledby="intro-title">
-            <h2 id="intro-title">Intro</h2>
-            <label htmlFor="bio">Bio</label>
-            <textarea id="bio" value={bio} onChange={(event) => setBio(event.target.value)} placeholder="Beri deskripsi tentang anda...." maxLength={300} disabled={pending} />
-          </section>
+        <main className={styles.card}>
+          {isPreview ? (
+            <div className={styles.previewPane}>
+              <p className={styles.previewBanner}>Pratinjau tampilan profil</p>
+              <div className={styles.cover} aria-hidden="true" />
+              <div className={styles.body}>
+                <div className={styles.avatar}>
+                  {preview ? (
+                    // URL is returned by the validated upload endpoint or existing profile data.
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={preview} alt={`Foto profil ${displayName}`} />
+                  ) : (
+                    <UserRound size={58} aria-hidden="true" />
+                  )}
+                </div>
 
-          <section className={styles.formSection} aria-labelledby="detail-title">
-            <h2 id="detail-title">Detail Pribadi</h2>
-            <label htmlFor="nickname">Nickname</label>
-            <input id="nickname" value={nickname} onChange={(event) => setNickname(event.target.value)} disabled={pending} maxLength={50} placeholder="Nama yang ingin ditampilkan" />
-            <label htmlFor="name">Nama Lengkap</label>
-            <input id="name" value={user.name} readOnly aria-readonly="true" />
-            <label htmlFor="nim">NPM / NIM</label>
-            <input id="nim" value={user.username} readOnly aria-readonly="true" />
-            <label htmlFor="status">Status</label>
-            <input id="status" value={user.userType === "DOSEN" ? "Dosen" : "Mahasiswa"} readOnly aria-readonly="true" />
-            <label htmlFor="jurusan">Jurusan</label>
-            <input id="jurusan" value={user.jurusan ?? "-"} readOnly aria-readonly="true" />
-            <label htmlFor="email">Email</label>
-            <input id="email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} disabled={pending} maxLength={254} placeholder="nama@email.com" />
-          </section>
+                <section className={styles.previewIdentity} aria-label="Pratinjau identitas profil">
+                  <h2>{displayName || "Nama pengguna"}</h2>
+                  <p className={styles.previewRole}>{profileLine}</p>
+                  {bio.trim() ? (
+                    <p className={styles.previewBio}>{bio.trim()}</p>
+                  ) : (
+                    <p className={styles.previewBioEmpty}>Belum ada bio.</p>
+                  )}
+                  <p className={styles.joined}>
+                    <CalendarDays size={16} aria-hidden="true" /> Joined {joinedText}
+                  </p>
+                </section>
 
-          {error && <p className={styles.error} role="alert">{error}</p>}
-          {notice && <p className={styles.notice} role="status">{notice}</p>}
+                {error && <p className={styles.error} role="alert">{error}</p>}
+                {notice && <p className={styles.notice} role="status">{notice}</p>}
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className={styles.cover} aria-hidden="true" />
+              <div className={styles.body}>
+                <div className={styles.avatar}>
+                  {preview ? (
+                    // URL is returned by the validated upload endpoint or existing profile data.
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={preview} alt={`Foto profil ${committedName}`} />
+                  ) : (
+                    <UserRound size={58} aria-hidden="true" />
+                  )}
+                  <label className={styles.avatarUpload}>
+                    <ImagePlus size={22} strokeWidth={1.8} aria-hidden="true" />
+                    <span className={styles.visuallyHidden}>Ganti foto profil</span>
+                    <input
+                      type="file"
+                      accept={UPLOAD_RULES.image.mimes.join(",")}
+                      onChange={handlePhoto}
+                      disabled={pending}
+                    />
+                  </label>
+                </div>
 
-          <section className={styles.account} aria-labelledby="account-title">
-            <h2 id="account-title">Akun Anda</h2>
-            <Link href="/change-password" className={styles.accountLink}>Ubah Kata Sandi Anda</Link>
-            <button type="button" className={styles.logoutButton} onClick={() => signOut({ redirectTo: "/login" })}>Keluar dari akun</button>
-          </section>
-        </div>
-      </main>
-    </form>
+                <section className={`${styles.identity} ${styles.mobileIdentity}`} aria-labelledby="edit-profile-name">
+                  <h2 id="edit-profile-name">{committedName || "Nama pengguna"}</h2>
+                  <p>{profileLine}</p>
+                  <p className={styles.joined}>
+                    <CalendarDays size={18} aria-hidden="true" /> Joined {joinedText}
+                  </p>
+                </section>
+
+                <section className={styles.formSection} aria-labelledby="intro-title">
+                  <h2 id="intro-title">Intro</h2>
+                  <div className={styles.fieldLabelRow}>
+                    <label htmlFor="bio">Bio</label>
+                    <span className={styles.charCount}>{bio.length}/300</span>
+                  </div>
+                  <textarea
+                    id="bio"
+                    value={bio}
+                    onChange={(event) => setBio(event.target.value)}
+                    placeholder="Beri deskripsi tentang anda...."
+                    maxLength={300}
+                    disabled={pending}
+                  />
+                </section>
+
+                <section className={styles.formSection} aria-labelledby="detail-title">
+                  <h2 id="detail-title">Detail Pribadi</h2>
+                  <label htmlFor="nickname">Nickname</label>
+                  <input
+                    id="nickname"
+                    value={nickname}
+                    onChange={(event) => setNickname(event.target.value)}
+                    disabled={pending}
+                    maxLength={50}
+                    placeholder="Nama yang ingin ditampilkan"
+                  />
+                  <label htmlFor="name">Nama Lengkap</label>
+                  <input id="name" value={user.name} readOnly aria-readonly="true" />
+                  <label htmlFor="nim">NPM / NIM</label>
+                  <input id="nim" value={user.username} readOnly aria-readonly="true" />
+                  <label htmlFor="status">Status</label>
+                  <input id="status" value={roleLabel} readOnly aria-readonly="true" />
+                  <label htmlFor="jurusan">Jurusan</label>
+                  <input id="jurusan" value={user.jurusan ?? "-"} readOnly aria-readonly="true" />
+                  <label htmlFor="email">Email</label>
+                  <input
+                    id="email"
+                    type="email"
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    disabled={pending}
+                    maxLength={254}
+                    placeholder="nama@email.com"
+                  />
+                </section>
+
+                {error && <p className={styles.error} role="alert">{error}</p>}
+                {notice && <p className={styles.notice} role="status">{notice}</p>}
+
+                <section className={styles.account} aria-labelledby="account-title">
+                  <h2 id="account-title">Akun Anda</h2>
+                  <Link href="/change-password" className={styles.accountLink}>
+                    Ubah Kata Sandi Anda
+                  </Link>
+                  <button
+                    type="button"
+                    className={styles.logoutButton}
+                    onClick={() => signOut({ redirectTo: "/login" })}
+                  >
+                    Keluar dari akun
+                  </button>
+                </section>
+              </div>
+            </>
+          )}
+        </main>
+      </form>
+    </div>
   );
 }

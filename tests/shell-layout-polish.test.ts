@@ -234,4 +234,16 @@ describe("Security upgrade and UI polish validation", () => {
     expect(profilePage).toContain("styles.bio");
     expect(profileCss).toContain("white-space: pre-wrap");
   });
+
+  it("edit profile uses X-style centered pop-up modal with preview toggle on tablet and desktop", () => {
+    const editForm = readFileSync(resolve(process.cwd(), "src/components/profile/edit-profile-form.tsx"), "utf8");
+    const editCss = readFileSync(resolve(process.cwd(), "src/components/profile/edit-profile.module.css"), "utf8");
+    const profileMenu = readFileSync(resolve(process.cwd(), "src/components/profile/profile-menu.tsx"), "utf8");
+
+    expect(editForm).toContain("aria-pressed={isPreview}");
+    expect(editForm).toContain("Preview");
+    expect(editForm).toContain("styles.previewPane");
+    expect(editCss).toMatch(/@media\s*\(min-width:\s*768px\)\s*\{[\s\S]*?\.backdrop\s*\{[\s\S]*?position:\s*fixed/);
+    expect(profileMenu).toContain('mode="modal"');
+  });
 });
