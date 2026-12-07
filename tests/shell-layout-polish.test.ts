@@ -269,4 +269,18 @@ describe("Security upgrade and UI polish validation", () => {
     expect(editForm).toContain("coverPreview");
     expect(updateAction).toContain("fotoSampul");
   });
+
+  it("profile displays full name below nickname in X-style handle slot when nickname is set", () => {
+    const profilePage = readFileSync(resolve(process.cwd(), "src/components/profile/profile-page.tsx"), "utf8");
+    const profileCss = readFileSync(resolve(process.cwd(), "src/components/profile/profile-page.module.css"), "utf8");
+    const editForm = readFileSync(resolve(process.cwd(), "src/components/profile/edit-profile-form.tsx"), "utf8");
+    const editCss = readFileSync(resolve(process.cwd(), "src/components/profile/edit-profile.module.css"), "utf8");
+
+    expect(profilePage).toContain("showFullName");
+    expect(profilePage).toContain("styles.fullNameHandle");
+    expect(profileCss).toContain(".fullNameHandle");
+    expect(editForm).toContain("showPreviewFullName");
+    expect(editForm).toContain("styles.fullNameHandle");
+    expect(editCss).toContain(".fullNameHandle");
+  });
 });

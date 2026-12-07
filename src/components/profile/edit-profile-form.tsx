@@ -45,7 +45,10 @@ export function EditProfileForm({ user, mode = "page", onClose }: EditProfileFor
 
   const roleLabel = user.userType === "DOSEN" ? "Dosen" : "Mahasiswa";
   const profileLine = user.jurusan ? `${roleLabel} - ${user.jurusan}` : roleLabel;
-  const displayName = nickname.trim() || user.name;
+  const trimmedNickname = nickname.trim();
+  const displayName = trimmedNickname || user.name;
+  const showPreviewFullName = Boolean(trimmedNickname && trimmedNickname !== user.name.trim());
+  const showCommittedFullName = Boolean(user.nickname?.trim() && user.nickname.trim() !== user.name.trim());
   const joinedText = new Intl.DateTimeFormat("id-ID", {
     day: "numeric",
     month: "long",
@@ -249,6 +252,7 @@ export function EditProfileForm({ user, mode = "page", onClose }: EditProfileFor
 
                 <section className={styles.previewIdentity} aria-label="Pratinjau identitas profil">
                   <h2>{displayName || "Nama pengguna"}</h2>
+                  {showPreviewFullName && <p className={styles.fullNameHandle}>{user.name}</p>}
                   <p className={styles.previewRole}>{profileLine}</p>
                   {bio.trim() ? (
                     <p className={styles.previewBio}>{bio.trim()}</p>
@@ -320,6 +324,7 @@ export function EditProfileForm({ user, mode = "page", onClose }: EditProfileFor
 
                 <section className={`${styles.identity} ${styles.mobileIdentity}`} aria-labelledby="edit-profile-name">
                   <h2 id="edit-profile-name">{committedName || "Nama pengguna"}</h2>
+                  {showCommittedFullName && <p className={styles.fullNameHandle}>{user.name}</p>}
                   <p>{profileLine}</p>
                   <p className={styles.joined}>
                     <CalendarDays size={18} aria-hidden="true" /> Joined {joinedText}

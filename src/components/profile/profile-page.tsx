@@ -115,7 +115,9 @@ export function ProfilePage({
   isOwnProfile,
   editUser,
 }: ProfilePageProps) {
-  const displayName = user.nickname?.trim() || user.name;
+  const trimmedNickname = user.nickname?.trim();
+  const displayName = trimmedNickname || user.name;
+  const showFullName = Boolean(trimmedNickname && trimmedNickname !== user.name.trim());
   const bio = user.bio?.trim();
   const trust = getTrustProgress(user.trustScore);
   const roleLabel = getRoleLabel(user.role, user.userType);
@@ -150,6 +152,7 @@ export function ProfilePage({
 
           <section className={styles.identity} aria-labelledby="profile-name">
             <h1 id="profile-name">{displayName}</h1>
+            {showFullName && <p className={styles.fullNameHandle}>{user.name}</p>}
             <p className={styles.roleLine}>{profileLine}</p>
             {bio && <p className={styles.bio}>{bio}</p>}
             <p className={styles.joined}><CalendarDays size={16} aria-hidden="true" /> Joined {formatJoinedDate(user.createdAt)}</p>
