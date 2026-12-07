@@ -213,4 +213,13 @@ describe("Security upgrade and UI polish validation", () => {
     expect(resolveStickyTopOffset("auto", "calc(66px + env(safe-area-inset-top, 0px))", true)).toBe(66);
     expect(resolveStickyTopOffset("auto", "16px", false)).toBe(16);
   });
+
+  it("profile trust level keeps mobile stacked style on tablet and desktop", () => {
+    const profileCss = readFileSync(
+      resolve(process.cwd(), "src/components/profile/profile-page.module.css"),
+      "utf8",
+    );
+    expect(profileCss).not.toContain('grid-template-areas:');
+    expect(profileCss).not.toMatch(/@media\s*\(min-width:\s*768px\)[\s\S]*?\.trustSection\s*\{/);
+  });
 });

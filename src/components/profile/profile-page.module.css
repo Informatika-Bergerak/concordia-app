@@ -132,33 +132,10 @@
     overflow: hidden;
   }
   .cover { height: 260px; margin: 0; border-radius: 0; }
-  .profileBody {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    grid-template-areas:
-      "top top"
-      "ident trust";
-    gap: 12px 32px;
-    align-items: start;
-    padding: 0 32px 28px;
-  }
-  .profileTopRow {
-    grid-area: top;
-    min-height: 110px;
-  }
+  .profileBody { padding: 0 32px 28px; }
+  .profileTopRow { min-height: 110px; }
   .avatar { width: 160px; height: 160px; top: -80px; }
-  .identity {
-    grid-area: ident;
-  }
   .identity h1 { font-size: 28px; }
-  .trustSection {
-    grid-area: trust;
-    margin-top: 0;
-    padding: 18px 20px;
-    background: var(--surface-muted);
-    border-radius: var(--radius-card);
-    border: 1px solid var(--line);
-  }
   .tabs {
     border-radius: 0;
     background: var(--surface);
