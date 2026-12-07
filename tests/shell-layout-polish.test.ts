@@ -283,4 +283,17 @@ describe("Security upgrade and UI polish validation", () => {
     expect(editForm).toContain("styles.fullNameHandle");
     expect(editCss).toContain(".fullNameHandle");
   });
+
+  it("profile threads render as standalone cards below header card without nested box stacking", () => {
+    const profilePage = readFileSync(resolve(process.cwd(), "src/components/profile/profile-page.tsx"), "utf8");
+    const profileCss = readFileSync(resolve(process.cwd(), "src/components/profile/profile-page.module.css"), "utf8");
+
+    expect(profilePage).toContain("styles.profileMain");
+    expect(profilePage).toContain("styles.tabContent");
+    expect(profilePage).toContain("previewCommentLimit={2}");
+    expect(profileCss).toContain(".profileMain");
+    expect(profileCss).toContain(".tabCard");
+    expect(profileCss).not.toContain("padding-bottom: 48px");
+    expect(profileCss).not.toMatch(/\.postList\s*\{[^}]*background:\s*var\(--surface-muted\)/);
+  });
 });
