@@ -276,14 +276,16 @@ export function EditProfileForm({ user, mode = "page", onClose }: EditProfileFor
                     placeholder="Nama yang ingin ditampilkan"
                   />
                   <label htmlFor="name">Nama Lengkap</label>
-                  <input id="name" value={user.name} readOnly aria-readonly="true" />
+                  <input id="name" className={styles.lockedInput} value={user.name} disabled readOnly aria-readonly="true" />
                   <label htmlFor="nim">NPM / NIM</label>
-                  <input id="nim" value={user.username} readOnly aria-readonly="true" />
+                  <input id="nim" className={styles.lockedInput} value={user.username} disabled readOnly aria-readonly="true" />
                   <label htmlFor="status">Status</label>
-                  <input id="status" value={roleLabel} readOnly aria-readonly="true" />
+                  <input id="status" className={styles.lockedInput} value={roleLabel} disabled readOnly aria-readonly="true" />
                   <label htmlFor="jurusan">Jurusan</label>
-                  <input id="jurusan" value={user.jurusan ?? "-"} readOnly aria-readonly="true" />
-                  <label htmlFor="email">Email</label>
+                  <input id="jurusan" className={styles.lockedInput} value={user.jurusan ?? "-"} disabled readOnly aria-readonly="true" />
+                  <label htmlFor="email">
+                    Email <span className={styles.optionalTag}>(Opsional)</span>
+                  </label>
                   <input
                     id="email"
                     type="email"

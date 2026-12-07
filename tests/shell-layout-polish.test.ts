@@ -245,6 +245,9 @@ describe("Security upgrade and UI polish validation", () => {
     expect(editForm).toContain("styles.previewPane");
     expect(editForm).not.toContain("Ubah Kata Sandi Anda");
     expect(editForm).not.toContain("Keluar dari akun");
+    expect(editForm).toContain("(Opsional)");
+    expect(editForm).toContain("styles.lockedInput");
+    expect(editCss).toContain("cursor: not-allowed");
     expect(editCss).toMatch(/@media\s*\(min-width:\s*768px\)\s*\{[\s\S]*?\.backdrop\s*\{[\s\S]*?position:\s*fixed/);
     expect(profileMenu).toContain('mode="modal"');
   });

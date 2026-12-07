@@ -41,10 +41,11 @@
 .fieldLabelRow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .charCount { font-size: 12px; color: #625d60; }
 .formSection label { font-size: 15px; font-weight: 700; }
+.optionalTag { font-size: 13px; font-weight: 400; color: #625d60; }
 .formSection input, .formSection textarea { width: 100%; border: 1px solid #cfccd3; border-radius: 10px; background: #fff; color: #393538; font: inherit; font-size: 15px; }
 .formSection input { min-height: 43px; padding: 0 16px; }
 .formSection textarea { min-height: 92px; padding: 12px 16px; resize: vertical; }
-.formSection input:read-only { background: #fafafa; color: #625d60; }
+.formSection input.lockedInput { background: #e8e6ea; border-color: #c4c0c8; color: #5c575b; cursor: not-allowed; user-select: none; }
 .formSection input:focus-visible, .formSection textarea:focus-visible { outline: 2px solid #c90008; outline-offset: 2px; }
 
 .error, .notice { margin: 18px 0 0; padding: 10px 12px; border-radius: 8px; font-size: 13px; }
