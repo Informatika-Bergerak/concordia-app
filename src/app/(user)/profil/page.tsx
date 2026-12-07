@@ -35,7 +35,9 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
         role: user.role,
         userType: user.userType,
         fotoProfil: user.fotoProfil,
+        fotoSampul: user.fotoSampul,
         jurusan: user.jurusan,
+        bio: user.bio,
         trustScore: user.trustScore,
         isActive: user.isActive,
         isProfilePrivate: user.isProfilePrivate,
@@ -49,6 +51,18 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
       replies={replies}
       groups={groups}
       isOwnProfile={true}
+      editUser={{
+        name: user.officialName,
+        nickname: user.nickname,
+        username: user.username,
+        email: user.email,
+        jurusan: user.jurusan,
+        bio: user.bio,
+        fotoProfil: user.fotoProfil,
+        fotoSampul: user.fotoSampul,
+        userType: user.userType,
+        createdAt: user.createdAt,
+      }}
     />
   );
 }

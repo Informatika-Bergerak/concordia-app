@@ -15,6 +15,8 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
 
   const recommendations = await getProfileRecommendations(profile.id);
 
+  const isOwnProfile = profile.id === viewer.id;
+
   return (
     <ProfilePage
       user={profile}
@@ -25,7 +27,23 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
       liked={[]}
       replies={[]}
       groups={[]}
-      isOwnProfile={profile.id === viewer.id}
+      isOwnProfile={isOwnProfile}
+      editUser={
+        isOwnProfile
+          ? {
+              name: viewer.officialName,
+              nickname: viewer.nickname,
+              username: viewer.username,
+              email: viewer.email,
+              jurusan: viewer.jurusan,
+              bio: viewer.bio,
+              fotoProfil: viewer.fotoProfil,
+              fotoSampul: viewer.fotoSampul,
+              userType: viewer.userType,
+              createdAt: viewer.createdAt,
+            }
+          : undefined
+      }
       recommendations={recommendations}
     />
   );

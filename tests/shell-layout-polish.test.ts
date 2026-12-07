@@ -213,4 +213,87 @@ describe("Security upgrade and UI polish validation", () => {
     expect(resolveStickyTopOffset("auto", "calc(66px + env(safe-area-inset-top, 0px))", true)).toBe(66);
     expect(resolveStickyTopOffset("auto", "16px", false)).toBe(16);
   });
+
+  it("profile trust level keeps mobile stacked style on tablet and desktop", () => {
+    const profileCss = readFileSync(
+      resolve(process.cwd(), "src/components/profile/profile-page.module.css"),
+      "utf8",
+    );
+    expect(profileCss).not.toContain('grid-template-areas:');
+    expect(profileCss).not.toMatch(/@media\s*\(min-width:\s*768px\)[\s\S]*?\.trustSection\s*\{/);
+  });
+
+  it("profile detail fetches and displays bio with X-style layout", () => {
+    const profileQueries = readFileSync(resolve(process.cwd(), "src/modules/profile/queries.ts"), "utf8");
+    const ownProfilePage = readFileSync(resolve(process.cwd(), "src/app/(user)/profil/page.tsx"), "utf8");
+    const profilePage = readFileSync(resolve(process.cwd(), "src/components/profile/profile-page.tsx"), "utf8");
+    const profileCss = readFileSync(resolve(process.cwd(), "src/components/profile/profile-page.module.css"), "utf8");
+
+    expect(profileQueries).toContain("bio: true");
+    expect(ownProfilePage).toContain("bio: user.bio");
+    expect(profilePage).toContain("styles.bio");
+    expect(profileCss).toContain("white-space: pre-wrap");
+  });
+
+  it("edit profile uses X-style centered pop-up modal with preview toggle on tablet and desktop", () => {
+    const editForm = readFileSync(resolve(process.cwd(), "src/components/profile/edit-profile-form.tsx"), "utf8");
+    const editCss = readFileSync(resolve(process.cwd(), "src/components/profile/edit-profile.module.css"), "utf8");
+    const profileMenu = readFileSync(resolve(process.cwd(), "src/components/profile/profile-menu.tsx"), "utf8");
+
+    expect(editForm).toContain("aria-pressed={isPreview}");
+    expect(editForm).toContain("Preview");
+    expect(editForm).toContain("styles.previewPane");
+    expect(editForm).not.toContain("Ubah Kata Sandi Anda");
+    expect(editForm).not.toContain("Keluar dari akun");
+    expect(editForm).toContain("(Opsional)");
+    expect(editForm).toContain("styles.lockedInput");
+    expect(editCss).toContain("cursor: not-allowed");
+    expect(editCss).toMatch(/@media\s*\(min-width:\s*768px\)\s*\{[\s\S]*?\.backdrop\s*\{[\s\S]*?position:\s*fixed/);
+    expect(profileMenu).toContain('mode="modal"');
+  });
+
+  it("profile cover image supports upload, removal, preview, persistence, and consistent 3:1 ratio", () => {
+    const profilePage = readFileSync(resolve(process.cwd(), "src/components/profile/profile-page.tsx"), "utf8");
+    const profileCss = readFileSync(resolve(process.cwd(), "src/components/profile/profile-page.module.css"), "utf8");
+    const profileQueries = readFileSync(resolve(process.cwd(), "src/modules/profile/queries.ts"), "utf8");
+    const editForm = readFileSync(resolve(process.cwd(), "src/components/profile/edit-profile-form.tsx"), "utf8");
+    const editCss = readFileSync(resolve(process.cwd(), "src/components/profile/edit-profile.module.css"), "utf8");
+    const updateAction = readFileSync(resolve(process.cwd(), "src/app/(user)/profil/ubah/actions.ts"), "utf8");
+
+    expect(profileQueries).toContain("fotoSampul: true");
+    expect(profilePage).toContain("user.fotoSampul");
+    expect(profileCss).toContain("aspect-ratio: 3 / 1");
+    expect(editCss).toContain("aspect-ratio: 3 / 1");
+    expect(editForm).toContain('uploadFile(file, "covers")');
+    expect(editForm).toContain("Hapus foto sampul");
+    expect(editForm).toContain("coverPreview");
+    expect(updateAction).toContain("fotoSampul");
+  });
+
+  it("profile displays full name below nickname in X-style handle slot when nickname is set", () => {
+    const profilePage = readFileSync(resolve(process.cwd(), "src/components/profile/profile-page.tsx"), "utf8");
+    const profileCss = readFileSync(resolve(process.cwd(), "src/components/profile/profile-page.module.css"), "utf8");
+    const editForm = readFileSync(resolve(process.cwd(), "src/components/profile/edit-profile-form.tsx"), "utf8");
+    const editCss = readFileSync(resolve(process.cwd(), "src/components/profile/edit-profile.module.css"), "utf8");
+
+    expect(profilePage).toContain("showFullName");
+    expect(profilePage).toContain("styles.fullNameHandle");
+    expect(profileCss).toContain(".fullNameHandle");
+    expect(editForm).toContain("showPreviewFullName");
+    expect(editForm).toContain("styles.fullNameHandle");
+    expect(editCss).toContain(".fullNameHandle");
+  });
+
+  it("profile threads render as standalone cards below header card without nested box stacking", () => {
+    const profilePage = readFileSync(resolve(process.cwd(), "src/components/profile/profile-page.tsx"), "utf8");
+    const profileCss = readFileSync(resolve(process.cwd(), "src/components/profile/profile-page.module.css"), "utf8");
+
+    expect(profilePage).toContain("styles.profileMain");
+    expect(profilePage).toContain("styles.tabContent");
+    expect(profilePage).toContain("previewCommentLimit={2}");
+    expect(profileCss).toContain(".profileMain");
+    expect(profileCss).toContain(".tabCard");
+    expect(profileCss).not.toContain("padding-bottom: 48px");
+    expect(profileCss).not.toMatch(/\.postList\s*\{[^}]*background:\s*var\(--surface-muted\)/);
+  });
 });
