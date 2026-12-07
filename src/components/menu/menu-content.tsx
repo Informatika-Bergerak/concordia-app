@@ -177,6 +177,17 @@ export function MenuContent({ user, onNavigate }: MenuContentProps) {
               >
                 Detail Profile
               </Link>
+              <Link
+                href="/change-password"
+                role="menuitem"
+                className={styles.profileMenuItem}
+                onClick={() => {
+                  setProfileMenuOpen(false);
+                  onNavigate?.();
+                }}
+              >
+                Ubah Kata Sandi
+              </Link>
               <button
                 type="button"
                 role="menuitem"

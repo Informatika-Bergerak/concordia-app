@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition, type ChangeEvent, type FormEvent } from "react";
 import { ArrowLeft, CalendarDays, Eye, EyeOff, ImagePlus, UserRound, X } from "lucide-react";
-import { signOut } from "next-auth/react";
 import { uploadFile, type UploadResult } from "@/lib/uploads/client";
 import { UPLOAD_RULES } from "@/lib/uploads/config";
 import { updateProfileAction } from "@/app/(user)/profil/ubah/actions";
@@ -298,20 +297,6 @@ export function EditProfileForm({ user, mode = "page", onClose }: EditProfileFor
 
                 {error && <p className={styles.error} role="alert">{error}</p>}
                 {notice && <p className={styles.notice} role="status">{notice}</p>}
-
-                <section className={styles.account} aria-labelledby="account-title">
-                  <h2 id="account-title">Akun Anda</h2>
-                  <Link href="/change-password" className={styles.accountLink}>
-                    Ubah Kata Sandi Anda
-                  </Link>
-                  <button
-                    type="button"
-                    className={styles.logoutButton}
-                    onClick={() => signOut({ redirectTo: "/login" })}
-                  >
-                    Keluar dari akun
-                  </button>
-                </section>
               </div>
             </>
           )}

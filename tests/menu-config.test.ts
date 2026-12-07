@@ -19,11 +19,13 @@ test("ADMIN memiliki seluruh tautan staf", () => {
   expect(links).toEqual(expect.arrayContaining(["/moderator", "/admin", "/admin/laporan", "/admin/users", "/admin/audit-logs"]));
 });
 
-test("sidebar profile chevron acts as dropdown with Detail Profile and Log Out and omits bottom logout button", () => {
+test("sidebar profile chevron acts as dropdown with Detail Profile, Ubah Kata Sandi, and Log Out and omits bottom logout button", () => {
   const source = readFileSync(resolve(process.cwd(), "src/components/menu/menu-content.tsx"), "utf8");
   expect(source).toContain('aria-haspopup="menu"');
   expect(source).toContain('role="menu"');
   expect(source).toContain("Detail Profile");
+  expect(source).toContain("Ubah Kata Sandi");
+  expect(source).toContain('href="/change-password"');
   expect(source).toContain("Log Out");
   expect(source).not.toContain("styles.logoutBtn");
 });
