@@ -16,6 +16,7 @@ export default async function UbahProfilPage() {
         jurusan: user.jurusan,
         bio: user.bio,
         fotoProfil: user.fotoProfil,
+        fotoSampul: user.fotoSampul,
         userType: user.userType,
         createdAt: user.createdAt,
       }}

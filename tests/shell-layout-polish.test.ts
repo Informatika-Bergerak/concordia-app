@@ -251,4 +251,18 @@ describe("Security upgrade and UI polish validation", () => {
     expect(editCss).toMatch(/@media\s*\(min-width:\s*768px\)\s*\{[\s\S]*?\.backdrop\s*\{[\s\S]*?position:\s*fixed/);
     expect(profileMenu).toContain('mode="modal"');
   });
+
+  it("profile cover image supports upload, removal, preview, persistence, and display", () => {
+    const profilePage = readFileSync(resolve(process.cwd(), "src/components/profile/profile-page.tsx"), "utf8");
+    const profileQueries = readFileSync(resolve(process.cwd(), "src/modules/profile/queries.ts"), "utf8");
+    const editForm = readFileSync(resolve(process.cwd(), "src/components/profile/edit-profile-form.tsx"), "utf8");
+    const updateAction = readFileSync(resolve(process.cwd(), "src/app/(user)/profil/ubah/actions.ts"), "utf8");
+
+    expect(profileQueries).toContain("fotoSampul: true");
+    expect(profilePage).toContain("user.fotoSampul");
+    expect(editForm).toContain('uploadFile(file, "covers")');
+    expect(editForm).toContain("Hapus foto sampul");
+    expect(editForm).toContain("coverPreview");
+    expect(updateAction).toContain("fotoSampul");
+  });
 });

@@ -86,6 +86,7 @@ model User {
   role               Role      @default(USER)
   userType           UserType?
   fotoProfil         String?
+  fotoSampul         String?
   jurusan            String?
   bio                String?
   trustScore         Int       @default(0)

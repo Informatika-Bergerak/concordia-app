@@ -18,6 +18,7 @@ export type ProfileUser = {
   role: Role;
   userType: UserType | null;
   fotoProfil: string | null;
+  fotoSampul?: string | null;
   jurusan: string | null;
   bio?: string | null;
   trustScore: number;
@@ -132,7 +133,13 @@ export function ProfilePage({
       </header>
 
       <main className={styles.profileCard}>
-        <div className={styles.cover} aria-hidden="true" />
+        <div className={styles.cover} aria-hidden={!user.fotoSampul}>
+          {user.fotoSampul && (
+            // URL is returned by the validated upload endpoint or existing profile data.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img className={styles.coverImage} src={user.fotoSampul} alt={`Foto sampul ${displayName}`} />
+          )}
+        </div>
         <div className={styles.profileBody}>
           <div className={styles.profileTopRow}>
             <div className={styles.avatar}>

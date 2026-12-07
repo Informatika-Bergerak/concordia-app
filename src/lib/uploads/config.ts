@@ -37,6 +37,7 @@ export const UPLOAD_RULES: Record<
 // Tambah entri baru di sini kalau modul baru butuh upload.
 export const UPLOAD_FOLDERS = {
   avatars: ["image"],
+  covers: ["image"],
   groups: ["image"],
   groupChat: ["image", "video"],
   forum: ["image", "video"],

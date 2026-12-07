@@ -12,6 +12,7 @@ export type ProfileRecord = {
   role: Role;
   userType: UserType | null;
   fotoProfil: string | null;
+  fotoSampul: string | null;
   jurusan: string | null;
   bio: string | null;
   trustScore: number;
@@ -28,6 +29,7 @@ const profileSelect = {
   role: true,
   userType: true,
   fotoProfil: true,
+  fotoSampul: true,
   jurusan: true,
   bio: true,
   trustScore: true,

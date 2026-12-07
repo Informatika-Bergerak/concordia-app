@@ -17,6 +17,7 @@ export type EditProfileUser = {
   jurusan: string | null;
   bio: string | null;
   fotoProfil: string | null;
+  fotoSampul: string | null;
   userType: "MAHASISWA" | "DOSEN" | null;
   createdAt: Date;
 };
@@ -35,6 +36,8 @@ export function EditProfileForm({ user, mode = "page", onClose }: EditProfileFor
   const [photo, setPhoto] = useState<UploadResult | null>(null);
   const [committedName, setCommittedName] = useState(user.nickname?.trim() || user.name);
   const [preview, setPreview] = useState(user.fotoProfil);
+  const [coverPreview, setCoverPreview] = useState(user.fotoSampul);
+  const [coverUpdate, setCoverUpdate] = useState<string | null | undefined>(undefined);
   const [isPreview, setIsPreview] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -91,6 +94,7 @@ export function EditProfileForm({ user, mode = "page", onClose }: EditProfileFor
     }
     setError(null);
     setPreview(URL.createObjectURL(file));
+    event.target.value = "";
     startTransition(async () => {
       try {
         const result = await uploadFile(file, "avatars");
@@ -101,6 +105,43 @@ export function EditProfileForm({ user, mode = "page", onClose }: EditProfileFor
         setError(uploadError instanceof Error ? uploadError.message : "Gagal mengunggah foto");
       }
     });
+  }
+
+  function handleCover(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const rule = UPLOAD_RULES.image;
+    if (!rule.mimes.includes(file.type)) {
+      setError(`Format sampul harus ${rule.label}.`);
+      event.target.value = "";
+      return;
+    }
+    if (file.size > rule.maxBytes) {
+      setError(`Ukuran sampul maksimal ${rule.maxBytes / 1024 / 1024} MB.`);
+      event.target.value = "";
+      return;
+    }
+    setError(null);
+    const previousCover = coverPreview;
+    setCoverPreview(URL.createObjectURL(file));
+    event.target.value = "";
+    startTransition(async () => {
+      try {
+        const result = await uploadFile(file, "covers");
+        setCoverUpdate(result.url);
+        setCoverPreview(result.url);
+      } catch (uploadError) {
+        setCoverPreview(previousCover);
+        setError(uploadError instanceof Error ? uploadError.message : "Gagal mengunggah sampul");
+      }
+    });
+  }
+
+  function handleRemoveCover() {
+    if (pending) return;
+    setError(null);
+    setCoverPreview(null);
+    setCoverUpdate(null);
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -114,6 +155,7 @@ export function EditProfileForm({ user, mode = "page", onClose }: EditProfileFor
         email,
         bio,
         fotoProfil: photo?.url,
+        fotoSampul: coverUpdate,
       });
       if (!result.ok) {
         setError(result.error);
@@ -187,7 +229,13 @@ export function EditProfileForm({ user, mode = "page", onClose }: EditProfileFor
           {isPreview ? (
             <div className={styles.previewPane}>
               <p className={styles.previewBanner}>Pratinjau tampilan profil</p>
-              <div className={styles.cover} aria-hidden="true" />
+              <div className={styles.cover} aria-hidden={!coverPreview}>
+                {coverPreview && (
+                  // URL is returned by the validated upload endpoint or existing profile data.
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img className={styles.coverImage} src={coverPreview} alt={`Pratinjau sampul ${displayName}`} />
+                )}
+              </div>
               <div className={styles.body}>
                 <div className={styles.avatar}>
                   {preview ? (
@@ -218,7 +266,37 @@ export function EditProfileForm({ user, mode = "page", onClose }: EditProfileFor
             </div>
           ) : (
             <>
-              <div className={styles.cover} aria-hidden="true" />
+              <div className={styles.cover}>
+                {coverPreview && (
+                  // URL is returned by the validated upload endpoint or existing profile data.
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img className={styles.coverImage} src={coverPreview} alt={`Sampul profil ${committedName}`} />
+                )}
+                <div className={styles.coverActions}>
+                  <label className={styles.coverActionButton} title="Ganti foto sampul">
+                    <ImagePlus size={20} strokeWidth={1.8} aria-hidden="true" />
+                    <span className={styles.visuallyHidden}>Ganti foto sampul</span>
+                    <input
+                      type="file"
+                      accept={UPLOAD_RULES.image.mimes.join(",")}
+                      onChange={handleCover}
+                      disabled={pending}
+                    />
+                  </label>
+                  {coverPreview && (
+                    <button
+                      type="button"
+                      className={styles.coverActionButton}
+                      aria-label="Hapus foto sampul"
+                      title="Hapus foto sampul"
+                      onClick={handleRemoveCover}
+                      disabled={pending}
+                    >
+                      <X size={20} strokeWidth={2} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+              </div>
               <div className={styles.body}>
                 <div className={styles.avatar}>
                   {preview ? (

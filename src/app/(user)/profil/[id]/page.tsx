@@ -38,6 +38,7 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
               jurusan: viewer.jurusan,
               bio: viewer.bio,
               fotoProfil: viewer.fotoProfil,
+              fotoSampul: viewer.fotoSampul,
               userType: viewer.userType,
               createdAt: viewer.createdAt,
             }

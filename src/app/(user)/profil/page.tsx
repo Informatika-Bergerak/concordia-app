@@ -35,6 +35,7 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
         role: user.role,
         userType: user.userType,
         fotoProfil: user.fotoProfil,
+        fotoSampul: user.fotoSampul,
         jurusan: user.jurusan,
         bio: user.bio,
         trustScore: user.trustScore,
@@ -58,6 +59,7 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
         jurusan: user.jurusan,
         bio: user.bio,
         fotoProfil: user.fotoProfil,
+        fotoSampul: user.fotoSampul,
         userType: user.userType,
         createdAt: user.createdAt,
       }}
