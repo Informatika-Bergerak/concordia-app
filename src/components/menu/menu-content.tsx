@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -112,9 +112,32 @@ function Accordion({
 export function MenuContent({ user, onNavigate }: MenuContentProps) {
   const pathname = usePathname();
   const [showAllMenuItems, setShowAllMenuItems] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const profileMenuRef = useRef<HTMLDivElement>(null);
   const staffSections = getStaffSections(user.role);
 
+  useEffect(() => {
+    if (!profileMenuOpen) return;
+    function handleClose(e: MouseEvent | KeyboardEvent) {
+      if (e instanceof KeyboardEvent) {
+        if (e.key === "Escape") setProfileMenuOpen(false);
+        return;
+      }
+      if (!profileMenuRef.current?.contains(e.target as Node)) {
+        setProfileMenuOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClose);
+    document.addEventListener("keydown", handleClose);
+    return () => {
+      document.removeEventListener("mousedown", handleClose);
+      document.removeEventListener("keydown", handleClose);
+    };
+  }, [profileMenuOpen]);
+
   function handleLogout() {
+    setProfileMenuOpen(false);
+    onNavigate?.();
     signOut({ redirectTo: "/login" });
   }
 
@@ -127,14 +150,44 @@ export function MenuContent({ user, onNavigate }: MenuContentProps) {
           <div className={styles.profileName}>{user.name}</div>
           <RoleBadge role={user.role} userType={user.userType} hideStudent={false} />
         </div>
-        <Link
-          href="/profil"
-          className={styles.profileChevron}
-          aria-label="Lihat profil"
-          onClick={onNavigate}
-        >
-          <ChevronDown size={18} />
-        </Link>
+        <div ref={profileMenuRef} className={styles.profileMenuWrap}>
+          <button
+            type="button"
+            className={styles.profileChevron}
+            aria-label="Menu profil"
+            aria-expanded={profileMenuOpen}
+            aria-haspopup="menu"
+            onClick={() => setProfileMenuOpen((v) => !v)}
+          >
+            <ChevronDown
+              size={18}
+              className={`${styles.profileChevronIcon} ${profileMenuOpen ? styles.profileChevronOpen : ""}`}
+            />
+          </button>
+          {profileMenuOpen && (
+            <div role="menu" className={styles.profileMenu}>
+              <Link
+                href="/profil"
+                role="menuitem"
+                className={styles.profileMenuItem}
+                onClick={() => {
+                  setProfileMenuOpen(false);
+                  onNavigate?.();
+                }}
+              >
+                Detail Profile
+              </Link>
+              <button
+                type="button"
+                role="menuitem"
+                className={`${styles.profileMenuItem} ${styles.profileMenuLogout}`}
+                onClick={handleLogout}
+              >
+                Log Out
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Create post */}
@@ -221,11 +274,6 @@ export function MenuContent({ user, onNavigate }: MenuContentProps) {
         pathname={pathname}
         onNavigate={onNavigate}
       />
-
-      {/* Logout */}
-      <button type="button" className={styles.logoutBtn} onClick={handleLogout}>
-        Log Out
-      </button>
     </div>
   );
 }

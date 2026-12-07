@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { expect, test } from "vitest";
 import { getStaffSections } from "../src/components/menu/menu-config";
 
@@ -15,4 +17,13 @@ test("MODERATOR hanya memiliki menu moderasi", () => {
 test("ADMIN memiliki seluruh tautan staf", () => {
   const links = getStaffSections("ADMIN").flatMap((section) => section.links).map((link) => link.href);
   expect(links).toEqual(expect.arrayContaining(["/moderator", "/admin", "/admin/laporan", "/admin/users", "/admin/audit-logs"]));
+});
+
+test("sidebar profile chevron acts as dropdown with Detail Profile and Log Out and omits bottom logout button", () => {
+  const source = readFileSync(resolve(process.cwd(), "src/components/menu/menu-content.tsx"), "utf8");
+  expect(source).toContain('aria-haspopup="menu"');
+  expect(source).toContain('role="menu"');
+  expect(source).toContain("Detail Profile");
+  expect(source).toContain("Log Out");
+  expect(source).not.toContain("styles.logoutBtn");
 });
