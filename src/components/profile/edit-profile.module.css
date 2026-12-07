@@ -14,16 +14,16 @@
 .saveButton:hover:not(:disabled) { background: #a80006; }
 .saveButton:disabled, .previewButton:disabled { opacity: .6; cursor: wait; }
 
-.card { margin: 16px 8px 0; overflow: hidden; background: #fff; border-radius: 15px; box-shadow: 0 2px 8px rgba(52,39,45,.15); }
-.cover { position: relative; overflow: hidden; height: 195px; margin: 16px 10px 0; border-radius: 15px; background: #e79a9d; }
-.coverImage { width: 100%; height: 100%; object-fit: cover; display: block; }
+.card { margin: 12px 8px 0; overflow: hidden; background: #fff; border-radius: 15px; box-shadow: 0 2px 8px rgba(52,39,45,.15); }
+.cover { position: relative; overflow: hidden; width: 100%; aspect-ratio: 3 / 1; margin: 0; border-radius: 0; background: #e79a9d; flex-shrink: 0; }
+.coverImage { width: 100%; height: 100%; object-fit: cover; object-position: center; display: block; }
 .coverActions { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 14px; background: rgba(33, 3, 41, 0.22); }
 .coverActionButton { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(33, 3, 41, 0.58); color: #fff; cursor: pointer; transition: background var(--transition-fast, 150ms ease); }
 .coverActionButton:hover:not(:disabled) { background: rgba(33, 3, 41, 0.78); }
 .coverActionButton:disabled { opacity: .6; cursor: wait; }
 .coverActionButton input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .body { position: relative; padding: 0 24px 36px; }
-.avatar { position: relative; z-index: 2; display: flex; align-items: center; justify-content: center; width: 136px; height: 136px; margin-top: -70px; overflow: hidden; border: 3px solid #fff; border-radius: 50%; background: #e79a9d; color: #fff; }
+.avatar { position: relative; z-index: 2; display: flex; align-items: center; justify-content: center; width: 112px; height: 112px; margin-top: -56px; overflow: hidden; border: 3px solid #fff; border-radius: 50%; background: #e79a9d; color: #fff; }
 .avatar img { width: 100%; height: 100%; object-fit: cover; }
 .avatarUpload { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(33, 3, 41, 0.36); color: #fff; cursor: pointer; transition: background var(--transition-fast, 150ms ease); }
 .avatarUpload:hover { background: rgba(33, 3, 41, 0.52); }
@@ -130,11 +130,6 @@
     border-radius: 0;
     box-shadow: none;
   }
-  .cover {
-    height: 170px;
-    margin: 0;
-    border-radius: 0;
-  }
   .avatar {
     width: 112px;
     height: 112px;
@@ -150,6 +145,7 @@
   .previewButton { padding: 0 10px; font-size: 12px; }
   .saveButton { min-width: 84px; padding: 0 14px; font-size: 12px; }
   .body { padding-left: 16px; padding-right: 16px; }
+  .avatar { width: 96px; height: 96px; margin-top: -48px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

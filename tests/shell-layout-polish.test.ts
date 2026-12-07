@@ -252,14 +252,18 @@ describe("Security upgrade and UI polish validation", () => {
     expect(profileMenu).toContain('mode="modal"');
   });
 
-  it("profile cover image supports upload, removal, preview, persistence, and display", () => {
+  it("profile cover image supports upload, removal, preview, persistence, and consistent 3:1 ratio", () => {
     const profilePage = readFileSync(resolve(process.cwd(), "src/components/profile/profile-page.tsx"), "utf8");
+    const profileCss = readFileSync(resolve(process.cwd(), "src/components/profile/profile-page.module.css"), "utf8");
     const profileQueries = readFileSync(resolve(process.cwd(), "src/modules/profile/queries.ts"), "utf8");
     const editForm = readFileSync(resolve(process.cwd(), "src/components/profile/edit-profile-form.tsx"), "utf8");
+    const editCss = readFileSync(resolve(process.cwd(), "src/components/profile/edit-profile.module.css"), "utf8");
     const updateAction = readFileSync(resolve(process.cwd(), "src/app/(user)/profil/ubah/actions.ts"), "utf8");
 
     expect(profileQueries).toContain("fotoSampul: true");
     expect(profilePage).toContain("user.fotoSampul");
+    expect(profileCss).toContain("aspect-ratio: 3 / 1");
+    expect(editCss).toContain("aspect-ratio: 3 / 1");
     expect(editForm).toContain('uploadFile(file, "covers")');
     expect(editForm).toContain("Hapus foto sampul");
     expect(editForm).toContain("coverPreview");
