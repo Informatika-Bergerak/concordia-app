@@ -1,6 +1,10 @@
 import type { ForumRealtimeEvent } from "./forum-types";
 
-type ForumEventListener = (event: ForumRealtimeEvent) => void;
+export type ForumEventMeta = {
+  targetUserId?: number;
+};
+
+type ForumEventListener = (event: ForumRealtimeEvent, meta?: ForumEventMeta) => void;
 
 const globalBus = globalThis as typeof globalThis & {
   __concordiaForumListeners?: Set<ForumEventListener>;
@@ -23,10 +27,10 @@ export function subscribeForumEvents(listener: ForumEventListener): () => void {
 }
 
 /** Broadcast a forum mutation event to every connected realtime listener. */
-export function emitForumEvent(event: ForumRealtimeEvent): void {
+export function emitForumEvent(event: ForumRealtimeEvent, meta?: ForumEventMeta): void {
   for (const listener of getListeners()) {
     try {
-      listener(event);
+      listener(event, meta);
     } catch (error) {
       console.error("[forum-ws] Listener error:", (error as Error).message);
     }

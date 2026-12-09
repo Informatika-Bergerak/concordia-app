@@ -89,7 +89,8 @@
 .fullNameHandle { margin: 2px 0 0; color: #625d60; font-size: 15px; font-weight: 400; line-height: 1.3; }
 .roleLine { margin: 8px 0 0; color: #625d60; font-size: 15px; }
 .bio { margin: 12px 0 0; color: #272326; font-size: 15px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: break-word; }
-.joined { display: flex; align-items: center; gap: 7px; margin: 12px 0 0; color: #625d60; font-size: 14px; }
+.joined { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin: 12px 0 0; color: #625d60; font-size: 14px; }
+.privateBadge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; background: #f3eff1; color: #544d51; font-size: 12px; font-weight: 700; }
 .trustSection { margin-top: 30px; }
 .trustHeading { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .trustHeading h2 { margin: 0; font-size: 15px; }
@@ -107,6 +108,11 @@
 .emptyState { min-height: 240px; padding: 44px 24px; text-align: center; }
 .emptyState h2 { margin: 0; font-size: clamp(28px, 7vw, 34px); line-height: 1.35; text-decoration: underline; text-decoration-color: #1797dc; text-decoration-thickness: 4px; text-underline-offset: 3px; }
 .emptyState p { margin: 16px 0 0; color: #625d60; font-size: 14px; }
+
+.privateState { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 240px; padding: 44px 24px; text-align: center; }
+.privateIconWrap { display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 56px; margin-bottom: 14px; border-radius: 50%; background: #f8e6e7; color: #c90008; }
+.privateState h2 { margin: 0; font-size: 20px; font-weight: 700; color: #272326; }
+.privateState p { max-width: 420px; margin: 8px 0 0; color: #625d60; font-size: 14px; line-height: 1.5; }
 
 .postList { display: flex; flex-direction: column; gap: 12px; }
 

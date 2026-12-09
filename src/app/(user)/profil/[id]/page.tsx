@@ -1,11 +1,22 @@
 import { notFound } from "next/navigation";
 import { ProfilePage } from "@/components/profile/profile-page";
 import { requireRole } from "@/lib/auth/guards";
+import { getLikedPostsByUser, getPostsByAuthor, getRepliesByAuthor } from "@/modules/forum/queries";
+import { getPublicGroupsByUser } from "@/modules/group/queries";
 import { getProfileById, getProfileRecommendations } from "@/modules/profile/queries";
 
-export default async function PublicProfilePage({ params }: { params: Promise<{ id: string }> }) {
+const VALID_TABS = ["threads", "liked", "replies", "groups"] as const;
+type Tab = (typeof VALID_TABS)[number];
+
+export default async function PublicProfilePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string>>;
+}) {
   const { user: viewer } = await requireRole(["USER", "MODERATOR", "ADMIN"]);
-  const { id } = await params;
+  const [{ id }, resolvedSearchParams] = await Promise.all([params, searchParams]);
   const profileId = Number(id);
 
   if (!Number.isInteger(profileId) || profileId <= 0) notFound();
@@ -13,20 +24,30 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
   const profile = await getProfileById(profileId);
   if (!profile) notFound();
 
-  const recommendations = await getProfileRecommendations(profile.id);
+  const rawTab = resolvedSearchParams.tab ?? "threads";
+  const tab: Tab = (VALID_TABS as readonly string[]).includes(rawTab) ? (rawTab as Tab) : "threads";
 
   const isOwnProfile = profile.id === viewer.id;
+  const isPrivateRestricted = profile.isProfilePrivate && !isOwnProfile;
+
+  const [threads, liked, replies, groups, recommendations] = await Promise.all([
+    !isPrivateRestricted && tab === "threads" ? getPostsByAuthor(profile.id) : Promise.resolve([]),
+    !isPrivateRestricted && tab === "liked" ? getLikedPostsByUser(profile.id) : Promise.resolve([]),
+    !isPrivateRestricted && tab === "replies" ? getRepliesByAuthor(profile.id) : Promise.resolve([]),
+    !isPrivateRestricted && tab === "groups" ? getPublicGroupsByUser(profile.id, viewer.id) : Promise.resolve([]),
+    getProfileRecommendations(profile.id),
+  ]);
 
   return (
     <ProfilePage
       user={profile}
       viewerId={viewer.id}
       viewerRole={viewer.role}
-      tab="threads"
-      threads={[]}
-      liked={[]}
-      replies={[]}
-      groups={[]}
+      tab={tab}
+      threads={threads}
+      liked={liked}
+      replies={replies}
+      groups={groups}
       isOwnProfile={isOwnProfile}
       editUser={
         isOwnProfile

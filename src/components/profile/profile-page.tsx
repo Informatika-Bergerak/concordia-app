@@ -1,6 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowLeft, CalendarDays, MessageSquare, UserRound, Users } from "lucide-react";
+import { ArrowLeft, CalendarDays, Lock, MessageSquare, UserRound, Users } from "lucide-react";
 import type { Role, UserType } from "@/generated/prisma/enums";
 import { getTrustProgress } from "@/modules/trust/progression";
 import type { FeedPost } from "@/modules/forum/types";
@@ -122,7 +122,8 @@ export function ProfilePage({
   const trust = getTrustProgress(user.trustScore);
   const roleLabel = getRoleLabel(user.role, user.userType);
   const profileLine = user.jurusan ? `${roleLabel} - ${user.jurusan}` : roleLabel;
-  const base = `/profil`;
+  const base = isOwnProfile ? "/profil" : `/profil/${user.id}`;
+  const isPrivateRestricted = user.isProfilePrivate && !isOwnProfile;
 
   return (
     <div className={styles.page}>
@@ -156,7 +157,14 @@ export function ProfilePage({
               {showFullName && <p className={styles.fullNameHandle}>{user.name}</p>}
               <p className={styles.roleLine}>{profileLine}</p>
               {bio && <p className={styles.bio}>{bio}</p>}
-              <p className={styles.joined}><CalendarDays size={16} aria-hidden="true" /> Joined {formatJoinedDate(user.createdAt)}</p>
+              <p className={styles.joined}>
+                <CalendarDays size={16} aria-hidden="true" /> Joined {formatJoinedDate(user.createdAt)}
+                {user.isProfilePrivate && (
+                  <span className={styles.privateBadge}>
+                    <Lock size={12} aria-hidden="true" /> Privat
+                  </span>
+                )}
+              </p>
             </section>
 
             {user.role !== "ADMIN" && (
@@ -173,93 +181,121 @@ export function ProfilePage({
             )}
           </div>
 
-          <nav className={styles.tabs} aria-label="Konten profil">
-            <Link href={`${base}?tab=threads`} className={tab === "threads" ? styles.tabActive : styles.tab} aria-current={tab === "threads" ? "page" : undefined}>Threads</Link>
-            <Link href={`${base}?tab=liked`} className={tab === "liked" ? styles.tabActive : styles.tab} aria-current={tab === "liked" ? "page" : undefined}>Liked</Link>
-            <Link href={`${base}?tab=replies`} className={tab === "replies" ? styles.tabActive : styles.tab} aria-current={tab === "replies" ? "page" : undefined}>Replies</Link>
-            <Link href={`${base}?tab=groups`} className={tab === "groups" ? styles.tabActive : styles.tab} aria-current={tab === "groups" ? "page" : undefined}>Group</Link>
-          </nav>
+          {!isPrivateRestricted && (
+            <nav className={styles.tabs} aria-label="Konten profil">
+              <Link href={`${base}?tab=threads`} className={tab === "threads" ? styles.tabActive : styles.tab} aria-current={tab === "threads" ? "page" : undefined}>Threads</Link>
+              <Link href={`${base}?tab=liked`} className={tab === "liked" ? styles.tabActive : styles.tab} aria-current={tab === "liked" ? "page" : undefined}>Liked</Link>
+              <Link href={`${base}?tab=replies`} className={tab === "replies" ? styles.tabActive : styles.tab} aria-current={tab === "replies" ? "page" : undefined}>Replies</Link>
+              <Link href={`${base}?tab=groups`} className={tab === "groups" ? styles.tabActive : styles.tab} aria-current={tab === "groups" ? "page" : undefined}>Group</Link>
+            </nav>
+          )}
         </section>
 
         <section className={styles.tabContent} aria-label="Konten tab profil">
-          {tab === "threads" && (
-            threads.length > 0 ? (
-              <div className={styles.postList}>
-                {threads.map((post) => (
-                  <PostCard key={post.id} post={post} viewerRole={viewerRole} viewerId={viewerId} previewCommentLimit={2} />
-                ))}
-              </div>
-            ) : (
-              <div className={styles.tabCard}>
-                <EmptyState title="You haven't posted yet" desc="Postingan yang kamu buat akan muncul di sini." />
-              </div>
-            )
-          )}
-
-          {tab === "liked" && (
-            liked.length > 0 ? (
-              <div className={styles.postList}>
-                {liked.map((post) => (
-                  <PostCard key={post.id} post={post} viewerRole={viewerRole} viewerId={viewerId} previewCommentLimit={2} />
-                ))}
-              </div>
-            ) : (
-              <div className={styles.tabCard}>
-                <EmptyState title="Belum ada postingan yang disukai" desc="Postingan yang disukai akan muncul di sini." />
-              </div>
-            )
-          )}
-
-          {tab === "replies" && (
+          {isPrivateRestricted ? (
             <div className={styles.tabCard}>
-              {replies.length > 0 ? (
-                <ul className={styles.replyList}>
-                  {replies.map((reply) => (
-                    <li key={reply.id} className={styles.replyItem}>
-                      <Link href={`/beranda/post/${reply.postId}`} className={styles.replyLink}>
-                        <div className={styles.replyContext}>
-                          <MessageSquare size={14} aria-hidden="true" />
-                          <span>Membalas postingan {getDisplayName(reply.post.author.nickname, reply.post.author.name)}</span>
-                        </div>
-                        <p className={styles.replyText}>{reply.text || (reply.gifUrl ? "[GIF]" : "")}</p>
-                        <time className={styles.replyTime} dateTime={reply.createdAt.toISOString()}>{timeAgo(reply.createdAt)}</time>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <EmptyState title="Belum ada balasan" desc="Balasan yang kamu tulis akan muncul di sini." />
-              )}
+              <section className={styles.privateState} aria-labelledby="private-profile-title">
+                <div className={styles.privateIconWrap} aria-hidden="true">
+                  <Lock size={26} strokeWidth={2} />
+                </div>
+                <h2 id="private-profile-title">Profil ini bersifat privat</h2>
+                <p>Hanya detail profil yang dapat dilihat. Postingan, postingan yang disukai, balasan, dan grup disembunyikan.</p>
+              </section>
             </div>
-          )}
+          ) : (
+            <>
+              {tab === "threads" && (
+                threads.length > 0 ? (
+                  <div className={styles.postList}>
+                    {threads.map((post) => (
+                      <PostCard key={post.id} post={post} viewerRole={viewerRole} viewerId={viewerId} previewCommentLimit={2} />
+                    ))}
+                  </div>
+                ) : (
+                  <div className={styles.tabCard}>
+                    <EmptyState
+                      title={isOwnProfile ? "You haven't posted yet" : "Belum ada postingan"}
+                      desc={isOwnProfile ? "Postingan yang kamu buat akan muncul di sini." : "Pengguna ini belum membuat postingan."}
+                    />
+                  </div>
+                )
+              )}
 
-          {tab === "groups" && (
-            <div className={styles.tabCard}>
-              {groups.length > 0 ? (
-                <ul className={styles.groupList}>
-                  {groups.map((group) => (
-                    <li key={group.id}>
-                      <Link href={`/grup/${group.id}`} className={styles.groupItem}>
-                        <div className={styles.groupAvatar}>
-                          {group.photo ? (
-                            <Image src={group.photo} alt={group.name} width={46} height={46} unoptimized />
-                          ) : (
-                            <span>{getInitials(group.name) || <Users size={20} />}</span>
-                          )}
-                        </div>
-                        <div className={styles.groupBody}>
-                          <strong className={styles.groupName}>{group.name}</strong>
-                          <span className={styles.groupMeta}>{group.memberCount} anggota</span>
-                          {group.description && <p className={styles.groupDesc}>{group.description}</p>}
-                        </div>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <EmptyState title="Belum ada grup" desc="Grup publik yang diikuti akan muncul di sini." />
+              {tab === "liked" && (
+                liked.length > 0 ? (
+                  <div className={styles.postList}>
+                    {liked.map((post) => (
+                      <PostCard key={post.id} post={post} viewerRole={viewerRole} viewerId={viewerId} previewCommentLimit={2} />
+                    ))}
+                  </div>
+                ) : (
+                  <div className={styles.tabCard}>
+                    <EmptyState
+                      title="Belum ada postingan yang disukai"
+                      desc={isOwnProfile ? "Postingan yang disukai akan muncul di sini." : "Pengguna ini belum menyukai postingan apa pun."}
+                    />
+                  </div>
+                )
               )}
-            </div>
+
+              {tab === "replies" && (
+                <div className={styles.tabCard}>
+                  {replies.length > 0 ? (
+                    <ul className={styles.replyList}>
+                      {replies.map((reply) => (
+                        <li key={reply.id} className={styles.replyItem}>
+                          <Link href={`/beranda/post/${reply.postId}`} className={styles.replyLink}>
+                            <div className={styles.replyContext}>
+                              <MessageSquare size={14} aria-hidden="true" />
+                              <span>Membalas postingan {getDisplayName(reply.post.author.nickname, reply.post.author.name)}</span>
+                            </div>
+                            <p className={styles.replyText}>{reply.text || (reply.gifUrl ? "[GIF]" : "")}</p>
+                            <time className={styles.replyTime} dateTime={reply.createdAt.toISOString()}>{timeAgo(reply.createdAt)}</time>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <EmptyState
+                      title="Belum ada balasan"
+                      desc={isOwnProfile ? "Balasan yang kamu tulis akan muncul di sini." : "Pengguna ini belum menulis balasan."}
+                    />
+                  )}
+                </div>
+              )}
+
+              {tab === "groups" && (
+                <div className={styles.tabCard}>
+                  {groups.length > 0 ? (
+                    <ul className={styles.groupList}>
+                      {groups.map((group) => (
+                        <li key={group.id}>
+                          <Link href={`/grup/${group.id}`} className={styles.groupItem}>
+                            <div className={styles.groupAvatar}>
+                              {group.photo ? (
+                                <Image src={group.photo} alt={group.name} width={46} height={46} unoptimized />
+                              ) : (
+                                <span>{getInitials(group.name) || <Users size={20} />}</span>
+                              )}
+                            </div>
+                            <div className={styles.groupBody}>
+                              <strong className={styles.groupName}>{group.name}</strong>
+                              <span className={styles.groupMeta}>{group.memberCount} anggota</span>
+                              {group.description && <p className={styles.groupDesc}>{group.description}</p>}
+                            </div>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <EmptyState
+                      title="Belum ada grup"
+                      desc={isOwnProfile ? "Grup publik yang diikuti akan muncul di sini." : "Pengguna ini belum bergabung dengan grup publik mana pun."}
+                    />
+                  )}
+                </div>
+              )}
+            </>
           )}
         </section>
       </main>

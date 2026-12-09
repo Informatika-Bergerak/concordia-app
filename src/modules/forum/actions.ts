@@ -93,9 +93,13 @@ export async function createPostAction(input: unknown): Promise<ForumActionResul
     });
     const broadcastPost = await getPostByIdForBroadcast(post.id);
     if (broadcastPost) {
-      emitForumEvent({ type: "post:created", post: broadcastPost });
+      emitForumEvent(
+        { type: "post:created", post: broadcastPost },
+        user.isProfilePrivate ? { targetUserId: user.id } : undefined,
+      );
     }
     revalidatePath("/beranda");
+    revalidatePath("/profil");
     return { ok: true, id: post.id };
   } catch (error) {
     console.error("[forum] Gagal membuat postingan:", (error as Error).message);
@@ -107,16 +111,23 @@ export async function deletePostAction(input: unknown): Promise<ForumActionResul
   const { user } = await requireRole(["USER", "MODERATOR", "ADMIN"]);
   const parsed = postIdSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Postingan tidak valid" };
-  const post = await prisma.forumPost.findUnique({ where: { id: parsed.data.postId }, select: { id: true, authorId: true } });
+  const post = await prisma.forumPost.findUnique({
+    where: { id: parsed.data.postId },
+    select: { id: true, authorId: true, author: { select: { isProfilePrivate: true } } },
+  });
   if (!post) return { ok: false, error: "Postingan tidak ditemukan" };
   const allowed = post.authorId === user.id || user.role === "MODERATOR" || user.role === "ADMIN";
   if (!allowed) return { ok: false, error: "Anda tidak memiliki izin menghapus postingan ini" };
   try {
     await prisma.forumPost.delete({ where: { id: post.id } });
-    emitForumEvent({ type: "post:deleted", postId: String(post.id) });
+    emitForumEvent(
+      { type: "post:deleted", postId: String(post.id) },
+      post.author.isProfilePrivate ? { targetUserId: post.authorId } : undefined,
+    );
     revalidatePath("/beranda");
     revalidatePath("/search");
     revalidatePath("/disukai");
+    revalidatePath("/profil");
     return { ok: true };
   } catch (error) {
     console.error("[forum] Gagal menghapus postingan:", (error as Error).message);
@@ -136,9 +147,16 @@ export async function voteForumPollAction(
     const { postId, counts, voters } = await prisma.$transaction(async (tx) => {
       const poll = await tx.forumPoll.findUnique({
         where: { id: pollId },
-        select: { id: true, postId: true, options: { select: { id: true } } },
+        select: {
+          id: true,
+          postId: true,
+          post: { select: { authorId: true, author: { select: { isProfilePrivate: true } } } },
+          options: { select: { id: true } },
+        },
       });
-      if (!poll || !poll.options.some((option) => option.id === optionId)) throw new Error("INVALID_POLL");
+      if (!poll || (poll.post.author.isProfilePrivate && poll.post.authorId !== user.id) || !poll.options.some((option) => option.id === optionId)) {
+        throw new Error("INVALID_POLL");
+      }
 
       await tx.forumPollVote.upsert({
         where: { pollId_userId: { pollId, userId: user.id } },
@@ -197,10 +215,14 @@ export async function togglePostLikeAction(input: unknown): Promise<ForumActionR
   const existing = await prisma.forumPostLike.findUnique({ where: { postId_userId: { postId, userId: user.id } }, select: { id: true } });
   let liked: boolean;
   let count: number;
+  let targetUserId: number | undefined;
   try {
-    ({ liked, count } = await prisma.$transaction(async (tx) => {
-      const post = await tx.forumPost.findUnique({ where: { id: postId }, select: { id: true } });
-      if (!post) throw new Error("NOT_FOUND");
+    ({ liked, count, targetUserId } = await prisma.$transaction(async (tx) => {
+      const post = await tx.forumPost.findUnique({
+        where: { id: postId },
+        select: { id: true, authorId: true, author: { select: { isProfilePrivate: true } } },
+      });
+      if (!post || (post.author.isProfilePrivate && post.authorId !== user.id)) throw new Error("NOT_FOUND");
       if (existing) {
         await tx.forumPostLike.delete({ where: { id: existing.id } });
         await reverseInvalidEngagementMilestones(tx, postId, "LIKE");
@@ -209,7 +231,11 @@ export async function togglePostLikeAction(input: unknown): Promise<ForumActionR
         await tx.forumPostLike.create({ data: { postId, userId: user.id, trustEligible } });
         await rewardEngagementMilestones(tx, postId, "LIKE");
       }
-      return { liked: !existing, count: await tx.forumPostLike.count({ where: { postId } }) };
+      return {
+        liked: !existing,
+        count: await tx.forumPostLike.count({ where: { postId } }),
+        targetUserId: post.author.isProfilePrivate ? post.authorId : undefined,
+      };
     }));
   } catch (error) {
     if ((error as Error).message === "NOT_FOUND") return { ok: false, error: "Postingan tidak ditemukan" };
@@ -222,7 +248,7 @@ export async function togglePostLikeAction(input: unknown): Promise<ForumActionR
     count,
     actorId: user.id,
     liked,
-  });
+  }, targetUserId !== undefined ? { targetUserId } : undefined);
   revalidatePath("/beranda");
   return { ok: true, liked, count };
 }
@@ -234,9 +260,17 @@ export async function deleteCommentAction(input: unknown): Promise<ForumActionRe
 
   const comment = await prisma.forumComment.findUnique({
     where: { id: parsed.data.commentId },
-    select: { id: true, authorId: true, postId: true },
+    select: {
+      id: true,
+      authorId: true,
+      postId: true,
+      author: { select: { isProfilePrivate: true } },
+      post: { select: { authorId: true, author: { select: { isProfilePrivate: true } } } },
+    },
   });
-  if (!comment) return { ok: false, error: "Komentar tidak ditemukan" };
+  if (!comment || (comment.post.author.isProfilePrivate && comment.post.authorId !== user.id)) {
+    return { ok: false, error: "Komentar tidak ditemukan" };
+  }
 
   const allowed = comment.authorId === user.id || user.role === "MODERATOR" || user.role === "ADMIN";
   if (!allowed) return { ok: false, error: "Anda tidak memiliki izin menghapus komentar ini" };
@@ -247,15 +281,21 @@ export async function deleteCommentAction(input: unknown): Promise<ForumActionRe
       await reverseInvalidEngagementMilestones(tx, comment.postId, "COMMENT");
       return tx.forumComment.count({ where: { postId: comment.postId } });
     });
+    const targetUserId = comment.post.author.isProfilePrivate
+      ? comment.post.authorId
+      : comment.author.isProfilePrivate
+        ? comment.authorId
+        : undefined;
     emitForumEvent({
       type: "comment:deleted",
       postId: String(comment.postId),
       commentId: String(comment.id),
       count,
-    });
+    }, targetUserId !== undefined ? { targetUserId } : undefined);
     revalidatePath("/beranda");
     revalidatePath("/search");
     revalidatePath("/disukai");
+    revalidatePath("/profil");
     return { ok: true };
   } catch (error) {
     console.error("[forum] Gagal menghapus komentar:", (error as Error).message);
@@ -276,12 +316,22 @@ export async function createCommentAction(
     return { ok: false, error: "GIF komentar tidak valid" };
   }
 
-  const post = await prisma.forumPost.findUnique({ where: { id: postId }, select: { id: true } });
-  if (!post) return { ok: false, error: "Postingan tidak ditemukan" };
+  const post = await prisma.forumPost.findUnique({
+    where: { id: postId },
+    select: { id: true, authorId: true, author: { select: { isProfilePrivate: true } } },
+  });
+  if (!post || (post.author.isProfilePrivate && post.authorId !== user.id)) {
+    return { ok: false, error: "Postingan tidak ditemukan" };
+  }
 
   if (parentId) {
-    const parent = await prisma.forumComment.findUnique({ where: { id: parentId }, select: { id: true, postId: true } });
-    if (!parent || parent.postId !== postId) return { ok: false, error: "Komentar induk tidak valid" };
+    const parent = await prisma.forumComment.findUnique({
+      where: { id: parentId },
+      select: { id: true, postId: true, authorId: true, author: { select: { isProfilePrivate: true } } },
+    });
+    if (!parent || parent.postId !== postId || (parent.author.isProfilePrivate && parent.authorId !== user.id)) {
+      return { ok: false, error: "Komentar induk tidak valid" };
+    }
   }
 
   const uniqueMentionIds = [...new Set(mentionUserIds)];
@@ -346,13 +396,19 @@ export async function createCommentAction(
       })),
       replies: [],
     };
+    const targetUserId = post.author.isProfilePrivate
+      ? post.authorId
+      : user.isProfilePrivate
+        ? user.id
+        : undefined;
     emitForumEvent({
       type: "comment:created",
       postId: String(postId),
       count,
       comment: feedComment,
-    });
+    }, targetUserId !== undefined ? { targetUserId } : undefined);
     revalidatePath("/beranda");
+    revalidatePath("/profil");
     return {
       ok: true,
       id: comment.id,
@@ -371,7 +427,10 @@ export async function editPostAction(input: unknown): Promise<ForumActionResult>
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Data tidak valid" };
 
   const { postId, text } = parsed.data;
-  const post = await prisma.forumPost.findUnique({ where: { id: postId }, select: { id: true, authorId: true } });
+  const post = await prisma.forumPost.findUnique({
+    where: { id: postId },
+    select: { id: true, authorId: true, author: { select: { isProfilePrivate: true } } },
+  });
   if (!post) return { ok: false, error: "Postingan tidak ditemukan" };
   if (post.authorId !== user.id) return { ok: false, error: "Anda hanya bisa mengedit postingan sendiri" };
 
@@ -383,10 +442,11 @@ export async function editPostAction(input: unknown): Promise<ForumActionResult>
       text,
       hashtags: parseHashtags(text).map((hashtag) => hashtag.value),
       isEdited: true,
-    });
+    }, post.author.isProfilePrivate ? { targetUserId: post.authorId } : undefined);
     revalidatePath("/beranda");
     revalidatePath("/search");
     revalidatePath("/disukai");
+    revalidatePath("/profil");
     return { ok: true };
   } catch (error) {
     console.error("[forum] Gagal mengedit postingan:", (error as Error).message);
@@ -400,23 +460,39 @@ export async function editCommentAction(input: unknown): Promise<ForumActionResu
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Data tidak valid" };
 
   const { commentId, text } = parsed.data;
-  const comment = await prisma.forumComment.findUnique({ where: { id: commentId }, select: { id: true, authorId: true, postId: true, gifUrl: true } });
+  const comment = await prisma.forumComment.findUnique({
+    where: { id: commentId },
+    select: {
+      id: true,
+      authorId: true,
+      postId: true,
+      gifUrl: true,
+      author: { select: { isProfilePrivate: true } },
+      post: { select: { authorId: true, author: { select: { isProfilePrivate: true } } } },
+    },
+  });
   if (!comment) return { ok: false, error: "Komentar tidak ditemukan" };
   if (comment.authorId !== user.id) return { ok: false, error: "Anda hanya bisa mengedit komentar sendiri" };
   if (!text && !comment.gifUrl) return { ok: false, error: "Komentar tidak boleh kosong." };
 
   try {
     const updated = await prisma.forumComment.update({ where: { id: comment.id }, data: { text, isEdited: true }, select: { text: true } });
+    const targetUserId = comment.post.author.isProfilePrivate
+      ? comment.post.authorId
+      : comment.author.isProfilePrivate
+        ? comment.authorId
+        : undefined;
     emitForumEvent({
       type: "comment:updated",
       postId: String(comment.postId),
       commentId: String(comment.id),
       text: updated.text,
       isEdited: true,
-    });
+    }, targetUserId !== undefined ? { targetUserId } : undefined);
     revalidatePath("/beranda");
     revalidatePath("/search");
     revalidatePath("/disukai");
+    revalidatePath("/profil");
     return { ok: true, text: updated.text };
   } catch (error) {
     console.error("[forum] Gagal mengedit komentar:", (error as Error).message);
@@ -435,13 +511,26 @@ export async function toggleCommentLikeAction(
   let liked: boolean;
   let count: number;
   let postId: number;
+  let targetUserId: number | undefined;
   try {
-    ({ liked, count, postId } = await prisma.$transaction(async (tx) => {
+    ({ liked, count, postId, targetUserId } = await prisma.$transaction(async (tx) => {
       const comment = await tx.forumComment.findUnique({
         where: { id: commentId },
-        select: { id: true, postId: true },
+        select: {
+          id: true,
+          postId: true,
+          authorId: true,
+          author: { select: { isProfilePrivate: true } },
+          post: { select: { authorId: true, author: { select: { isProfilePrivate: true } } } },
+        },
       });
-      if (!comment) throw new Error("NOT_FOUND");
+      if (
+        !comment ||
+        (comment.post.author.isProfilePrivate && comment.post.authorId !== user.id) ||
+        (comment.author.isProfilePrivate && comment.authorId !== user.id)
+      ) {
+        throw new Error("NOT_FOUND");
+      }
       const existing = await tx.forumCommentLike.findUnique({
         where: { commentId_userId: { commentId, userId: user.id } },
         select: { id: true },
@@ -455,6 +544,11 @@ export async function toggleCommentLikeAction(
         liked: !existing,
         count: await tx.forumCommentLike.count({ where: { commentId } }),
         postId: comment.postId,
+        targetUserId: comment.post.author.isProfilePrivate
+          ? comment.post.authorId
+          : comment.author.isProfilePrivate
+            ? comment.authorId
+            : undefined,
       };
     }));
   } catch (error) {
@@ -470,7 +564,7 @@ export async function toggleCommentLikeAction(
     count,
     actorId: user.id,
     liked,
-  });
+  }, targetUserId !== undefined ? { targetUserId } : undefined);
   revalidatePath("/beranda");
   return { ok: true, liked, count };
 }
