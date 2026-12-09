@@ -18,7 +18,7 @@ const FORUM_WS_PATH = "/ws/forum";
 const EVENT_WS_PATH = "/ws/events";
 const HEARTBEAT_INTERVAL_MS = 25_000;
 
-type HeartbeatSocket = WebSocket & { isAlive?: boolean };
+type HeartbeatSocket = WebSocket & { isAlive?: boolean; userId?: number };
 
 // Memverifikasi cookie sesi: pengguna aktif, sesi (sid) masih yang terbaru, dan belum idle terlalu lama.
 async function authenticateCookie(cookieHeader: string): Promise<RealtimeUser | null> {
@@ -98,17 +98,18 @@ async function main() {
   wss.on("connection", attachSocketHandlers);
   eventWss.on("connection", attachSocketHandlers);
 
-  const broadcast = (serverSet: Set<WebSocket>, payload: string) => {
-    for (const client of serverSet) {
+  const broadcast = (serverSet: Set<WebSocket>, payload: string, targetUserId?: number) => {
+    for (const client of serverSet as Set<HeartbeatSocket>) {
+      if (targetUserId !== undefined && client.userId !== targetUserId) continue;
       if (client.readyState === WebSocket.OPEN) {
         client.send(payload);
       }
     }
   };
 
-  const unsubscribeForum = subscribeForumEvents((event) => {
+  const unsubscribeForum = subscribeForumEvents((event, meta) => {
     if (wss.clients.size === 0) return;
-    broadcast(wss.clients, JSON.stringify(event));
+    broadcast(wss.clients, JSON.stringify(event), meta?.targetUserId);
   });
 
   const unsubscribeEvents = subscribeEventUpdates((event) => {
@@ -155,7 +156,8 @@ async function main() {
         return;
       }
 
-      targetWss.handleUpgrade(req, socket, head, (ws) => {
+      targetWss.handleUpgrade(req, socket, head, (ws: HeartbeatSocket) => {
+        ws.userId = userId;
         targetWss.emit("connection", ws, req);
       });
     });

@@ -252,7 +252,7 @@ const conversationSelect = {
   messages: {
     orderBy: { createdAt: "desc" as const },
     take: 1,
-    select: { kind: true, text: true, offerAmount: true, senderId: true },
+    select: { kind: true, text: true, imageUrl: true, offerAmount: true, senderId: true },
   },
 } satisfies Prisma.ListingConversationSelect;
 
@@ -396,6 +396,16 @@ export async function getBuyerDashboard(userId: number): Promise<BuyerDashboardD
   };
 }
 
+export async function getAllMarketplaceConversations(userId: number): Promise<ConversationSummary[]> {
+  const rows = await prisma.listingConversation.findMany({
+    where: { OR: [{ buyerId: userId }, { listing: { sellerId: userId } }] },
+    orderBy: [{ lastMessageAt: "desc" }, { id: "desc" }],
+    take: 100,
+    select: conversationSelect,
+  });
+  return rows.map((c) => toConversationSummary(c as ConversationRow, userId));
+}
+
 // ── Percakapan ───────────────────────────────────────────────
 
 /** Percakapan yang sudah ada; membuka percakapan menandainya sudah dibaca oleh pengguna ini. null bila bukan peserta. */
@@ -414,7 +424,16 @@ export async function getConversation(id: number, viewer: Viewer): Promise<Conve
       messages: {
         orderBy: { createdAt: "asc" },
         take: 500,
-        select: { id: true, senderId: true, sender: userName, kind: true, text: true, offerAmount: true, createdAt: true },
+        select: {
+          id: true,
+          senderId: true,
+          sender: userName,
+          kind: true,
+          text: true,
+          imageUrl: true,
+          offerAmount: true,
+          createdAt: true,
+        },
       },
     },
   });

@@ -3,6 +3,7 @@
 import { useRef, useState, useTransition, useEffect } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { MoreVertical } from "lucide-react";
 import { toggleProfilePrivacyAction } from "@/app/(user)/profil/actions";
 import { EditProfileForm, type EditProfileUser } from "./edit-profile-form";
@@ -21,6 +22,7 @@ export function ProfileMenu({
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
+  const router = useRouter();
 
   // Close on outside click / Escape
   useEffect(() => {
@@ -43,8 +45,12 @@ export function ProfileMenu({
     setError(null);
     startTransition(async () => {
       const result = await toggleProfilePrivacyAction();
-      if (result.ok) setIsPrivate(result.isPrivate);
-      else setError(result.error);
+      if (result.ok) {
+        setIsPrivate(result.isPrivate);
+        router.refresh();
+      } else {
+        setError(result.error);
+      }
     });
   }
 

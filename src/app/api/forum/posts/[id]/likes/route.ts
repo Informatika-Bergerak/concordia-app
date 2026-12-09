@@ -21,14 +21,17 @@ export async function GET(_request: Request, context: ParamsContext) {
 
   const post = await prisma.forumPost.findUnique({
     where: { id: postId },
-    select: { id: true },
+    select: { id: true, authorId: true, author: { select: { isProfilePrivate: true } } },
   });
-  if (!post) {
+  if (!post || (post.author.isProfilePrivate && post.authorId !== viewer.id)) {
     return NextResponse.json({ error: "Postingan tidak ditemukan" }, { status: 404 });
   }
 
   const rows = await prisma.forumPostLike.findMany({
-    where: { postId },
+    where: {
+      postId,
+      OR: [{ userId: viewer.id }, { user: { isProfilePrivate: false } }],
+    },
     orderBy: { createdAt: "desc" },
     take: 100,
     select: {

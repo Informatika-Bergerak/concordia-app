@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Send } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
+import { isGifMediaUrl, isVideoMediaUrl } from "@/modules/chat/rules";
 import { AVAILABILITY_LABELS, MAX_MESSAGE_LENGTH } from "@/modules/marketplace/constants";
 import { useRealtimeRefresh } from "@/lib/realtime/use-realtime";
 import { sendMessageAction, startConversationAction } from "@/modules/marketplace/chat-actions";
@@ -121,7 +122,27 @@ export function ConversationView({ conversation, backHref }: Props) {
                         Tawaran harga <strong>{formatRupiah(message.offerAmount)}</strong>
                       </p>
                     ) : (
-                      <p className={styles.msgText}>{message.text}</p>
+                      <>
+                        {message.imageUrl &&
+                          (isVideoMediaUrl(message.imageUrl) ? (
+                            <video
+                              src={message.imageUrl}
+                              controls
+                              playsInline
+                              preload="metadata"
+                              style={{ display: "block", maxWidth: "100%", maxHeight: 260, borderRadius: 10, marginTop: 4 }}
+                            />
+                          ) : (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={message.imageUrl}
+                              alt={isGifMediaUrl(message.imageUrl) ? "GIF" : "Lampiran chat"}
+                              style={{ display: "block", maxWidth: "100%", maxHeight: 260, borderRadius: 10, marginTop: 4 }}
+                              loading="lazy"
+                            />
+                          ))}
+                        {message.text && <p className={styles.msgText}>{message.text}</p>}
+                      </>
                     )}
                   </div>
                 </div>

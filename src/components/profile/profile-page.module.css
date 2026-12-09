@@ -37,7 +37,6 @@
 }
 
 .profileCard {
-  overflow: hidden;
   background: #fff;
   border-radius: 0 0 var(--radius-card, 16px) var(--radius-card, 16px);
   box-shadow: 0 2px 8px rgba(52, 39, 45, 0.12);
@@ -89,7 +88,8 @@
 .fullNameHandle { margin: 2px 0 0; color: #625d60; font-size: 15px; font-weight: 400; line-height: 1.3; }
 .roleLine { margin: 8px 0 0; color: #625d60; font-size: 15px; }
 .bio { margin: 12px 0 0; color: #272326; font-size: 15px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: break-word; }
-.joined { display: flex; align-items: center; gap: 7px; margin: 12px 0 0; color: #625d60; font-size: 14px; }
+.joined { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin: 12px 0 0; color: #625d60; font-size: 14px; }
+.privateBadge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; background: #f3eff1; color: #544d51; font-size: 12px; font-weight: 700; }
 .trustSection { margin-top: 30px; }
 .trustHeading { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .trustHeading h2 { margin: 0; font-size: 15px; }
@@ -98,7 +98,136 @@
 .scoreFill { display: block; height: 100%; border-radius: inherit; background: #c90008; }
 .scoreLabel { margin: 6px 10px 0; font-size: 13px; font-weight: 700; }
 
-.tabs { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid #eee9eb; background: #fff; }
+.actionsWrap { margin-top: 18px; }
+.actionRow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.friendMenuWrap { position: relative; min-width: 0; }
+
+.messageBtn,
+.messagePrimaryBtn,
+.addFriendBtn,
+.requestedBtn,
+.acceptFriendBtn,
+.friendsBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background var(--transition-fast, 150ms ease), border-color var(--transition-fast, 150ms ease), color var(--transition-fast, 150ms ease);
+}
+
+.messageBtn {
+  border: 1px solid #d5cdd1;
+  background: #fff;
+  color: #272326;
+}
+.messageBtn:hover { background: #f8f4f5; }
+
+.addFriendBtn {
+  border: 1px solid #272326;
+  background: #272326;
+  color: #fff;
+}
+.addFriendBtn:hover:not(:disabled) { background: #3e383c; border-color: #3e383c; }
+
+.requestedBtn {
+  border: 1px solid #e3dcdf;
+  background: #f5f2f4;
+  color: #625d60;
+  cursor: default;
+}
+
+.acceptFriendBtn,
+.messagePrimaryBtn {
+  border: 1px solid #c90008;
+  background: #c90008;
+  color: #fff;
+}
+.acceptFriendBtn:hover:not(:disabled),
+.messagePrimaryBtn:hover { background: #a80007; border-color: #a80007; }
+
+.friendsBtn {
+  border: 1px solid #e3dcdf;
+  background: #ece8ea;
+  color: #272326;
+}
+.friendsBtn:hover:not(:disabled) { background: #e0dade; }
+
+.addFriendBtn:disabled,
+.acceptFriendBtn:disabled,
+.friendsBtn:disabled { opacity: 0.65; cursor: wait; }
+.requestedBtn:disabled { opacity: 1; cursor: default; }
+
+.friendsMenu {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 8px);
+  z-index: 20;
+  min-width: 210px;
+  padding: 6px;
+  border: 1px solid #e8e1e4;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(39, 35, 38, 0.16);
+}
+.friendsMenu::before {
+  content: "";
+  position: absolute;
+  left: 24px;
+  top: -6px;
+  width: 10px;
+  height: 10px;
+  border-top: 1px solid #e8e1e4;
+  border-left: 1px solid #e8e1e4;
+  background: #fff;
+  transform: rotate(45deg);
+}
+
+.friendsMenuDanger {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #c90008;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.friendsMenuDanger:hover:not(:disabled) { background: #fff0f1; }
+
+.actionError {
+  margin: 8px 0 0;
+  color: #c90008;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.messageBtn:focus-visible,
+.messagePrimaryBtn:focus-visible,
+.addFriendBtn:focus-visible,
+.acceptFriendBtn:focus-visible,
+.friendsBtn:focus-visible,
+.friendsMenuDanger:focus-visible {
+  outline: 3px solid #c90008;
+  outline-offset: 2px;
+}
+
+.tabs { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid #eee9eb; border-radius: 0 0 var(--radius-card, 16px) var(--radius-card, 16px); overflow: hidden; background: #fff; }
 .tab,
 .tabActive { display: flex; align-items: center; justify-content: center; min-height: 48px; color: #625d60; font-size: 14px; font-weight: 700; text-decoration: none; transition: background var(--transition-fast, 150ms ease), color var(--transition-fast, 150ms ease); }
 .tab:hover { background: #fff5f5; color: #272326; }
@@ -107,6 +236,11 @@
 .emptyState { min-height: 240px; padding: 44px 24px; text-align: center; }
 .emptyState h2 { margin: 0; font-size: clamp(28px, 7vw, 34px); line-height: 1.35; text-decoration: underline; text-decoration-color: #1797dc; text-decoration-thickness: 4px; text-underline-offset: 3px; }
 .emptyState p { margin: 16px 0 0; color: #625d60; font-size: 14px; }
+
+.privateState { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 240px; padding: 44px 24px; text-align: center; }
+.privateIconWrap { display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 56px; margin-bottom: 14px; border-radius: 50%; background: #f8e6e7; color: #c90008; }
+.privateState h2 { margin: 0; font-size: 20px; font-weight: 700; color: #272326; }
+.privateState p { max-width: 420px; margin: 8px 0 0; color: #625d60; font-size: 14px; line-height: 1.5; }
 
 .postList { display: flex; flex-direction: column; gap: 12px; }
 
@@ -158,7 +292,6 @@
   .profileCard {
     border-radius: 0 0 var(--radius-card) var(--radius-card);
     box-shadow: var(--shadow-card);
-    overflow: hidden;
   }
   .cover { border-radius: 0; }
   .profileBody { padding: 0 32px 28px; }
@@ -166,7 +299,7 @@
   .avatar { width: 142px; height: 142px; top: -71px; }
   .identity h1 { font-size: 28px; }
   .tabs {
-    border-radius: 0;
+    border-radius: 0 0 var(--radius-card) var(--radius-card);
     background: var(--surface);
   }
   .postList {
@@ -198,8 +331,12 @@
   .avatar { width: 96px; height: 96px; top: -48px; }
   .profileTopRow { min-height: 64px; }
   .trustBadge { min-width: 140px; }
+  .messageBtn, .messagePrimaryBtn, .addFriendBtn, .requestedBtn, .acceptFriendBtn, .friendsBtn {
+    padding: 0 10px;
+    font-size: 13px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .backButton, .tab { transition: none; }
+  .backButton, .tab, .messageBtn, .messagePrimaryBtn, .addFriendBtn, .requestedBtn, .acceptFriendBtn, .friendsBtn { transition: none; }
 }

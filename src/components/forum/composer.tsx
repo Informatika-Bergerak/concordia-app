@@ -370,7 +370,11 @@ export function Composer({ user, events = [] }: ComposerProps) {
       setVideoPreview(null);
       if (mediaInputRef.current) mediaInputRef.current.value = "";
       if (textareaRef.current) textareaRef.current.style.height = "";
-      setNotice("Postingan berhasil dikirim.");
+      setNotice(
+        result.isPrivate
+          ? "Postingan disimpan di profil privat Anda (tidak tampil di Beranda publik)."
+          : "Postingan berhasil dikirim.",
+      );
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : "Gagal mengirim postingan, coba lagi");
     } finally {

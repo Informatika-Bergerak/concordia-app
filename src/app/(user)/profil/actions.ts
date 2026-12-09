@@ -18,6 +18,10 @@ export async function toggleProfilePrivacyAction(): Promise<PrivacyActionResult>
   try {
     await setProfilePrivacy(prisma, user.id, next);
     revalidatePath("/profil");
+    revalidatePath(`/profil/${user.id}`);
+    revalidatePath("/beranda");
+    revalidatePath("/search");
+    revalidatePath("/disukai");
     return { ok: true, isPrivate: next };
   } catch (error) {
     console.error("[profile] Gagal mengubah privasi profil:", (error as Error).message);

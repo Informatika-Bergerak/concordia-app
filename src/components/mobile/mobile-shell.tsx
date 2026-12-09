@@ -33,6 +33,9 @@ export function MobileShell({ user, people, children }: MobileShellProps) {
   const isProfileRoute = pathname === "/profil" || pathname.startsWith("/profil/");
   const isSearchRoute = pathname === "/search";
   const isGroupChatRoute = /^\/grup\/\d+$/.test(pathname);
+  const isDirectChatRoute =
+    pathname === "/chat/baru" || /^\/chat\/\d+$/.test(pathname) || /^\/chat\/marketplace\/\d+$/.test(pathname);
+  const isChatStage = isGroupChatRoute || isDirectChatRoute;
   const showTopBar = !isProfileRoute && !isSearchRoute;
   const stageRef = useRef<HTMLDivElement>(null);
   const sidebarRef = useRef<HTMLElement>(null);
@@ -40,8 +43,8 @@ export function MobileShell({ user, people, children }: MobileShellProps) {
   const drawerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
 
-  useXStickyNav(sidebarRef, stageRef, 16, `${showTopBar}-${isGroupChatRoute}`);
-  useXStickyNav(rightSidebarRef, stageRef, 16, `${showTopBar}-${isGroupChatRoute}-${isBerandaRoute}`);
+  useXStickyNav(sidebarRef, stageRef, 16, `${showTopBar}-${isChatStage}`);
+  useXStickyNav(rightSidebarRef, stageRef, 16, `${showTopBar}-${isChatStage}-${isBerandaRoute}`);
 
   const openDrawer = useCallback(() => {
     setDrawerOpen(true);
@@ -117,7 +120,7 @@ export function MobileShell({ user, people, children }: MobileShellProps) {
   }, [drawerOpen]);
 
   return (
-    <div ref={stageRef} className={`${styles.stage} ${isGroupChatRoute ? styles.chatStage : ""}`}>
+    <div ref={stageRef} className={`${styles.stage} ${isChatStage ? styles.chatStage : ""}`}>
       {showTopBar && (
         <TopBar
           userName={user.name}
