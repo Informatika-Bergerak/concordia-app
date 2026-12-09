@@ -6,7 +6,7 @@ import { prisma } from "@/lib/db";
 import { type ActionResult, collectFieldErrors, INVALID_REQUEST, NOT_FOUND } from "./action-result";
 import { emitChatEvent } from "./realtime";
 import { canUseMarketplace, conversationStartBlockReason, isConversationParticipant, offerBlockReason } from "./rules";
-import { makeOfferSchema, sendMessageSchema, startConversationSchema } from "./schemas";
+import { makeOfferSchema, sendMessageSchema, setConversationArchivedSchema, startConversationSchema } from "./schemas";
 
 const listingGate = { id: true, slug: true, sellerId: true, isActive: true, availability: true } as const;
 
@@ -40,7 +40,7 @@ async function appendBuyerMessage(
     });
     await tx.listingConversation.update({
       where: { id: conversation.id },
-      data: { lastMessageAt: new Date(), sellerUnread: { increment: 1 } },
+      data: { lastMessageAt: new Date(), sellerUnread: { increment: 1 }, sellerArchivedAt: null },
       select: { id: true },
     });
     return conversation.id;
@@ -125,7 +125,12 @@ export async function sendMessageAction(input: unknown): Promise<ActionResult<{ 
       });
       await tx.listingConversation.update({
         where: { id: conversationId },
-        data: { lastMessageAt: new Date(), ...(viewerIsSeller ? { buyerUnread: { increment: 1 } } : { sellerUnread: { increment: 1 } }) },
+        data: {
+          lastMessageAt: new Date(),
+          ...(viewerIsSeller
+            ? { buyerUnread: { increment: 1 } }
+            : { sellerUnread: { increment: 1 }, sellerArchivedAt: null }),
+        },
         select: { id: true },
       });
       return message.id;
@@ -137,4 +142,38 @@ export async function sendMessageAction(input: unknown): Promise<ActionResult<{ 
     console.error("[marketplace] Gagal mengirim pesan:", (error as Error).message);
     return { ok: false, error: "Gagal mengirim pesan, coba lagi" };
   }
+}
+
+export async function setConversationArchivedAction(
+  input: unknown,
+): Promise<ActionResult<{ archived: boolean }>> {
+  const { user } = await requireRole(["USER", "MODERATOR"]);
+  const parsed = setConversationArchivedSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: INVALID_REQUEST };
+
+  const { conversationId, archived } = parsed.data;
+  const conversation = await prisma.listingConversation.findUnique({
+    where: { id: conversationId },
+    select: { listing: { select: { slug: true, sellerId: true } } },
+  });
+  if (!conversation || conversation.listing.sellerId !== user.id) {
+    return { ok: false, error: "Percakapan tidak ditemukan" };
+  }
+
+  try {
+    await prisma.listingConversation.update({
+      where: { id: conversationId },
+      data: {
+        sellerArchivedAt: archived ? new Date() : null,
+        ...(archived ? { sellerUnread: 0 } : {}),
+      },
+      select: { id: true },
+    });
+  } catch (error) {
+    console.error("[marketplace] Gagal mengubah arsip percakapan:", (error as Error).message);
+    return { ok: false, error: "Gagal mengubah arsip percakapan, coba lagi" };
+  }
+
+  revalidateChat(conversation.listing.slug);
+  return { ok: true, archived };
 }

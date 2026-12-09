@@ -93,6 +93,7 @@ describe("Avatar photo synchronization", () => {
         senderId: 10,
         sender: { name: "Budi", nickname: null, fotoProfil: photo },
         kind: "TEXT",
+        isSystem: false,
         text: "Halo",
         offerAmount: null,
         createdAt: new Date("2026-11-10T09:05:00.000Z"),
@@ -108,6 +109,7 @@ describe("Avatar photo synchronization", () => {
         lastMessageAt: new Date("2026-11-10T09:05:00.000Z"),
         buyerUnread: 0,
         sellerUnread: 1,
+        sellerArchivedAt: null,
         buyer: { name: "Budi", nickname: null, fotoProfil: photo },
         listing: {
           slug: "buku-1",

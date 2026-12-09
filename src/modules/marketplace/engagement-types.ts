@@ -25,6 +25,7 @@ export type ConversationSummary = {
   lastMessage: string;
   lastMessageAt: string;
   unread: number;
+  archived: boolean;
 };
 
 export type ChatMessage = {
@@ -33,6 +34,7 @@ export type ChatMessage = {
   senderName: string;
   senderPhoto?: string | null;
   kind: "TEXT" | "OFFER";
+  isSystem: boolean;
   text: string | null;
   offerAmount: number | null;
   createdAt: string;

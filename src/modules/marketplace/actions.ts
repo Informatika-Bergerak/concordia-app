@@ -7,7 +7,7 @@ import { logAudit } from "@/lib/audit/log";
 import { getRequestMeta } from "@/lib/audit/request-meta";
 import { prisma } from "@/lib/db";
 import { type ActionResult, collectFieldErrors, errorCode, INVALID_REQUEST, NOT_FOUND } from "./action-result";
-import { emitListingEvent } from "./realtime";
+import { emitChatEvent, emitListingEvent } from "./realtime";
 import { listingActivateBlockReason, listingCreateBlockReason, listingManageBlockReason, listingModerateBlockReason, normalizeCategoryOther } from "./rules";
 import {
   createListingInputSchema,
@@ -293,7 +293,7 @@ export async function setListingAvailabilityAction(
 
   const listing = await prisma.listing.findUnique({
     where: { id: listingId },
-    select: { id: true, slug: true, sellerId: true, isActive: true },
+    select: { id: true, slug: true, sellerId: true, isActive: true, availability: true },
   });
   if (!listing || (listing.sellerId !== user.id && !listing.isActive)) {
     return { ok: false, error: NOT_FOUND };
@@ -301,8 +301,46 @@ export async function setListingAvailabilityAction(
   const blocked = listingManageBlockReason(user, listing);
   if (blocked) return { ok: false, error: blocked };
 
+  let notifiedConversations: { id: number; buyerId: number }[];
   try {
-    await prisma.listing.update({ where: { id: listingId }, data: { availability } });
+    const result = await prisma.$transaction(async (tx) => {
+      const current = await tx.listing.findUnique({
+        where: { id: listingId },
+        select: { availability: true },
+      });
+      if (!current) return null;
+      if (current.availability === availability) return [];
+
+      const updated = await tx.listing.updateMany({
+        where: { id: listingId, availability: current.availability },
+        data: { availability },
+      });
+      if (updated.count === 0 || availability !== "SOLD") return [];
+
+      const conversations = await tx.listingConversation.findMany({
+        where: { listingId },
+        select: { id: true, buyerId: true },
+      });
+      if (conversations.length > 0) {
+        const now = new Date();
+        await tx.listingMessage.createMany({
+          data: conversations.map(({ id }) => ({
+            conversationId: id,
+            senderId: listing.sellerId,
+            kind: "TEXT",
+            text: "Penjual menandai tawaran ini sebagai terjual.",
+            isSystem: true,
+          })),
+        });
+        await tx.listingConversation.updateMany({
+          where: { listingId },
+          data: { lastMessageAt: now, buyerUnread: { increment: 1 } },
+        });
+      }
+      return conversations;
+    });
+    if (result === null) return { ok: false, error: NOT_FOUND };
+    notifiedConversations = result;
   } catch (error) {
     if (errorCode(error) === "P2025") return { ok: false, error: NOT_FOUND };
     console.error("[marketplace] Gagal mengubah ketersediaan:", (error as Error).message);
@@ -310,6 +348,12 @@ export async function setListingAvailabilityAction(
   }
 
   revalidateListing(listing.slug);
+  if (notifiedConversations.length > 0) {
+    revalidatePath("/marketplace/beli");
+    for (const conversation of notifiedConversations) {
+      emitChatEvent({ ...conversation, sellerId: listing.sellerId, slug: listing.slug });
+    }
+  }
   emitListingEvent(listing, "status");
   return { ok: true, availability };
 }

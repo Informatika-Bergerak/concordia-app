@@ -237,6 +237,7 @@ const conversationSelect = {
   lastMessageAt: true,
   buyerUnread: true,
   sellerUnread: true,
+  sellerArchivedAt: true,
   buyer: userName,
   listing: {
     select: {
@@ -252,7 +253,7 @@ const conversationSelect = {
   messages: {
     orderBy: { createdAt: "desc" as const },
     take: 1,
-    select: { kind: true, text: true, offerAmount: true, senderId: true },
+    select: { kind: true, text: true, offerAmount: true, senderId: true, isSystem: true },
   },
 } satisfies Prisma.ListingConversationSelect;
 
@@ -266,7 +267,7 @@ export async function getSellerDashboard(userId: number): Promise<SellerDashboar
   const [rows, conversations, offers, saved] = await Promise.all([
     prisma.listing.findMany({ where: { sellerId: userId }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: listingSelect }),
     prisma.listingConversation.findMany({
-      where: { listing: { sellerId: userId } },
+      where: { listing: { sellerId: userId }, sellerArchivedAt: null },
       select: { messages: { orderBy: { createdAt: "desc" }, take: 1, select: { senderId: true } } },
     }),
     prisma.listingMessage.count({ where: { kind: "OFFER", conversation: { listing: { sellerId: userId } } } }),
@@ -414,7 +415,7 @@ export async function getConversation(id: number, viewer: Viewer): Promise<Conve
       messages: {
         orderBy: { createdAt: "asc" },
         take: 500,
-        select: { id: true, senderId: true, sender: userName, kind: true, text: true, offerAmount: true, createdAt: true },
+        select: { id: true, senderId: true, sender: userName, kind: true, text: true, offerAmount: true, isSystem: true, createdAt: true },
       },
     },
   });

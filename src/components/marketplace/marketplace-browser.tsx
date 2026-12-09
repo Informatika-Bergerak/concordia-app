@@ -35,6 +35,7 @@ export function MarketplaceBrowser({ listings, filters, hasMore, viewerRole = "U
   const [condition, setCondition] = useState(filters.condition ?? "");
   const [min, setMin] = useState(filters.min?.toString() ?? "");
   const [max, setMax] = useState(filters.max?.toString() ?? "");
+  const [showHidden, setShowHidden] = useState(filters.hidden);
   const [panelOpen, setPanelOpen] = useState(false);
   const [manageTarget, setManageTarget] = useState<ManageTarget | null>(null);
   const [manageError, setManageError] = useState<string | null>(null);
@@ -46,11 +47,22 @@ export function MarketplaceBrowser({ listings, filters, hasMore, viewerRole = "U
     if (event.type.startsWith("listing.")) setHasUpdates(true);
   });
   useEffect(() => setHasUpdates(false), [listings]);
+  useEffect(() => setShowHidden(filters.hidden), [filters.hidden]);
 
   const panelFilterCount =
-    (filters.category ? 1 : 0) + (filters.condition ? 1 : 0) + (filters.min !== null ? 1 : 0) + (filters.max !== null ? 1 : 0);
+    (filters.category ? 1 : 0) +
+    (filters.condition ? 1 : 0) +
+    (filters.min !== null ? 1 : 0) +
+    (filters.max !== null ? 1 : 0) +
+    (isAdmin && filters.hidden ? 1 : 0);
   const filtering = hasActiveFilters(filters);
-  const hasDraftInput = query !== "" || category !== "" || condition !== "" || min !== "" || max !== "";
+  const hasDraftInput =
+    query !== "" ||
+    category !== "" ||
+    condition !== "" ||
+    min !== "" ||
+    max !== "" ||
+    (isAdmin && showHidden !== filters.hidden);
 
   function go(next: Partial<ListingFilters>) {
     const target = `/marketplace${buildListingSearch({ ...filters, limit: LISTING_PAGE_SIZE, ...next })}`;
@@ -64,6 +76,7 @@ export function MarketplaceBrowser({ listings, filters, hasMore, viewerRole = "U
       condition: CONDITION_OPTIONS.find((o) => o.value === condition)?.value ?? null,
       min: parseDigits(min),
       max: parseDigits(max),
+      hidden: isAdmin && showHidden,
     });
   }
 
@@ -73,6 +86,7 @@ export function MarketplaceBrowser({ listings, filters, hasMore, viewerRole = "U
     setCondition("");
     setMin("");
     setMax("");
+    setShowHidden(false);
     startTransition(() => router.push("/marketplace", { scroll: false }));
   }
 
@@ -143,19 +157,21 @@ export function MarketplaceBrowser({ listings, filters, hasMore, viewerRole = "U
           </button>
         </form>
 
-        {isAdmin && (
-          <div className={styles.chipRow} role="group" aria-label="Status tawaran">
-            <button type="button" className={`${styles.chip} ${!filters.hidden ? styles.chipActive : ""}`} aria-pressed={!filters.hidden} onClick={() => go({ hidden: false })}>
-              Aktif
-            </button>
-            <button type="button" className={`${styles.chip} ${filters.hidden ? styles.chipActive : ""}`} aria-pressed={filters.hidden} onClick={() => go({ hidden: true })}>
-              Disembunyikan
-            </button>
-          </div>
-        )}
-
         {panelOpen && (
           <div id="marketplace-filter" className={styles.filterPanel}>
+            {isAdmin && (
+              <label className={`${styles.filterField} ${styles.filterStatusField}`}>
+                <span>Status tawaran</span>
+                <select
+                  className={styles.select}
+                  value={showHidden ? "hidden" : "active"}
+                  onChange={(event) => setShowHidden(event.target.value === "hidden")}
+                >
+                  <option value="active">Aktif</option>
+                  <option value="hidden">Disembunyikan</option>
+                </select>
+              </label>
+            )}
             <label className={styles.filterField}>
               <span>Kondisi</span>
               <select className={styles.select} value={condition} onChange={(event) => setCondition(event.target.value as typeof condition)}>

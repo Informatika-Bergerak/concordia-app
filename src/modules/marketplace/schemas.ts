@@ -128,6 +128,7 @@ const messageText = z
 export const startConversationSchema = z.object({ listingId: id(), text: messageText });
 
 export const sendMessageSchema = z.object({ conversationId: id(), text: messageText });
+export const setConversationArchivedSchema = z.object({ conversationId: id(), archived: z.boolean() });
 
 export const makeOfferSchema = z.object({
   listingId: id(),

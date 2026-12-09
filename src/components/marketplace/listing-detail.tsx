@@ -195,6 +195,10 @@ export function ListingDetailView({
                   <Link href={`/marketplace/pesan/${conversationId}`} className={styles.primaryBtn}>
                     <MessageCircle size={18} aria-hidden="true" /> Buka Percakapan
                   </Link>
+                ) : sold ? (
+                  <button type="button" className={styles.primaryBtn} disabled>
+                    Barang Terjual
+                  </button>
                 ) : (
                   <button type="button" className={styles.primaryBtn} onClick={() => setMessageOpen(true)}>
                     <MessageCircle size={18} aria-hidden="true" /> Kirim Pesan
