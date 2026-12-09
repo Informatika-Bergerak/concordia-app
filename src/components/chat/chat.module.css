@@ -91,48 +91,36 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 4px 10px 4px 14px;
+  width: 100%;
+  padding: 10px 14px;
   background: #f5f2f4;
+  border: 0;
   border-top: 1px solid #ede8ec;
   border-bottom: 1px solid #ede8ec;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sectionHeader:hover {
+  background: #efeaf0;
 }
 
 .sectionTitle {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
   margin: 0;
   color: var(--ink);
   font-size: 13px;
   font-weight: 800;
-  text-decoration: none;
-}
-
-.sectionTitle span {
-  color: var(--brand-primary);
 }
 
 .sectionHeaderRight {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-}
-
-.sectionToggleBtn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
+  gap: 8px;
   color: var(--ink);
-  cursor: pointer;
-}
-
-.sectionToggleBtn:hover {
-  background: #e9e4e8;
 }
 
 .sectionBadge {

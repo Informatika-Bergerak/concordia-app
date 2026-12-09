@@ -149,22 +149,18 @@ export function ChatHub({ groups, conversations, initialCandidates }: ChatHubPro
         </div>
       )}
 
-      <div className={styles.sectionHeader}>
-        <Link href="/grup" className={styles.sectionTitle}>
-          Grup <span>›</span>
-        </Link>
-        <div className={styles.sectionHeaderRight}>
-          <button
-            type="button"
-            className={styles.sectionToggleBtn}
-            aria-expanded={showGroupsList}
-            aria-label={showGroupsList ? "Sembunyikan daftar grup" : "Tampilkan daftar grup"}
-            onClick={() => setGroupsHidden((prev) => !prev)}
-          >
-            {showGroupsList ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-          </button>
-        </div>
-      </div>
+      <button
+        type="button"
+        className={styles.sectionHeader}
+        aria-expanded={showGroupsList}
+        aria-label={showGroupsList ? "Sembunyikan daftar grup" : "Tampilkan daftar grup"}
+        onClick={() => setGroupsHidden((prev) => !prev)}
+      >
+        <span className={styles.sectionTitle}>Grup</span>
+        <span className={styles.sectionHeaderRight}>
+          {showGroupsList ? <ChevronUp size={18} aria-hidden="true" /> : <ChevronDown size={18} aria-hidden="true" />}
+        </span>
+      </button>
 
       {showGroupsList && (
         <div className={styles.list}>
@@ -204,23 +200,19 @@ export function ChatHub({ groups, conversations, initialCandidates }: ChatHubPro
         </div>
       )}
 
-      <div className={styles.sectionHeader}>
-        <h2 className={styles.sectionTitle}>
-          Personal <span>›</span>
-        </h2>
-        <div className={styles.sectionHeaderRight}>
+      <button
+        type="button"
+        className={styles.sectionHeader}
+        aria-expanded={showPersonalList}
+        aria-label={showPersonalList ? "Sembunyikan daftar personal" : "Tampilkan daftar personal"}
+        onClick={() => setPersonalHidden((prev) => !prev)}
+      >
+        <span className={styles.sectionTitle}>Personal</span>
+        <span className={styles.sectionHeaderRight}>
           {totalUnread > 0 && <span className={styles.sectionBadge}>{totalUnread}</span>}
-          <button
-            type="button"
-            className={styles.sectionToggleBtn}
-            aria-expanded={showPersonalList}
-            aria-label={showPersonalList ? "Sembunyikan daftar personal" : "Tampilkan daftar personal"}
-            onClick={() => setPersonalHidden((prev) => !prev)}
-          >
-            {showPersonalList ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-          </button>
-        </div>
-      </div>
+          {showPersonalList ? <ChevronUp size={18} aria-hidden="true" /> : <ChevronDown size={18} aria-hidden="true" />}
+        </span>
+      </button>
 
       {showPersonalList && (
         <div className={styles.list}>
