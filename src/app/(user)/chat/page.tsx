@@ -7,6 +7,8 @@ import {
   searchChatCandidates,
 } from "@/modules/chat/queries";
 import { getUserGroups } from "@/modules/group/queries";
+import { getAllMarketplaceConversations } from "@/modules/marketplace/queries";
+import { canUseMarketplace } from "@/modules/marketplace/rules";
 
 type PageProps = {
   searchParams: Promise<{ to?: string }>;
@@ -25,10 +27,13 @@ export default async function ChatPage({ searchParams }: PageProps) {
     }
   }
 
-  const [rawGroups, conversations, candidates] = await Promise.all([
+  const showMarketplace = canUseMarketplace(user.role);
+
+  const [rawGroups, conversations, candidates, marketplaceConversations] = await Promise.all([
     getUserGroups(user.id),
     getDirectConversations(user.id),
     searchChatCandidates(user.id, ""),
+    showMarketplace ? getAllMarketplaceConversations(user.id) : Promise.resolve([]),
   ]);
 
   const groups: ChatGroupSummary[] = rawGroups.map((g) => ({
@@ -50,6 +55,8 @@ export default async function ChatPage({ searchParams }: PageProps) {
     <ChatHub
       groups={groups}
       conversations={conversations}
+      marketplaceConversations={marketplaceConversations}
+      showMarketplace={showMarketplace}
       initialCandidates={candidates}
     />
   );

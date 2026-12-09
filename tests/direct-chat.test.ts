@@ -100,5 +100,14 @@ describe("Direct chat rules, validation, and wiring", () => {
     expect(chatPageSource).not.toContain("Informatika Bergerak");
     expect(chatPageSource).not.toContain("REPO WRY REPO");
     expect(chatPageSource).not.toContain("Erlangga Y P");
+    expect(chatPageSource).toContain("getAllMarketplaceConversations");
+
+    const chatHubSource = readFileSync(resolve(process.cwd(), "src/components/chat/chat-hub.tsx"), "utf8");
+    expect(chatHubSource).toContain("Marketplace");
+    expect(chatHubSource).toContain("/marketplace/pesan/");
+    expect(chatHubSource).toContain("from=chat");
+
+    const mpPesanSource = readFileSync(resolve(process.cwd(), "src/app/(user)/marketplace/pesan/[id]/page.tsx"), "utf8");
+    expect(mpPesanSource).toContain('from === "chat"');
   });
 });

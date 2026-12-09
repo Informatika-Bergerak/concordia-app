@@ -396,6 +396,16 @@ export async function getBuyerDashboard(userId: number): Promise<BuyerDashboardD
   };
 }
 
+export async function getAllMarketplaceConversations(userId: number): Promise<ConversationSummary[]> {
+  const rows = await prisma.listingConversation.findMany({
+    where: { OR: [{ buyerId: userId }, { listing: { sellerId: userId } }] },
+    orderBy: [{ lastMessageAt: "desc" }, { id: "desc" }],
+    take: 100,
+    select: conversationSelect,
+  });
+  return rows.map((c) => toConversationSummary(c as ConversationRow, userId));
+}
+
 // ── Percakapan ───────────────────────────────────────────────
 
 /** Percakapan yang sudah ada; membuka percakapan menandainya sudah dibaca oleh pengguna ini. null bila bukan peserta. */

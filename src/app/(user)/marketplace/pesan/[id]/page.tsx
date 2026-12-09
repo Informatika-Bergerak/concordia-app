@@ -6,7 +6,7 @@ import { isValidListingSlug } from "@/modules/marketplace/slug";
 
 type Props = {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ listing?: string }>;
+  searchParams: Promise<{ listing?: string; from?: string }>;
 };
 
 export default async function ConversationPage({ params, searchParams }: Props) {
@@ -27,6 +27,12 @@ export default async function ConversationPage({ params, searchParams }: Props) 
   const conversation = await getConversation(Number(id), user);
   if (!conversation) notFound();
 
-  const backHref = conversation.viewerIsSeller ? `/marketplace/jual/${conversation.listing.slug}` : "/marketplace/beli";
+  const { from } = await searchParams;
+  const backHref =
+    from === "chat"
+      ? "/chat"
+      : conversation.viewerIsSeller
+        ? `/marketplace/jual/${conversation.listing.slug}`
+        : "/marketplace/beli";
   return <ConversationView conversation={conversation} backHref={backHref} />;
 }

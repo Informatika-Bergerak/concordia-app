@@ -2,12 +2,25 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronDown, ChevronUp, MessageCircleMore, Plus, Search, Users, X } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronUp,
+  MessageCircleMore,
+  Plus,
+  Search,
+  ShoppingBag,
+  Users,
+  X,
+} from "lucide-react";
+import { ListingPhoto } from "@/components/marketplace/listing-photo";
 import { Avatar } from "@/components/ui/avatar";
 import { useRealtimeRefresh } from "@/lib/realtime/use-realtime";
 import { searchChatUsersAction } from "@/modules/chat/actions";
 import { formatChatTimestamp, parseDirectReply } from "@/modules/chat/rules";
 import type { ChatUserCandidate, DirectConversationSummary } from "@/modules/chat/types";
+import { AVAILABILITY_LABELS } from "@/modules/marketplace/constants";
+import type { ConversationSummary } from "@/modules/marketplace/engagement-types";
+import { formatRupiah } from "@/modules/marketplace/format";
 import styles from "./chat.module.css";
 
 export type ChatGroupSummary = {
@@ -26,6 +39,8 @@ export type ChatGroupSummary = {
 type ChatHubProps = {
   groups: ChatGroupSummary[];
   conversations: DirectConversationSummary[];
+  marketplaceConversations: ConversationSummary[];
+  showMarketplace: boolean;
   initialCandidates: ChatUserCandidate[];
 };
 
@@ -41,17 +56,24 @@ function formatGroupPreview(lastMessage: ChatGroupSummary["lastMessage"]): strin
   return `${lastMessage.senderName}: ${text}`;
 }
 
-export function ChatHub({ groups, conversations, initialCandidates }: ChatHubProps) {
+export function ChatHub({
+  groups,
+  conversations,
+  marketplaceConversations,
+  showMarketplace,
+  initialCandidates,
+}: ChatHubProps) {
   const [query, setQuery] = useState("");
   const [groupsHidden, setGroupsHidden] = useState(false);
   const [personalHidden, setPersonalHidden] = useState(false);
+  const [marketplaceHidden, setMarketplaceHidden] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [userQuery, setUserQuery] = useState("");
   const [candidates, setCandidates] = useState<ChatUserCandidate[]>(initialCandidates);
   const [searchingUsers, setSearchingUsers] = useState(false);
   const modalInputRef = useRef<HTMLInputElement>(null);
 
-  useRealtimeRefresh([], { includeUser: true, types: ["dm."] });
+  useRealtimeRefresh([], { includeUser: true, types: ["dm.", "chat."] });
 
   useEffect(() => {
     setCandidates(initialCandidates);
@@ -116,10 +138,22 @@ export function ChatHub({ groups, conversations, initialCandidates }: ChatHubPro
     );
   }, [conversations, normalizedQuery]);
 
+  const filteredMarketplace = useMemo(() => {
+    if (!normalizedQuery) return marketplaceConversations;
+    return marketplaceConversations.filter(
+      (c) =>
+        c.partnerName.toLowerCase().includes(normalizedQuery) ||
+        c.listing.title.toLowerCase().includes(normalizedQuery) ||
+        c.lastMessage.toLowerCase().includes(normalizedQuery),
+    );
+  }, [marketplaceConversations, normalizedQuery]);
+
   const topGroups = groups.slice(0, 3);
   const totalUnread = conversations.reduce((sum, c) => sum + c.unread, 0);
+  const marketplaceUnread = marketplaceConversations.reduce((sum, c) => sum + c.unread, 0);
   const showGroupsList = Boolean(normalizedQuery) || !groupsHidden;
   const showPersonalList = Boolean(normalizedQuery) || !personalHidden;
+  const showMarketplaceList = Boolean(normalizedQuery) || !marketplaceHidden;
 
   return (
     <section className={styles.chat} aria-label="Daftar chat">
@@ -129,8 +163,8 @@ export function ChatHub({ groups, conversations, initialCandidates }: ChatHubPro
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Cari Grup atau Obrolan"
-          aria-label="Cari grup atau obrolan"
+          placeholder="Cari Grup, Personal, atau Marketplace"
+          aria-label="Cari grup, personal, atau marketplace"
         />
         <MessageCircleMore size={16} aria-hidden="true" />
       </label>
@@ -250,6 +284,85 @@ export function ChatHub({ groups, conversations, initialCandidates }: ChatHubPro
             </div>
           )}
         </div>
+      )}
+
+      {showMarketplace && (
+        <>
+          <button
+            type="button"
+            className={styles.sectionHeader}
+            aria-expanded={showMarketplaceList}
+            aria-label={showMarketplaceList ? "Sembunyikan daftar marketplace" : "Tampilkan daftar marketplace"}
+            onClick={() => setMarketplaceHidden((prev) => !prev)}
+          >
+            <span className={styles.sectionTitle}>Marketplace</span>
+            <span className={styles.sectionHeaderRight}>
+              {marketplaceUnread > 0 && <span className={styles.sectionBadge}>{marketplaceUnread}</span>}
+              {showMarketplaceList ? (
+                <ChevronUp size={18} aria-hidden="true" />
+              ) : (
+                <ChevronDown size={18} aria-hidden="true" />
+              )}
+            </span>
+          </button>
+
+          {showMarketplaceList && (
+            <div className={styles.list}>
+              {filteredMarketplace.length > 0 ? (
+                filteredMarketplace.map((item) => (
+                  <Link key={item.id} href={`/marketplace/pesan/${item.id}?from=chat`} className={styles.chatRow}>
+                    <span className={styles.mpMediaStack}>
+                      <ListingPhoto
+                        src={item.listing.photoUrl}
+                        alt={`Foto ${item.listing.title}`}
+                        className={styles.mpThumb}
+                      />
+                      <span className={styles.mpPartnerBadge}>
+                        <Avatar name={item.partnerName} src={item.partnerPhoto} size={20} />
+                      </span>
+                    </span>
+                    <span className={styles.chatCopy}>
+                      <strong>
+                        {item.partnerName} · {item.listing.title}
+                      </strong>
+                      <span className={styles.mpSubRow}>
+                        <span className={styles.mpPricePill}>{formatRupiah(item.listing.price)}</span>
+                        {item.listing.availability !== "AVAILABLE" && (
+                          <span
+                            className={`${styles.mpStatusPill} ${
+                              item.listing.availability === "SOLD" ? styles.mpStatusSold : ""
+                            }`}
+                          >
+                            {AVAILABILITY_LABELS[item.listing.availability]}
+                          </span>
+                        )}
+                        <span className={styles.mpPreviewText}>{item.lastMessage}</span>
+                      </span>
+                    </span>
+                    <span className={styles.meta}>
+                      <time>{formatChatTimestamp(new Date(item.lastMessageAt))}</time>
+                      {item.unread > 0 && <span className={styles.unreadBadge}>{item.unread}</span>}
+                    </span>
+                  </Link>
+                ))
+              ) : (
+                <div className={styles.emptyState}>
+                  <span>
+                    {normalizedQuery
+                      ? "Tidak ada obrolan marketplace yang cocok."
+                      : "Belum ada obrolan transaksi Marketplace."}
+                  </span>
+                  {!normalizedQuery && (
+                    <Link href="/marketplace" className={styles.emptyAction}>
+                      <ShoppingBag size={14} aria-hidden="true" />
+                      Jelajahi Marketplace
+                    </Link>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </>
       )}
 
       <button

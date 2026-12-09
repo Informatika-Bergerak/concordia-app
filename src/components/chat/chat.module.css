@@ -205,6 +205,71 @@
   white-space: nowrap;
 }
 
+.mpMediaStack {
+  position: relative;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+}
+
+.mpThumb {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  border: 1px solid #ece6ea;
+}
+
+.mpPartnerBadge {
+  position: absolute;
+  right: -4px;
+  bottom: -3px;
+  display: inline-flex;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+.mpSubRow {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.mpPricePill {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: #f4e6eb;
+  color: var(--brand-primary);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.mpStatusPill {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: #ece8ec;
+  color: var(--ink-muted);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.mpStatusSold {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.mpPreviewText {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .meta {
   display: flex;
   flex-direction: column;
