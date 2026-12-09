@@ -26,6 +26,8 @@ export type ListingSummary = {
   categoryOther?: string | null;
   /** True bila tawaran ini milik pengguna yang sedang melihat. */
   isOwn?: boolean;
+  /** Disembunyikan oleh admin (hanya terisi pada tampilan admin). */
+  hiddenByAdmin?: boolean;
 };
 
 export type ListingSeller = {

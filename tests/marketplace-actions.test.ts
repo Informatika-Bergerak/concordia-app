@@ -57,6 +57,9 @@ const h = vi.hoisted(() => {
   return { state, db, requireRole: vi.fn(), revalidatePath: vi.fn(), deleteAsset: vi.fn() };
 });
 
+const audit = vi.hoisted(() => ({ log: vi.fn(async () => undefined) }));
+vi.mock("@/lib/audit/log", () => ({ logAudit: audit.log }));
+vi.mock("@/lib/audit/request-meta", () => ({ getRequestMeta: async () => ({ ip: "10.0.0.1", userAgent: "vitest" }) }));
 vi.mock("next/cache", () => ({ revalidatePath: h.revalidatePath }));
 vi.mock("@/lib/auth/guards", () => ({ requireRole: h.requireRole }));
 vi.mock("@/lib/db", () => ({ prisma: h.db }));
@@ -108,6 +111,7 @@ function seed(overrides: Record<string, unknown> = {}) {
 }
 
 beforeEach(() => {
+  audit.log.mockClear();
   h.state.listings = [];
   h.state.photos = [];
   h.state.nextId = 1;
@@ -396,10 +400,80 @@ describe("setListingActiveAction", () => {
     expect(h.state.listings[0].isActive).toBe(true);
   });
 
+  it("admin menyembunyikan: ditandai hiddenByAdminAt, penjual tidak dapat mengaktifkan kembali", async () => {
+    const id = seed();
+    asUser({ id: 1, role: "ADMIN" });
+    await setListingActiveAction({ listingId: id, isActive: false });
+    expect(h.state.listings[0].hiddenByAdminAt).toBeInstanceOf(Date);
+
+    asUser({ id: 7, role: "USER" });
+    const blocked = await setListingActiveAction({ listingId: id, isActive: true });
+    expect(blocked.ok).toBe(false);
+    expect(h.state.listings[0].isActive).toBe(false);
+    expect(h.state.listings[0].hiddenByAdminAt).toBeInstanceOf(Date);
+  });
+
+  it("admin menampilkan kembali: penanda dihapus dan penjual bebas mengaktifkan/menonaktifkan lagi", async () => {
+    const id = seed();
+    asUser({ id: 1, role: "ADMIN" });
+    await setListingActiveAction({ listingId: id, isActive: false });
+    await setListingActiveAction({ listingId: id, isActive: true });
+    expect(h.state.listings[0].hiddenByAdminAt).toBeNull();
+
+    asUser({ id: 7, role: "USER" });
+    expect((await setListingActiveAction({ listingId: id, isActive: false })).ok).toBe(true);
+    expect(h.state.listings[0].hiddenByAdminAt).toBeNull();
+    expect((await setListingActiveAction({ listingId: id, isActive: true })).ok).toBe(true);
+  });
+
+  it("tindakan admin dicatat ke audit log; tindakan penjual tidak", async () => {
+    const id = seed();
+    asUser({ id: 7, role: "USER" });
+    await setListingActiveAction({ listingId: id, isActive: false });
+    expect(audit.log).not.toHaveBeenCalled();
+
+    asUser({ id: 1, role: "ADMIN" });
+    await setListingActiveAction({ listingId: id, isActive: true });
+    await setListingActiveAction({ listingId: id, isActive: false });
+    const calls = audit.log.mock.calls.map((c: any[]) => c[0]);
+    expect(calls.map((c: any) => c.action)).toEqual(["LISTING_RESTORED", "LISTING_HIDDEN"]);
+    expect(calls[1].actor.id).toBe(1);
+    expect(calls[1].metadata).toMatchObject({ listingId: id });
+    expect(calls[1].ip).toBe("10.0.0.1");
+  });
+
+  it("aksi yang ditolak tidak dicatat", async () => {
+    const id = seed();
+    asUser({ id: 8, role: "USER" });
+    expect((await setListingActiveAction({ listingId: id, isActive: false })).ok).toBe(false);
+    expect(audit.log).not.toHaveBeenCalled();
+  });
+
+  it("penjual menyembunyikan sendiri tidak menandai hiddenByAdminAt", async () => {
+    const id = seed();
+    await setListingActiveAction({ listingId: id, isActive: false });
+    expect(h.state.listings[0].hiddenByAdminAt).toBeUndefined();
+  });
+
   it("input tidak valid atau tawaran tidak ada", async () => {
     expect((await setListingActiveAction({ listingId: 1, isActive: "false" })).ok).toBe(false);
     expect((await setListingActiveAction({ listingId: 0, isActive: true })).ok).toBe(false);
     expect(await setListingActiveAction({ listingId: 404, isActive: true })).toMatchObject({ ok: false, error: "Tawaran tidak ditemukan" });
+  });
+});
+
+describe("deleteListingAction (audit admin)", () => {
+  it("penghapusan oleh admin dicatat LISTING_DELETED, oleh penjual tidak", async () => {
+    const own = seed();
+    asUser({ id: 7, role: "USER" });
+    await deleteListingAction({ listingId: own });
+    expect(audit.log).not.toHaveBeenCalled();
+
+    const other = seed();
+    asUser({ id: 1, role: "ADMIN" });
+    expect(await deleteListingAction({ listingId: other })).toEqual({ ok: true });
+    expect(audit.log).toHaveBeenCalledTimes(1);
+    expect((audit.log.mock.calls[0] as any[])[0].action).toBe("LISTING_DELETED");
   });
 });
 

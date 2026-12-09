@@ -3,10 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth/guards";
 import { deleteAsset } from "@/lib/cloudinary/upload";
+import { logAudit } from "@/lib/audit/log";
+import { getRequestMeta } from "@/lib/audit/request-meta";
 import { prisma } from "@/lib/db";
 import { type ActionResult, collectFieldErrors, errorCode, INVALID_REQUEST, NOT_FOUND } from "./action-result";
 import { emitListingEvent } from "./realtime";
-import { listingCreateBlockReason, listingManageBlockReason, listingModerateBlockReason, normalizeCategoryOther } from "./rules";
+import { listingActivateBlockReason, listingCreateBlockReason, listingManageBlockReason, listingModerateBlockReason, normalizeCategoryOther } from "./rules";
 import {
   createListingInputSchema,
   deleteListingSchema,
@@ -32,6 +34,23 @@ function revalidateListing(slug: string) {
   revalidatePath(`/marketplace/${slug}`);
   revalidatePath("/marketplace/jual");
   revalidatePath(`/marketplace/jual/${slug}`);
+}
+
+/** Mencatat tindakan moderasi admin pada tawaran milik pengguna lain. Kegagalan mencatat tidak membatalkan aksi. */
+async function auditListingModeration(
+  action: "LISTING_HIDDEN" | "LISTING_RESTORED" | "LISTING_DELETED",
+  admin: { id: number; username?: string },
+  listing: { id: number; slug: string; seller?: { id: number; username: string } | null },
+) {
+  const meta = await getRequestMeta();
+  await logAudit({
+    action,
+    actor: { id: admin.id, username: admin.username ?? "" },
+    target: listing.seller ? { id: listing.seller.id, username: listing.seller.username } : null,
+    ip: meta.ip,
+    userAgent: meta.userAgent,
+    metadata: { listingId: listing.id, listingSlug: listing.slug },
+  });
 }
 
 /** Menghapus berkas di Cloudinary setelah database berhasil diubah; kegagalan hanya dicatat. */
@@ -202,21 +221,26 @@ export async function setListingActiveAction(
 
   const listing = await prisma.listing.findUnique({
     where: { id: listingId },
-    select: { id: true, slug: true, sellerId: true, isActive: true },
+    select: { id: true, slug: true, sellerId: true, isActive: true, hiddenByAdminAt: true, seller: { select: { id: true, username: true } } },
   });
   if (!listing || (user.role !== "ADMIN" && listing.sellerId !== user.id && !listing.isActive)) {
     return { ok: false, error: NOT_FOUND };
   }
-  const blocked = listingModerateBlockReason(user, listing);
+  const blocked = listingModerateBlockReason(user, listing) ?? listingActivateBlockReason(user, listing, isActive);
   if (blocked) return { ok: false, error: blocked };
 
+  // Admin yang menyembunyikan menandai tawaran; admin yang menampilkan menghapus tandanya.
+  const moderation = user.role === "ADMIN" ? { hiddenByAdminAt: isActive ? null : new Date() } : {};
+
   try {
-    await prisma.listing.update({ where: { id: listingId }, data: { isActive } });
+    await prisma.listing.update({ where: { id: listingId }, data: { isActive, ...moderation } });
   } catch (error) {
     if (errorCode(error) === "P2025") return { ok: false, error: NOT_FOUND };
     console.error("[marketplace] Gagal mengubah status tawaran:", (error as Error).message);
     return { ok: false, error: "Gagal mengubah status tawaran, coba lagi" };
   }
+
+  if (user.role === "ADMIN") await auditListingModeration(isActive ? "LISTING_RESTORED" : "LISTING_HIDDEN", user, listing);
 
   revalidateListing(listing.slug);
   emitListingEvent(listing, "status");
@@ -233,7 +257,7 @@ export async function deleteListingAction(input: unknown): Promise<ActionResult>
 
   const listing = await prisma.listing.findUnique({
     where: { id: listingId },
-    select: { id: true, slug: true, sellerId: true, isActive: true, photos: { select: { publicId: true } } },
+    select: { id: true, slug: true, sellerId: true, isActive: true, photos: { select: { publicId: true } }, seller: { select: { id: true, username: true } } },
   });
   if (!listing || (user.role !== "ADMIN" && listing.sellerId !== user.id && !listing.isActive)) {
     return { ok: false, error: NOT_FOUND };
@@ -249,6 +273,7 @@ export async function deleteListingAction(input: unknown): Promise<ActionResult>
     return { ok: false, error: "Gagal menghapus tawaran, coba lagi" };
   }
 
+  if (user.role === "ADMIN") await auditListingModeration("LISTING_DELETED", user, listing);
   await removeAssets(listing.photos.map((p) => p.publicId));
 
   revalidateListing(listing.slug);

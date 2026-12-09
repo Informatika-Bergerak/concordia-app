@@ -57,6 +57,7 @@ const listingSelect = {
   allowCod: true,
   allowShipping: true,
   isActive: true,
+  hiddenByAdminAt: true,
   viewCount: true,
   createdAt: true,
   sellerId: true,
@@ -78,8 +79,11 @@ function toRow(row: ListingQueryRow): ListingRow {
 export async function getListings(
   filters: ListingFilters,
   viewerId?: number,
+  viewerRole?: ViewerRole,
 ): Promise<{ items: ListingSummary[]; hasMore: boolean }> {
-  const where: Prisma.ListingWhereInput = { isActive: true };
+  // Tampilan "Disembunyikan" hanya untuk admin: peran lain selalu hanya melihat tawaran aktif.
+  const showHidden = filters.hidden && viewerRole === "ADMIN";
+  const where: Prisma.ListingWhereInput = showHidden ? { hiddenByAdminAt: { not: null } } : { isActive: true };
   if (filters.category) where.category = filters.category;
   if (filters.condition) where.condition = filters.condition;
   if (filters.min !== null || filters.max !== null) {

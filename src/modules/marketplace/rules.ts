@@ -43,6 +43,16 @@ export function listingModerateBlockReason(
   return null;
 }
 
+/** Penjual tidak boleh mengaktifkan kembali tawaran yang disembunyikan admin; admin selalu boleh. */
+export function listingActivateBlockReason(
+  viewer: { role: ViewerRole },
+  listing: { hiddenByAdminAt?: Date | null },
+  nextIsActive: boolean,
+): string | null {
+  if (viewer.role === "ADMIN" || !nextIsActive) return null;
+  return listing.hiddenByAdminAt ? "Tawaran ini disembunyikan admin dan hanya admin yang dapat menampilkannya" : null;
+}
+
 /** Tawaran yang dinonaktifkan hanya dapat dibuka penjualnya atau admin; yang aktif dapat dibuka semua peran. */
 export function canViewListing(
   viewer: { id: number; role: ViewerRole },

@@ -11,6 +11,8 @@ export type ListingFilters = {
   min: number | null;
   max: number | null;
   limit: number;
+  /** Hanya berlaku untuk admin (server mengabaikannya untuk peran lain): tampilkan yang disembunyikan admin. */
+  hidden: boolean;
 };
 
 type RawParams = Record<string, string | string[] | undefined>;
@@ -33,6 +35,7 @@ export function parseListingFilters(params: RawParams): ListingFilters {
     condition: CONDITION_OPTIONS.find((o) => o.value === condition)?.value ?? null,
     min: digits(first(params.min)),
     max: digits(first(params.max)),
+    hidden: first(params.tampil) === "disembunyikan",
     limit: Number.isInteger(limit) && limit > 0 ? Math.min(limit, MAX_LISTING_LIMIT) : LISTING_PAGE_SIZE,
   };
 }
@@ -45,11 +48,12 @@ export function buildListingSearch(filters: Partial<ListingFilters>): string {
   if (filters.condition) params.set("kondisi", filters.condition);
   if (filters.min !== null && filters.min !== undefined) params.set("min", String(filters.min));
   if (filters.max !== null && filters.max !== undefined) params.set("max", String(filters.max));
+  if (filters.hidden) params.set("tampil", "disembunyikan");
   if (filters.limit && filters.limit > LISTING_PAGE_SIZE) params.set("limit", String(filters.limit));
   const text = params.toString();
   return text ? `?${text}` : "";
 }
 
 export function hasActiveFilters(filters: ListingFilters): boolean {
-  return filters.q !== "" || filters.category !== null || filters.condition !== null || filters.min !== null || filters.max !== null;
+  return filters.q !== "" || filters.category !== null || filters.condition !== null || filters.min !== null || filters.max !== null || filters.hidden;
 }

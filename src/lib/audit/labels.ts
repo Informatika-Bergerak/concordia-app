@@ -14,4 +14,7 @@ export const auditLabels: Record<AuditAction, string> = {
   ACCOUNT_DEACTIVATED: "Akun dinonaktifkan",
   SESSION_REVOKED: "Sesi dicabut paksa",
   TRUST_MODERATION: "Moderasi Trust Level",
+  LISTING_HIDDEN: "Tawaran disembunyikan admin",
+  LISTING_RESTORED: "Tawaran ditampilkan kembali admin",
+  LISTING_DELETED: "Tawaran dihapus admin",
 };

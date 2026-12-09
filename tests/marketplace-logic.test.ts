@@ -17,6 +17,7 @@ import {
   isPubliclyListed,
   listingCreateBlockReason,
   listingManageBlockReason,
+  listingActivateBlockReason,
   listingModerateBlockReason,
 } from "../src/modules/marketplace/rules";
 import {
@@ -319,6 +320,14 @@ describe("aturan akses Marketplace", () => {
     expect(listingManageBlockReason({ id: 7, role: "MODERATOR" }, listing)).toBeNull();
     expect(listingManageBlockReason({ id: 8, role: "USER" }, listing)).not.toBeNull();
     expect(listingManageBlockReason({ id: 8, role: "MODERATOR" }, listing)).not.toBeNull();
+  });
+
+  it("penjual tidak boleh mengaktifkan tawaran yang disembunyikan admin; admin boleh", () => {
+    const hidden = { hiddenByAdminAt: new Date() };
+    expect(listingActivateBlockReason({ role: "USER" }, hidden, true)).not.toBeNull();
+    expect(listingActivateBlockReason({ role: "USER" }, hidden, false)).toBeNull();
+    expect(listingActivateBlockReason({ role: "ADMIN" }, hidden, true)).toBeNull();
+    expect(listingActivateBlockReason({ role: "USER" }, { hiddenByAdminAt: null }, true)).toBeNull();
   });
 
   it("admin tidak boleh mengubah tawaran, bahkan bila id-nya sama dengan penjual", () => {

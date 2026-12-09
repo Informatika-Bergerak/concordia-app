@@ -196,6 +196,22 @@
   background: #f6d5d5;
 }
 
+.cardManage > :only-child {
+  grid-column: 1 / -1;
+}
+
+.page .cardManageIcon {
+  flex: none;
+  width: 34px;
+  padding: 0;
+}
+
+.cardManageOk {
+  border-color: transparent;
+  background: #dff3ee;
+  color: #14564b;
+}
+
 .cardManageBtn:disabled {
   opacity: 0.5;
   cursor: not-allowed;

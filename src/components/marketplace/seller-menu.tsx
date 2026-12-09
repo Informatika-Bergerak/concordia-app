@@ -124,7 +124,7 @@ export function SellerMenu({ listings, stats, insight }: Props) {
                           <p className={base.historyTitle}>{item.title}</p>
                           <p className={base.historyPrice}>{formatRupiah(item.price)}</p>
                           <p className={base.historyMeta}>Ditawarkan Tanggal {formatDate(item.postedAt)}</p>
-                          <p className={base.historyMeta}>{AVAILABILITY_LABELS[item.availability]}{item.active ? "" : " · Non aktif"}</p>
+                          <p className={base.historyMeta}>{AVAILABILITY_LABELS[item.availability]}{item.hiddenByAdmin ? " · Disembunyikan admin" : item.active ? "" : " · Non aktif"}</p>
                         </div>
                       </Link>
                       <div className={styles.sellerItemFoot}>
@@ -133,7 +133,7 @@ export function SellerMenu({ listings, stats, insight }: Props) {
                           <Link href={`/marketplace/jual/${item.slug}`} className={styles.dotsBtn} aria-label={`Kelola ${item.title}`}>
                             <MoreHorizontal size={16} aria-hidden="true" />
                           </Link>
-                          <button type="button" className={item.active ? styles.dangerTag : styles.activateTag} onClick={() => toggleActive(item)} disabled={pending} aria-pressed={!item.active}>
+                          <button type="button" className={item.active ? styles.dangerTag : styles.activateTag} onClick={() => toggleActive(item)} disabled={pending || (item.hiddenByAdmin && !item.active)} aria-pressed={!item.active} title={item.hiddenByAdmin && !item.active ? "Disembunyikan admin; hanya admin yang dapat menampilkannya" : undefined}>
                             {item.active ? "Non - Aktifkan Produk" : "Aktifkan Produk"}
                           </button>
                         </span>

@@ -61,6 +61,9 @@ const ACTION_OPTIONS: Array<{ value: AuditAction; label: string }> = [
   { value: "ACCOUNT_ACTIVATED", label: auditLabels.ACCOUNT_ACTIVATED },
   { value: "ACCOUNT_DEACTIVATED", label: auditLabels.ACCOUNT_DEACTIVATED },
   { value: "SESSION_REVOKED", label: auditLabels.SESSION_REVOKED },
+  { value: "LISTING_HIDDEN", label: auditLabels.LISTING_HIDDEN },
+  { value: "LISTING_RESTORED", label: auditLabels.LISTING_RESTORED },
+  { value: "LISTING_DELETED", label: auditLabels.LISTING_DELETED },
 ];
 
 function formatDate(isoString: string): string {
@@ -87,6 +90,9 @@ function renderSafeMetadata(metadata: unknown): string | null {
   if (typeof m.accountType === "string") {
     return `Tipe: ${m.accountType}`;
   }
+  if (typeof m.listingSlug === "string") {
+    return `Tawaran: ${m.listingSlug}`;
+  }
   if (m.reason === "unknown_username") {
     return "Username tidak terdaftar";
   }
@@ -108,6 +114,8 @@ function ActionBadge({ action }: { action: AuditAction }) {
     case "LOGIN_LOCKED":
     case "ACCOUNT_DEACTIVATED":
     case "SESSION_REVOKED":
+    case "LISTING_HIDDEN":
+    case "LISTING_DELETED":
       return (
         <span className={`${styles.badge} ${styles.badgeDanger}`}>
           <ShieldAlert size={13} />
@@ -130,6 +138,7 @@ function ActionBadge({ action }: { action: AuditAction }) {
       );
     case "PASSWORD_CHANGED":
     case "ACCOUNT_ACTIVATED":
+    case "LISTING_RESTORED":
       return (
         <span className={`${styles.badge} ${styles.badgeSuccess}`}>
           <ShieldCheck size={13} />

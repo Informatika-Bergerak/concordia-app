@@ -109,7 +109,7 @@ export function ConversationView({ conversation, backHref }: Props) {
             return (
               <div key={message.id} style={{ display: "contents" }}>
                 {newDay && <div className={styles.dateDivider}>{formatLongDate(message.createdAt)}</div>}
-                <div className={styles.msgRow}>
+                <div className={`${styles.msgRow} ${message.isMine ? styles.msgRowOwn : ""}`}>
                   <Avatar name={message.senderName} src={message.senderPhoto} size={40} />
                   <div className={styles.msgMain}>
                     <div className={styles.msgMeta}>
