@@ -109,6 +109,6 @@ describe("group chat GIF, video & responsive layout", () => {
     expect(shellCss).toContain(".chatStage");
     expect(shellCss).toContain("grid-template-rows: minmax(0, 1fr);");
     expect(shellCss).toContain("overflow-y: auto;");
-    expect(UPLOAD_RULES.video.maxBytes).toBe(25 * 1024 * 1024);
+    expect(UPLOAD_RULES.video.maxBytes).toBe(50 * 1024 * 1024);
   });
 });

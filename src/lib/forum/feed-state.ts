@@ -89,6 +89,19 @@ export function applyForumEventToPost(
         likes: event.count,
         likedByViewer: viewerId !== undefined && event.actorId === viewerId ? event.liked : post.likedByViewer,
       };
+    case "poll:voted":
+      if (post.id !== event.postId || !post.poll || post.poll.id !== event.pollId) return post;
+      return {
+        ...post,
+        poll: {
+          ...post.poll,
+          options: post.poll.options.map((option) => ({
+            ...option,
+            votes: event.counts.find((count) => count.optionId === option.id)?.votes ?? 0,
+          })),
+          voters: event.voters,
+        },
+      };
     case "comment:created":
       if (post.id !== event.postId) return post;
       return {

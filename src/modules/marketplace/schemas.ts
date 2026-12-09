@@ -28,7 +28,7 @@ export const listingPhotoSchema = z
     url: z.string().url().startsWith("https://res.cloudinary.com/"),
     publicId: z.string().regex(/^concordia\/marketplace\/[A-Za-z0-9-]{36}$/, "Foto tidak valid"),
     format: z.enum(["jpg", "jpeg", "png", "webp"]).optional(),
-    bytes: z.number().int().positive().max(MAX_PHOTO_BYTES, "Ukuran gambar maksimal 4 MB.").optional(),
+    bytes: z.number().int().positive().max(MAX_PHOTO_BYTES, `Ukuran gambar maksimal ${Math.round(MAX_PHOTO_BYTES / 1024 / 1024)} MB.`).optional(),
     width: z.number().int().positive().optional(),
     height: z.number().int().positive().optional(),
   })

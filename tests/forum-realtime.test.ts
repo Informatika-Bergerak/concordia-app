@@ -173,4 +173,44 @@ describe("forum realtime feed state", () => {
     const previewWithPinned = selectTopLikedComments([c1, c2, c3, c4], 2, new Set(["4"]));
     expect(previewWithPinned.map((c) => c.id)).toEqual(["2", "3", "4"]);
   });
+
+  it("memperbarui jumlah suara polling dan daftar peserta tanpa membocorkan pilihan peserta", () => {
+    const post = makePost({
+      id: "1",
+      poll: {
+        id: "50",
+        question: "Pilih jadwal",
+        options: [
+          { id: "100", text: "Pagi", votes: 1 },
+          { id: "101", text: "Sore", votes: 0 },
+        ],
+        viewerOptionId: "100",
+        voters: [{ id: 1, name: "Andi", photo: null }],
+      },
+    });
+
+    const next = applyForumEventToPost(post, {
+      type: "poll:voted",
+      postId: "1",
+      pollId: "50",
+      counts: [
+        { optionId: "100", votes: 1 },
+        { optionId: "101", votes: 1 },
+      ],
+      voters: [
+        { id: 2, name: "Budi", photo: null },
+        { id: 1, name: "Andi", photo: null },
+      ],
+    })!;
+
+    expect(next.poll?.options).toEqual([
+      { id: "100", text: "Pagi", votes: 1 },
+      { id: "101", text: "Sore", votes: 1 },
+    ]);
+    expect(next.poll?.viewerOptionId).toBe("100");
+    expect(next.poll?.voters).toEqual([
+      { id: 2, name: "Budi", photo: null },
+      { id: 1, name: "Andi", photo: null },
+    ]);
+  });
 });

@@ -65,7 +65,7 @@ export function validateListingForm(
   if (total === 0) errors.photo = "Unggah minimal 1 foto.";
   else if (total > MAX_LISTING_PHOTOS) errors.photo = `Foto maksimal ${MAX_LISTING_PHOTOS}.`;
   else if (photos.some((p) => !ALLOWED_PHOTO_TYPES.includes(p.type))) errors.photo = "Format gambar harus JPG, PNG, atau WebP.";
-  else if (photos.some((p) => p.size > MAX_PHOTO_BYTES)) errors.photo = "Ukuran gambar maksimal 4 MB.";
+  else if (photos.some((p) => p.size > MAX_PHOTO_BYTES)) errors.photo = `Ukuran gambar maksimal ${Math.round(MAX_PHOTO_BYTES / 1024 / 1024)} MB.`;
 
   return errors;
 }
