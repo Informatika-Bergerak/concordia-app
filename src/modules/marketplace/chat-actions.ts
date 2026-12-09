@@ -14,6 +14,7 @@ function revalidateChat(slug: string) {
   revalidatePath("/marketplace/beli");
   revalidatePath(`/marketplace/jual/${slug}`);
   revalidatePath("/marketplace/jual");
+  revalidatePath("/chat");
 }
 
 /**

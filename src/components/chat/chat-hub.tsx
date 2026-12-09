@@ -310,7 +310,7 @@ export function ChatHub({
             <div className={styles.list}>
               {filteredMarketplace.length > 0 ? (
                 filteredMarketplace.map((item) => (
-                  <Link key={item.id} href={`/marketplace/pesan/${item.id}?from=chat`} className={styles.chatRow}>
+                  <Link key={item.id} href={`/chat/marketplace/${item.id}`} className={styles.chatRow}>
                     <span className={styles.mpMediaStack}>
                       <ListingPhoto
                         src={item.listing.photoUrl}

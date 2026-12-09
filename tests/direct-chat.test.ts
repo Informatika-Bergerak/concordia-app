@@ -104,10 +104,9 @@ describe("Direct chat rules, validation, and wiring", () => {
 
     const chatHubSource = readFileSync(resolve(process.cwd(), "src/components/chat/chat-hub.tsx"), "utf8");
     expect(chatHubSource).toContain("Marketplace");
-    expect(chatHubSource).toContain("/marketplace/pesan/");
-    expect(chatHubSource).toContain("from=chat");
+    expect(chatHubSource).toContain("/chat/marketplace/");
 
-    const mpPesanSource = readFileSync(resolve(process.cwd(), "src/app/(user)/marketplace/pesan/[id]/page.tsx"), "utf8");
-    expect(mpPesanSource).toContain('from === "chat"');
+    const mobileShellSource = readFileSync(resolve(process.cwd(), "src/components/mobile/mobile-shell.tsx"), "utf8");
+    expect(mobileShellSource).toMatch(/chat\\\/marketplace/);
   });
 });

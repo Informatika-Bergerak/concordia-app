@@ -33,7 +33,8 @@ export function MobileShell({ user, people, children }: MobileShellProps) {
   const isProfileRoute = pathname === "/profil" || pathname.startsWith("/profil/");
   const isSearchRoute = pathname === "/search";
   const isGroupChatRoute = /^\/grup\/\d+$/.test(pathname);
-  const isDirectChatRoute = pathname === "/chat/baru" || /^\/chat\/\d+$/.test(pathname);
+  const isDirectChatRoute =
+    pathname === "/chat/baru" || /^\/chat\/\d+$/.test(pathname) || /^\/chat\/marketplace\/\d+$/.test(pathname);
   const isChatStage = isGroupChatRoute || isDirectChatRoute;
   const showTopBar = !isProfileRoute && !isSearchRoute;
   const stageRef = useRef<HTMLDivElement>(null);
