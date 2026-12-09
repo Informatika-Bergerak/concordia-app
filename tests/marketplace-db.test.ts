@@ -447,6 +447,62 @@ describe.skipIf(!URL)("Marketplace (database sungguhan)", () => {
       expect(await queries.getConversation(id, users.admin)).toBeNull();
     });
 
+    it("menandai tawaran terjual mengirim notifikasi sistem ke pembeli yang sudah chat satu kali", async () => {
+      const r = await createListing();
+      as("buyer");
+      const buyerChat = await chat.startConversationAction({ listingId: r.id, text: "Masih tersedia?" });
+      if (!buyerChat.ok) throw new Error(buyerChat.error);
+      as("other");
+      const otherChat = await chat.startConversationAction({ listingId: r.id, text: "Bisa COD?" });
+      if (!otherChat.ok) throw new Error(otherChat.error);
+
+      as("seller");
+      expect(await actions.setListingAvailabilityAction({ listingId: r.id, availability: "SOLD" })).toMatchObject({ ok: true });
+      const notified = await prisma.listingConversation.findMany({
+        where: { listingId: r.id },
+        include: { messages: { orderBy: { createdAt: "desc" } } },
+      });
+      expect(notified).toHaveLength(2);
+      expect(notified.every((conversation: any) => conversation.buyerUnread === 1)).toBe(true);
+      expect(notified.every((conversation: any) => conversation.messages[0].isSystem && conversation.messages[0].text.includes("terjual"))).toBe(true);
+
+      await actions.setListingAvailabilityAction({ listingId: r.id, availability: "SOLD" });
+      expect(await prisma.listingMessage.count({ where: { conversation: { listingId: r.id }, isSystem: true } })).toBe(2);
+
+      as("buyer");
+      const view = await queries.getConversation(buyerChat.conversationId, users.buyer);
+      const messages = view?.messages ?? [];
+      expect(messages[messages.length - 1]).toMatchObject({ isSystem: true, text: "Penjual menandai tawaran ini sebagai terjual." });
+    });
+
+    it("penjual dapat mengarsipkan dan memulihkan percakapan; pesan baru pembeli mengembalikannya ke inbox", async () => {
+      const r = await createListing();
+      as("buyer");
+      const started = await chat.startConversationAction({ listingId: r.id, text: "Halo" });
+      if (!started.ok) throw new Error(started.error);
+
+      as("seller");
+      expect(await chat.setConversationArchivedAction({ conversationId: started.conversationId, archived: true })).toMatchObject({ ok: true, archived: true });
+      let sellerData = await queries.getSellerListing(r.slug, users.seller.id);
+      expect(sellerData?.conversations[0].archived).toBe(true);
+      expect(sellerData?.conversations[0].unread).toBe(0);
+
+      expect(await chat.setConversationArchivedAction({ conversationId: started.conversationId, archived: false })).toMatchObject({ ok: true, archived: false });
+      sellerData = await queries.getSellerListing(r.slug, users.seller.id);
+      expect(sellerData?.conversations[0].archived).toBe(false);
+
+      expect(await chat.setConversationArchivedAction({ conversationId: started.conversationId, archived: true })).toMatchObject({ ok: true, archived: true });
+      as("buyer");
+      expect((await queries.getBuyerDashboard(users.buyer.id)).conversations[0].archived).toBe(false);
+      expect((await chat.sendMessageAction({ conversationId: started.conversationId, text: "Masih tersedia?" })).ok).toBe(true);
+
+      as("seller");
+      sellerData = await queries.getSellerListing(r.slug, users.seller.id);
+      expect(sellerData?.conversations[0]).toMatchObject({ archived: false, unread: 1, lastMessage: "Masih tersedia?" });
+      as("other");
+      expect((await chat.setConversationArchivedAction({ conversationId: started.conversationId, archived: true })).ok).toBe(false);
+    });
+
     it("tawaran harga tersimpan sebagai OFFER, tampil di riwayat pembeli, insight, dan obrolan yang perlu dijawab", async () => {
       const r = await createListing({ price: 5_000_000 });
       as("buyer");

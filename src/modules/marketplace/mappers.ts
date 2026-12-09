@@ -159,6 +159,7 @@ export type MessageRow = {
   senderId: number;
   sender: NamedUser;
   kind: "TEXT" | "OFFER";
+  isSystem: boolean;
   text: string | null;
   imageUrl?: string | null;
   offerAmount: bigint | number | null;
@@ -172,6 +173,7 @@ export function toChatMessage(row: MessageRow, viewerId: number): ChatMessage {
     senderName: displayName(row.sender),
     ...(row.sender.fotoProfil ? { senderPhoto: row.sender.fotoProfil } : {}),
     kind: row.kind,
+    isSystem: row.isSystem,
     text: row.text,
     ...(row.imageUrl ? { imageUrl: row.imageUrl } : {}),
     offerAmount: row.offerAmount === null ? null : priceToNumber(row.offerAmount),
@@ -185,6 +187,7 @@ export type ConversationRow = {
   lastMessageAt: Date;
   buyerUnread: number;
   sellerUnread: number;
+  sellerArchivedAt: Date | null;
   buyer: NamedUser;
   listing: {
     slug: string;
@@ -196,7 +199,13 @@ export type ConversationRow = {
     photos: { url: string }[];
   };
   /** Pesan terakhir saja. */
-  messages: { kind: "TEXT" | "OFFER"; text: string | null; imageUrl?: string | null; offerAmount: bigint | number | null }[];
+  messages: {
+    kind: "TEXT" | "OFFER";
+    text: string | null;
+    imageUrl?: string | null;
+    offerAmount: bigint | number | null;
+    isSystem: boolean;
+  }[];
 };
 
 export function describeLastMessage(message: ConversationRow["messages"][number] | undefined): string {
@@ -231,5 +240,6 @@ export function toConversationSummary(row: ConversationRow, viewerId: number): C
     lastMessage: describeLastMessage(row.messages[0]),
     lastMessageAt: row.lastMessageAt.toISOString(),
     unread: viewerIsSeller ? row.sellerUnread : row.buyerUnread,
+    archived: viewerIsSeller && row.sellerArchivedAt !== null,
   };
 }

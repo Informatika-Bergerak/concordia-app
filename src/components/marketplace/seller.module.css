@@ -453,6 +453,63 @@
   text-decoration: none;
 }
 
+.conversationRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  border-bottom: 1px solid var(--mp-line);
+}
+
+.conversationRow .convItem {
+  flex: 1;
+  min-width: 0;
+  border-bottom: 0;
+}
+
+.archiveAction {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  min-width: 36px;
+  min-height: 36px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--mp-field);
+  color: var(--mp-ink);
+  cursor: pointer;
+}
+
+.archiveAction:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.archiveTabs {
+  display: flex;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--mp-line);
+}
+
+.archiveTab,
+.archiveTabActive {
+  padding: 7px 12px;
+  border: 1px solid var(--mp-line);
+  border-radius: 999px;
+  background: var(--mp-surface);
+  color: var(--mp-ink);
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.archiveTabActive {
+  border-color: var(--mp-red);
+  background: #fbeaea;
+  color: var(--mp-red-dark);
+}
+
 .convBody {
   flex: 1;
   min-width: 0;
@@ -618,6 +675,18 @@
   flex: 1;
   height: 1px;
   background: var(--mp-line);
+}
+
+.systemMessage {
+  justify-self: center;
+  max-width: 90%;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: var(--mp-field);
+  color: var(--mp-muted);
+  font-size: 0.75rem;
+  text-align: center;
 }
 
 .msgRow {

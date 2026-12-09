@@ -110,42 +110,46 @@ export function ConversationView({ conversation, backHref }: Props) {
             return (
               <div key={message.id} style={{ display: "contents" }}>
                 {newDay && <div className={styles.dateDivider}>{formatLongDate(message.createdAt)}</div>}
-                <div className={`${styles.msgRow} ${message.isMine ? styles.msgRowOwn : ""}`}>
-                  <Avatar name={message.senderName} src={message.senderPhoto} size={40} />
-                  <div className={styles.msgMain}>
-                    <div className={styles.msgMeta}>
-                      <span className={styles.msgName}>{message.isMine ? "Anda" : message.senderName}</span>
-                      <span className={styles.msgTime}>{formatTime(message.createdAt)}</span>
+                {message.isSystem ? (
+                  <p className={styles.systemMessage}>{message.text}</p>
+                ) : (
+                  <div className={`${styles.msgRow} ${message.isMine ? styles.msgRowOwn : ""}`}>
+                    <Avatar name={message.senderName} src={message.senderPhoto} size={40} />
+                    <div className={styles.msgMain}>
+                      <div className={styles.msgMeta}>
+                        <span className={styles.msgName}>{message.isMine ? "Anda" : message.senderName}</span>
+                        <span className={styles.msgTime}>{formatTime(message.createdAt)}</span>
+                      </div>
+                      {message.kind === "OFFER" && message.offerAmount !== null ? (
+                        <p className={styles.offerBubble}>
+                          Tawaran harga <strong>{formatRupiah(message.offerAmount)}</strong>
+                        </p>
+                      ) : (
+                        <>
+                          {message.imageUrl &&
+                            (isVideoMediaUrl(message.imageUrl) ? (
+                              <video
+                                src={message.imageUrl}
+                                controls
+                                playsInline
+                                preload="metadata"
+                                style={{ display: "block", maxWidth: "100%", maxHeight: 260, borderRadius: 10, marginTop: 4 }}
+                              />
+                            ) : (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={message.imageUrl}
+                                alt={isGifMediaUrl(message.imageUrl) ? "GIF" : "Lampiran chat"}
+                                style={{ display: "block", maxWidth: "100%", maxHeight: 260, borderRadius: 10, marginTop: 4 }}
+                                loading="lazy"
+                              />
+                            ))}
+                          {message.text && <p className={styles.msgText}>{message.text}</p>}
+                        </>
+                      )}
                     </div>
-                    {message.kind === "OFFER" && message.offerAmount !== null ? (
-                      <p className={styles.offerBubble}>
-                        Tawaran harga <strong>{formatRupiah(message.offerAmount)}</strong>
-                      </p>
-                    ) : (
-                      <>
-                        {message.imageUrl &&
-                          (isVideoMediaUrl(message.imageUrl) ? (
-                            <video
-                              src={message.imageUrl}
-                              controls
-                              playsInline
-                              preload="metadata"
-                              style={{ display: "block", maxWidth: "100%", maxHeight: 260, borderRadius: 10, marginTop: 4 }}
-                            />
-                          ) : (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={message.imageUrl}
-                              alt={isGifMediaUrl(message.imageUrl) ? "GIF" : "Lampiran chat"}
-                              style={{ display: "block", maxWidth: "100%", maxHeight: 260, borderRadius: 10, marginTop: 4 }}
-                              loading="lazy"
-                            />
-                          ))}
-                        {message.text && <p className={styles.msgText}>{message.text}</p>}
-                      </>
-                    )}
                   </div>
-                </div>
+                )}
               </div>
             );
           })}

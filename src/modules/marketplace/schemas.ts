@@ -137,6 +137,7 @@ export const sendMessageSchema = z
     path: ["text"],
     message: "Tulis pesan terlebih dahulu.",
   });
+export const setConversationArchivedSchema = z.object({ conversationId: id(), archived: z.boolean() });
 
 export const makeOfferSchema = z.object({
   listingId: id(),

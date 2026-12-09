@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { MoreHorizontal, Pencil, Trash2, X } from "lucide-react";
+import { Archive, ArchiveRestore, MoreHorizontal, Pencil, Trash2, X } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import {
   deleteListingAction,
@@ -14,6 +14,7 @@ import { useRealtimeRefresh } from "@/lib/realtime/use-realtime";
 import { topics } from "@/lib/realtime/topics";
 import { AVAILABILITY_LABELS, MAX_COMMENT_LENGTH } from "@/modules/marketplace/constants";
 import { addCommentAction, deleteCommentAction } from "@/modules/marketplace/engagement-actions";
+import { setConversationArchivedAction } from "@/modules/marketplace/chat-actions";
 import type { CommentItem, ConversationSummary } from "@/modules/marketplace/engagement-types";
 import { formatDate, formatRelative, formatRupiah } from "@/modules/marketplace/format";
 import type { InsightStats, SellerListing } from "@/modules/marketplace/seller-types";
@@ -49,6 +50,7 @@ export function SellerListingView({ listing, comments, conversations, insight }:
   const [notice, setNotice] = useState<string | null>(null);
   const [replyTo, setReplyTo] = useState<number | null>(null);
   const [replyText, setReplyText] = useState("");
+  const [showArchived, setShowArchived] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -132,6 +134,11 @@ export function SellerListingView({ listing, comments, conversations, insight }:
   }
 
   const removeComment = (commentId: number) => run(() => deleteCommentAction({ commentId }));
+  const visibleConversations = conversations.filter((conversation) => conversation.archived === showArchived);
+
+  function toggleConversationArchive(conversation: ConversationSummary) {
+    run(() => setConversationArchivedAction({ conversationId: conversation.id, archived: !conversation.archived }));
+  }
 
   return (
     <div className={`${base.page} ${styles.sellerPage}`}>
@@ -242,23 +249,45 @@ export function SellerListingView({ listing, comments, conversations, insight }:
           )}
 
           {tab === "messages" && (
-            conversations.length === 0 ? (
-              <p className={base.empty}>Belum ada pesan.</p>
-            ) : (
-              conversations.map((conversation) => (
-                <Link key={conversation.id} href={`/marketplace/pesan/${conversation.id}`} className={styles.convItem}>
-                  <Avatar name={conversation.partnerName} src={conversation.partnerPhoto} size={40} />
-                  <div className={styles.convBody}>
-                    <p className={styles.convName}>{conversation.partnerName}</p>
-                    <p>{conversation.lastMessage}</p>
+            <>
+              <div className={styles.archiveTabs} role="group" aria-label="Filter percakapan">
+                <button type="button" className={!showArchived ? styles.archiveTabActive : styles.archiveTab} aria-pressed={!showArchived} onClick={() => setShowArchived(false)}>
+                  Kotak Masuk
+                </button>
+                <button type="button" className={showArchived ? styles.archiveTabActive : styles.archiveTab} aria-pressed={showArchived} onClick={() => setShowArchived(true)}>
+                  Diarsipkan
+                </button>
+              </div>
+              {visibleConversations.length === 0 ? (
+                <p className={base.empty}>{showArchived ? "Belum ada percakapan yang diarsipkan." : "Belum ada pesan."}</p>
+              ) : (
+                visibleConversations.map((conversation) => (
+                  <div key={conversation.id} className={styles.conversationRow}>
+                    <Link href={`/marketplace/pesan/${conversation.id}`} className={styles.convItem}>
+                      <Avatar name={conversation.partnerName} src={conversation.partnerPhoto} size={40} />
+                      <div className={styles.convBody}>
+                        <p className={styles.convName}>{conversation.partnerName}</p>
+                        <p>{conversation.lastMessage}</p>
+                      </div>
+                      <div className={styles.convEnd}>
+                        <span>{formatRelative(conversation.lastMessageAt)}</span>
+                        {conversation.unread > 0 && <span className={styles.unreadBadge} aria-label={`${conversation.unread} belum dibaca`}>{conversation.unread}</span>}
+                      </div>
+                    </Link>
+                    <button
+                      type="button"
+                      className={styles.archiveAction}
+                      onClick={() => toggleConversationArchive(conversation)}
+                      disabled={pending}
+                      aria-label={`${conversation.archived ? "Pulihkan" : "Arsipkan"} percakapan dengan ${conversation.partnerName}`}
+                      title={conversation.archived ? "Pulihkan ke kotak masuk" : "Arsipkan percakapan"}
+                    >
+                      {conversation.archived ? <ArchiveRestore size={16} aria-hidden="true" /> : <Archive size={16} aria-hidden="true" />}
+                    </button>
                   </div>
-                  <div className={styles.convEnd}>
-                    <span>{formatRelative(conversation.lastMessageAt)}</span>
-                    {conversation.unread > 0 && <span className={styles.unreadBadge} aria-label={`${conversation.unread} belum dibaca`}>{conversation.unread}</span>}
-                  </div>
-                </Link>
-              ))
-            )
+                ))
+              )}
+            </>
           )}
 
           {tab === "insight" && <InsightPanel data={insight} detailed />}

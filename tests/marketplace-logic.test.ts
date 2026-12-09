@@ -14,6 +14,7 @@ import {
   canUseMarketplace,
   canViewListing,
   canViewMarketplace,
+  conversationStartBlockReason,
   isPubliclyListed,
   listingCreateBlockReason,
   listingManageBlockReason,
@@ -345,6 +346,12 @@ describe("aturan akses Marketplace", () => {
   it("tawaran aktif terlihat semua pengguna Marketplace", () => {
     expect(canViewListing({ id: 8, role: "USER" }, listing)).toBe(true);
     expect(canViewListing({ id: 9, role: "MODERATOR" }, listing)).toBe(true);
+  });
+
+  it("percakapan baru tidak dapat dimulai untuk tawaran yang sudah terjual", () => {
+    expect(
+      conversationStartBlockReason({ id: 8, role: "USER" }, { sellerId: 7, isActive: true, availability: "SOLD" }),
+    ).toBe("Barang ini sudah terjual");
   });
 
   it("tawaran nonaktif terlihat penjualnya dan admin", () => {

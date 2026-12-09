@@ -794,12 +794,14 @@ model ListingConversation {
   // Jumlah pesan yang belum dibuka tiap pihak; bertambah saat lawan bicara mengirim, nol saat percakapan dibuka.
   buyerUnread   Int      @default(0)
   sellerUnread  Int      @default(0)
+  sellerArchivedAt DateTime?
 
   messages ListingMessage[]
 
   @@unique([listingId, buyerId])
   @@index([buyerId, lastMessageAt])
   @@index([listingId, lastMessageAt])
+  @@index([listingId, sellerArchivedAt, lastMessageAt], map: "ListingConversation_listingId_archive_lastMessageAt_idx")
 }
 
 model ListingMessage {
@@ -809,6 +811,7 @@ model ListingMessage {
   senderId       Int
   sender         User                @relation(fields: [senderId], references: [id], onDelete: Cascade)
   kind           ListingMessageKind  @default(TEXT)
+  isSystem       Boolean             @default(false)
   text           String?
   imageUrl       String?
   // Rupiah utuh; hanya untuk kind OFFER. BigInt mengikuti Listing.price.

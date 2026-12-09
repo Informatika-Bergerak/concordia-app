@@ -72,11 +72,12 @@ export function isPubliclyListed(listing: { isActive: boolean }): boolean {
 /** Alasan pengguna tidak boleh memulai percakapan atau menawar tawaran ini; null bila boleh. */
 export function conversationStartBlockReason(
   viewer: { id: number; role: ViewerRole },
-  listing: { sellerId: number; isActive: boolean },
+  listing: { sellerId: number; isActive: boolean; availability?: "AVAILABLE" | "LIMITED" | "SOLD" },
 ): string | null {
   if (!canUseMarketplace(viewer.role)) return "Admin tidak memakai Marketplace";
   if (listing.sellerId === viewer.id) return "Anda tidak dapat mengirim pesan ke tawaran sendiri";
   if (!listing.isActive) return "Tawaran ini tidak aktif";
+  if (listing.availability === "SOLD") return "Barang ini sudah terjual";
   return null;
 }
 
