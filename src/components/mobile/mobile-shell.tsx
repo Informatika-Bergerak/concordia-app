@@ -29,6 +29,7 @@ type MobileShellProps = {
 export function MobileShell({ user, people, children }: MobileShellProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const pathname = usePathname();
+  const isBerandaRoute = pathname === "/beranda";
   const isProfileRoute = pathname === "/profil" || pathname.startsWith("/profil/");
   const isSearchRoute = pathname === "/search";
   const isGroupChatRoute = /^\/grup\/\d+$/.test(pathname);
@@ -40,7 +41,7 @@ export function MobileShell({ user, people, children }: MobileShellProps) {
   const triggerRef = useRef<HTMLButtonElement | null>(null);
 
   useXStickyNav(sidebarRef, stageRef, 16, `${showTopBar}-${isGroupChatRoute}`);
-  useXStickyNav(rightSidebarRef, stageRef, 16, `${showTopBar}-${isGroupChatRoute}`);
+  useXStickyNav(rightSidebarRef, stageRef, 16, `${showTopBar}-${isGroupChatRoute}-${isBerandaRoute}`);
 
   const openDrawer = useCallback(() => {
     setDrawerOpen(true);
@@ -136,11 +137,13 @@ export function MobileShell({ user, people, children }: MobileShellProps) {
           <main className={styles.content}>{children}</main>
         </div>
 
-        <ChatDock people={people} />
+        {isBerandaRoute && <ChatDock people={people} />}
 
-        <div ref={rightSidebarRef} className={styles.rightSidebar}>
-          <RightSidebar people={people} />
-        </div>
+        {isBerandaRoute && (
+          <div ref={rightSidebarRef} className={styles.rightSidebar}>
+            <RightSidebar people={people} />
+          </div>
+        )}
       </div>
 
       {/* Mobile drawer overlay */}

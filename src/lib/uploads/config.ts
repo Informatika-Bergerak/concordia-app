@@ -8,7 +8,7 @@ export const UPLOAD_RULES: Record<
   // Naikkan kalau tidak deploy ke platform dengan batas itu.
   image: {
     mimes: ["image/jpeg", "image/png", "image/webp"],
-    maxBytes: 4 * 1024 * 1024,
+    maxBytes: 20 * 1024 * 1024,
     label: "gambar (JPG, PNG, WEBP)",
   },
   gif: {
@@ -23,7 +23,7 @@ export const UPLOAD_RULES: Record<
   },
   video: {
     mimes: ["video/mp4", "video/webm", "video/quicktime"],
-    maxBytes: 25 * 1024 * 1024,
+    maxBytes: 50 * 1024 * 1024,
     label: "video (MP4, WEBM, MOV)",
   },
   document: {
@@ -52,4 +52,4 @@ export const UPLOAD_FOLDERS = {
 export type UploadFolder = keyof typeof UPLOAD_FOLDERS;
 
 // Batas kasar ukuran seluruh request (file + overhead multipart)
-export const MAX_REQUEST_BYTES = 26 * 1024 * 1024;
+export const MAX_REQUEST_BYTES = 52 * 1024 * 1024;

@@ -25,6 +25,12 @@ export type FeedComment = {
   replies: FeedComment[];
 };
 
+export type PollVoter = {
+  id: number;
+  name: string;
+  photo: string | null;
+};
+
 export type FeedPost = {
   id: string;
   authorId: number;
@@ -42,7 +48,7 @@ export type FeedPost = {
   mentions: FeedMention[];
   location?: { label: string; url?: string; latitude?: number; longitude?: number };
   event?: { title: string; date: string; time: string; location: string; url?: string };
-  poll?: { id: string; question: string; options: { id: string; text: string; votes: number }[]; viewerOptionId?: string };
+  poll?: { id: string; question: string; options: { id: string; text: string; votes: number }[]; viewerOptionId?: string; voters?: PollVoter[] };
   hasImage: boolean;
   imageUrl?: string;
   videoUrl?: string;

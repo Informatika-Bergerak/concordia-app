@@ -111,7 +111,7 @@ describe("uploadFile (klien)", () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
 
-    await expect(uploadFile(image(4 * 1024 * 1024 + 1), "marketplace")).rejects.toThrow("maksimal 4 MB");
+    await expect(uploadFile(image(20 * 1024 * 1024 + 1), "marketplace")).rejects.toThrow("maksimal 20 MB");
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

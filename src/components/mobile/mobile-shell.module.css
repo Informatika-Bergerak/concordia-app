@@ -47,11 +47,11 @@
 }
 
 .chatDockButton {
+  display: none;
   position: fixed;
   right: 20px;
   bottom: 20px;
   z-index: 40;
-  display: inline-flex;
   align-items: center;
   gap: 8px;
   min-height: 46px;
@@ -71,6 +71,7 @@
 .chatDockButton:hover { background: var(--brand-dark); transform: translateY(-2px); }
 .chatContacts,
 .chatWindow {
+  display: none;
   position: fixed;
   right: 20px;
   bottom: 78px;
@@ -239,6 +240,15 @@
     display: none !important;
   }
 
+  .chatDockButton {
+    display: inline-flex;
+  }
+
+  .chatContacts,
+  .chatWindow {
+    display: block;
+  }
+
   .chatDockButton,
   .chatContacts,
   .chatWindow {
@@ -248,11 +258,11 @@
 
 /* ── Wide desktop (≥1280) — X-style 3-column ── */
 @media (min-width: 1280px) {
-  .body {
+  .body:has(> .rightSidebar) {
     grid-template-columns: var(--sidebar-width) minmax(0, 1fr) var(--right-sidebar-width);
   }
 
-  .main {
+  .body:has(> .rightSidebar) .main {
     border-right: 1px solid var(--line);
   }
 

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db";
-import type { FeedComment } from "./types";
+import type { FeedComment, PollVoter } from "./types";
 import { isThreadEngagementEligible, rewardEngagementMilestones, reverseInvalidEngagementMilestones } from "@/modules/trust/engagement-xp";
 import { rewardThreadXp } from "@/modules/trust/thread-xp";
 import { commentIdSchema, createCommentSchema, createPostSchema, editCommentSchema, editPostSchema, pollVoteSchema, postIdSchema } from "./schemas";
@@ -21,7 +21,7 @@ export async function createPostAction(input: unknown): Promise<ForumActionResul
   const parsed = createPostSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Postingan tidak valid" };
 
-  const { text, mentionUserIds, image, video, location, latitude, longitude, event, poll } = parsed.data;
+  const { text, mentionUserIds, image, video, gif, location, latitude, longitude, event, poll } = parsed.data;
   const uniqueMentionIds = [...new Set(mentionUserIds)];
   const mentionedUsers = uniqueMentionIds.length
     ? await prisma.user.findMany({ where: { id: { in: uniqueMentionIds, not: user.id }, isActive: true }, select: { id: true } })
@@ -46,7 +46,15 @@ export async function createPostAction(input: unknown): Promise<ForumActionResul
         width: image.width,
         height: image.height,
       }
-    : undefined;
+    : gif
+      ? {
+          url: gif.url,
+          publicId: `giphy:${gif.id}:${crypto.randomUUID()}`,
+          format: "gif",
+          width: gif.width,
+          height: gif.height,
+        }
+      : undefined;
   const videoData = video
     ? {
         url: video.url,
@@ -116,17 +124,19 @@ export async function deletePostAction(input: unknown): Promise<ForumActionResul
   }
 }
 
-export async function voteForumPollAction(input: unknown): Promise<ForumActionResult<{ optionId: number; counts: { optionId: number; votes: number }[] }>> {
+export async function voteForumPollAction(
+  input: unknown,
+): Promise<ForumActionResult<{ optionId: number; counts: { optionId: number; votes: number }[]; voters: PollVoter[] }>> {
   const { user } = await requireRole(["USER", "MODERATOR", "ADMIN"]);
   const parsed = pollVoteSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Pilihan polling tidak valid" };
   const { pollId, optionId } = parsed.data;
 
   try {
-    const counts = await prisma.$transaction(async (tx) => {
+    const { postId, counts, voters } = await prisma.$transaction(async (tx) => {
       const poll = await tx.forumPoll.findUnique({
         where: { id: pollId },
-        select: { id: true, options: { select: { id: true } } },
+        select: { id: true, postId: true, options: { select: { id: true } } },
       });
       if (!poll || !poll.options.some((option) => option.id === optionId)) throw new Error("INVALID_POLL");
 
@@ -136,16 +146,41 @@ export async function voteForumPollAction(input: unknown): Promise<ForumActionRe
         update: { optionId },
       });
 
-      const grouped = await tx.forumPollVote.groupBy({
-        by: ["optionId"],
-        where: { pollId },
-        _count: { optionId: true },
-      });
-      return grouped.map((item) => ({ optionId: item.optionId, votes: item._count.optionId }));
+      const [grouped, voteRows] = await Promise.all([
+        tx.forumPollVote.groupBy({
+          by: ["optionId"],
+          where: { pollId },
+          _count: { optionId: true },
+        }),
+        tx.forumPollVote.findMany({
+          where: { pollId },
+          orderBy: { createdAt: "desc" },
+          select: {
+            user: { select: { id: true, name: true, nickname: true, fotoProfil: true } },
+          },
+        }),
+      ]);
+
+      return {
+        postId: poll.postId,
+        counts: grouped.map((item) => ({ optionId: item.optionId, votes: item._count.optionId })),
+        voters: voteRows.map((row) => ({
+          id: row.user.id,
+          name: getDisplayName(row.user.nickname, row.user.name),
+          photo: row.user.fotoProfil,
+        })),
+      };
     });
 
+    emitForumEvent({
+      type: "poll:voted",
+      postId: String(postId),
+      pollId: String(pollId),
+      counts: counts.map((item) => ({ optionId: String(item.optionId), votes: item.votes })),
+      voters,
+    });
     revalidatePath("/beranda");
-    return { ok: true, optionId, counts };
+    return { ok: true, optionId, counts, voters };
   } catch (error) {
     if ((error as Error).message === "INVALID_POLL") return { ok: false, error: "Polling tidak ditemukan" };
     console.error("[forum] Gagal menyimpan vote polling:", (error as Error).message);
