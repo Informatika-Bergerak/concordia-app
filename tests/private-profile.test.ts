@@ -11,8 +11,10 @@ describe("private profile full functionality", () => {
     const likesRoute = readFileSync(resolve(process.cwd(), "src/app/api/forum/posts/[id]/likes/route.ts"), "utf8");
 
     expect(forumQueries).toContain("function visibleAuthorWhere(viewerId: number)");
+    expect(forumQueries).toContain("const publicAuthorWhere =");
     expect(forumQueries).toContain("isProfilePrivate: false");
-    expect(forumQueries).toContain("where: visibleAuthorWhere(user.id)");
+    expect(forumQueries).toContain("where: publicAuthorWhere");
+    expect(forumQueries).toContain("buildPostSelect(user.id, true)");
     expect(forumQueries).toContain("if (!target || target.isProfilePrivate) return []");
     expect(forumQueries).toContain("if (post.authorId !== user.id && post.author.isProfilePrivate) return null");
 
@@ -26,7 +28,7 @@ describe("private profile full functionality", () => {
     const forumActions = readFileSync(resolve(process.cwd(), "src/modules/forum/actions.ts"), "utf8");
     const serverTs = readFileSync(resolve(process.cwd(), "server.ts"), "utf8");
 
-    expect(forumActions).toContain("user.isProfilePrivate ? { targetUserId: user.id } : undefined");
+    expect(forumActions).toContain("if (!user.isProfilePrivate)");
     expect(forumActions).toContain("post.author.isProfilePrivate && post.authorId !== user.id");
     expect(forumActions).toContain("poll.post.author.isProfilePrivate && poll.post.authorId !== user.id");
     expect(serverTs).toContain("if (targetUserId !== undefined && client.userId !== targetUserId) continue");

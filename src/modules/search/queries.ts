@@ -225,7 +225,7 @@ export async function getTrendingHashtags(limit = 6): Promise<TrendingHashtag[]>
 
   const posts = await prisma.forumPost.findMany({
     where: {
-      OR: [{ authorId: user.id }, { author: { isProfilePrivate: false } }],
+      author: { isProfilePrivate: false },
     },
     orderBy: { createdAt: "desc" },
     take: 80,

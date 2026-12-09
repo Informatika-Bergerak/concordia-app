@@ -149,8 +149,12 @@ function visibleAuthorWhere(viewerId: number) {
   };
 }
 
-function buildPostSelect(viewerId: number) {
-  const commentVisibleWhere = visibleAuthorWhere(viewerId);
+const publicAuthorWhere = {
+  author: { isProfilePrivate: false },
+} as const;
+
+function buildPostSelect(viewerId: number, publicOnly = false) {
+  const commentVisibleWhere = publicOnly ? publicAuthorWhere : visibleAuthorWhere(viewerId);
   return {
     id: true,
     authorId: true,
@@ -216,8 +220,8 @@ export async function getFeed(): Promise<FeedPost[]> {
   const user = await getCurrentUser();
   if (!user) return [];
   const rows = await prisma.forumPost.findMany({
-    where: visibleAuthorWhere(user.id), orderBy: { createdAt: "desc" }, take: 100,
-    select: buildPostSelect(user.id),
+    where: publicAuthorWhere, orderBy: { createdAt: "desc" }, take: 100,
+    select: buildPostSelect(user.id, true),
   });
   return rows.map((row) => mapPostWithViewer(row, user.id));
 }
@@ -231,12 +235,12 @@ export async function searchPosts(query: string): Promise<FeedPost[]> {
   const rows = await prisma.forumPost.findMany({
     where: {
       AND: [
-        visibleAuthorWhere(user.id),
+        publicAuthorWhere,
         hashtag ? { text: { contains: `#${hashtag}`, mode: "insensitive" } } : { text: { contains: normalized, mode: "insensitive" } },
       ],
     },
     orderBy: { createdAt: "desc" }, take: 50,
-    select: buildPostSelect(user.id),
+    select: buildPostSelect(user.id, true),
   });
   return rows.map((row) => mapPostWithViewer(row, user.id));
 }

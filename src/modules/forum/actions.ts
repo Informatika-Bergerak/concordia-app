@@ -16,7 +16,7 @@ export type ForumActionResult<T extends object = object> =
   | ({ ok: true } & T)
   | { ok: false; error: string };
 
-export async function createPostAction(input: unknown): Promise<ForumActionResult<{ id: number }>> {
+export async function createPostAction(input: unknown): Promise<ForumActionResult<{ id: number; isPrivate?: boolean }>> {
   const { user } = await requireRole(["USER", "MODERATOR", "ADMIN"]);
   const parsed = createPostSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Postingan tidak valid" };
@@ -91,16 +91,15 @@ export async function createPostAction(input: unknown): Promise<ForumActionResul
       await rewardThreadXp(tx, user.id, created.id);
       return created;
     });
-    const broadcastPost = await getPostByIdForBroadcast(post.id);
-    if (broadcastPost) {
-      emitForumEvent(
-        { type: "post:created", post: broadcastPost },
-        user.isProfilePrivate ? { targetUserId: user.id } : undefined,
-      );
+    if (!user.isProfilePrivate) {
+      const broadcastPost = await getPostByIdForBroadcast(post.id);
+      if (broadcastPost) {
+        emitForumEvent({ type: "post:created", post: broadcastPost });
+      }
     }
     revalidatePath("/beranda");
     revalidatePath("/profil");
-    return { ok: true, id: post.id };
+    return { ok: true, id: post.id, isPrivate: user.isProfilePrivate };
   } catch (error) {
     console.error("[forum] Gagal membuat postingan:", (error as Error).message);
     return { ok: false, error: "Gagal menyimpan postingan, coba lagi" };
