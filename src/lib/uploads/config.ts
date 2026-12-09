@@ -40,6 +40,7 @@ export const UPLOAD_FOLDERS = {
   covers: ["image"],
   groups: ["image"],
   groupChat: ["image", "video"],
+  directChat: ["image", "video"],
   forum: ["image", "video"],
   forumComments: ["gif"],
   // Foto tawaran Marketplace (cover image). Hanya gambar; hasilnya concordia/marketplace/<uuid>.

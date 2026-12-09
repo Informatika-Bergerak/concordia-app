@@ -100,7 +100,15 @@
 .chatAvatarWrap i { position: absolute; right: 0; bottom: 0; width: 9px; height: 9px; border: 2px solid var(--surface); border-radius: 50%; background: #22c55e; }
 .chatEmpty { margin: 0; padding: 24px 16px; color: var(--ink-muted); font-size: 13px; text-align: center; }
 .chatWindowActions { display: flex; gap: 4px; }
-.chatWindowBody { display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 220px; padding: 28px 16px; color: var(--ink); text-align: center; }
+.chatWindowBody { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 220px; max-height: 280px; overflow-y: auto; padding: 14px; color: var(--ink); text-align: center; }
+.chatWindowBody:has(.chatDockMessages) { align-items: stretch; justify-content: flex-start; text-align: left; padding: 12px; }
+.chatDockMessages { display: flex; flex-direction: column; gap: 6px; }
+.chatDockMsg { max-width: 82%; padding: 7px 10px; border-radius: 12px; font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+.chatDockMsgMine { align-self: flex-end; background: var(--brand-primary); color: #fff; border-bottom-right-radius: 4px; }
+.chatDockMsgOther { align-self: flex-start; background: var(--surface-search); color: var(--ink); border-bottom-left-radius: 4px; }
+.chatWindowOpenFull { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; background: var(--surface-search); color: var(--ink-muted); text-decoration: none; }
+.chatWindowOpenFull:hover { color: var(--ink); }
+.chatWindowError { margin: 0; padding: 4px 10px; background: #fee2e2; color: #991b1b; font-size: 11px; }
 .chatWindowBody span { color: var(--ink-muted); font-size: 12px; }
 .chatWindowComposer { display: flex; align-items: center; gap: 7px; padding: 9px; border-top: 1px solid var(--line); background: var(--surface-search); }
 .chatWindowComposer input { min-width: 0; flex: 1; padding: 9px 11px; border: 1px solid var(--line); border-radius: 999px; outline: 0; background: var(--surface); color: var(--ink); font: inherit; font-size: 12px; }

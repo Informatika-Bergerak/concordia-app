@@ -1,0 +1,306 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { MessageCircleMore, Plus, Search, Users, X } from "lucide-react";
+import { Avatar } from "@/components/ui/avatar";
+import { useRealtimeRefresh } from "@/lib/realtime/use-realtime";
+import { searchChatUsersAction } from "@/modules/chat/actions";
+import { formatChatTimestamp, parseDirectReply } from "@/modules/chat/rules";
+import type { ChatUserCandidate, DirectConversationSummary } from "@/modules/chat/types";
+import styles from "./chat.module.css";
+
+export type ChatGroupSummary = {
+  id: number;
+  name: string;
+  photo: string | null;
+  memberCount: number;
+  createdAt: string;
+  lastMessage: {
+    content: string;
+    senderName: string;
+    createdAt: string;
+  } | null;
+};
+
+type ChatHubProps = {
+  groups: ChatGroupSummary[];
+  conversations: DirectConversationSummary[];
+  initialCandidates: ChatUserCandidate[];
+};
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase() || name.slice(0, 1).toUpperCase();
+}
+
+function formatGroupPreview(lastMessage: ChatGroupSummary["lastMessage"]): string {
+  if (!lastMessage) return "Belum ada pesan";
+  const { body } = parseDirectReply(lastMessage.content);
+  const text = body.trim().replace(/\s+/g, " ") || "Mengirim media";
+  return `${lastMessage.senderName}: ${text}`;
+}
+
+export function ChatHub({ groups, conversations, initialCandidates }: ChatHubProps) {
+  const [query, setQuery] = useState("");
+  const [modalOpen, setModalOpen] = useState(false);
+  const [userQuery, setUserQuery] = useState("");
+  const [candidates, setCandidates] = useState<ChatUserCandidate[]>(initialCandidates);
+  const [searchingUsers, setSearchingUsers] = useState(false);
+  const modalInputRef = useRef<HTMLInputElement>(null);
+
+  useRealtimeRefresh([], { includeUser: true, types: ["dm."] });
+
+  useEffect(() => {
+    setCandidates(initialCandidates);
+  }, [initialCandidates]);
+
+  useEffect(() => {
+    if (!modalOpen) return;
+    window.setTimeout(() => modalInputRef.current?.focus(), 0);
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setModalOpen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [modalOpen]);
+
+  useEffect(() => {
+    if (!modalOpen) return;
+    const trimmed = userQuery.trim();
+    if (!trimmed) {
+      setCandidates(initialCandidates);
+      setSearchingUsers(false);
+      return;
+    }
+
+    let cancelled = false;
+    setSearchingUsers(true);
+    const timer = window.setTimeout(async () => {
+      try {
+        const result = await searchChatUsersAction(trimmed);
+        if (!cancelled) setCandidates(result);
+      } finally {
+        if (!cancelled) setSearchingUsers(false);
+      }
+    }, 220);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [modalOpen, userQuery, initialCandidates]);
+
+  const normalizedQuery = query.trim().toLowerCase();
+
+  const filteredGroups = useMemo(() => {
+    if (!normalizedQuery) return groups;
+    return groups.filter(
+      (g) =>
+        g.name.toLowerCase().includes(normalizedQuery) ||
+        (g.lastMessage?.content.toLowerCase().includes(normalizedQuery) ?? false) ||
+        (g.lastMessage?.senderName.toLowerCase().includes(normalizedQuery) ?? false),
+    );
+  }, [groups, normalizedQuery]);
+
+  const filteredConversations = useMemo(() => {
+    if (!normalizedQuery) return conversations;
+    return conversations.filter(
+      (c) =>
+        c.partner.name.toLowerCase().includes(normalizedQuery) ||
+        c.partner.username.toLowerCase().includes(normalizedQuery) ||
+        (c.lastMessage?.toLowerCase().includes(normalizedQuery) ?? false),
+    );
+  }, [conversations, normalizedQuery]);
+
+  const topGroups = groups.slice(0, 3);
+  const totalUnread = conversations.reduce((sum, c) => sum + c.unread, 0);
+
+  return (
+    <section className={styles.chat} aria-label="Daftar chat">
+      <label className={styles.search}>
+        <Search size={15} aria-hidden="true" />
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Cari Grup atau Obrolan"
+          aria-label="Cari grup atau obrolan"
+        />
+        <MessageCircleMore size={16} aria-hidden="true" />
+      </label>
+
+      {!normalizedQuery && topGroups.length > 0 && (
+        <div className={styles.groupGrid}>
+          {topGroups.map((group) => (
+            <Link key={group.id} href={`/grup/${group.id}`} className={styles.groupCard}>
+              <span>{group.name}</span>
+              <div className={styles.groupCardFoot}>
+                <span>{group.memberCount} anggota</span>
+                <Users size={15} aria-hidden="true" />
+              </div>
+            </Link>
+          ))}
+        </div>
+      )}
+
+      <div className={styles.sectionHeader}>
+        <Link href="/grup" className={styles.sectionTitle}>
+          Grup <span>›</span>
+        </Link>
+      </div>
+      <div className={styles.list}>
+        {filteredGroups.length > 0 ? (
+          filteredGroups.map((group) => (
+            <Link key={group.id} href={`/grup/${group.id}`} className={styles.chatRow}>
+              <span className={styles.groupAvatar} aria-hidden="true">
+                {group.photo ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={group.photo} alt="" />
+                ) : (
+                  getInitials(group.name)
+                )}
+              </span>
+              <span className={styles.chatCopy}>
+                <strong>{group.name}</strong>
+                <span>{formatGroupPreview(group.lastMessage)}</span>
+              </span>
+              <span className={styles.meta}>
+                <time>{formatChatTimestamp(new Date(group.lastMessage?.createdAt ?? group.createdAt))}</time>
+              </span>
+            </Link>
+          ))
+        ) : (
+          <div className={styles.emptyState}>
+            <span>
+              {normalizedQuery ? "Tidak ada grup yang cocok." : "Kamu belum bergabung di grup mana pun."}
+            </span>
+            {!normalizedQuery && (
+              <Link href="/grup" className={styles.emptyAction}>
+                <Users size={14} aria-hidden="true" />
+                Jelajahi Grup
+              </Link>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className={styles.sectionHeader}>
+        <h2 className={styles.sectionTitle}>
+          Personal <span>›</span>
+        </h2>
+        {totalUnread > 0 && <span className={styles.sectionBadge}>{totalUnread}</span>}
+      </div>
+      <div className={styles.list}>
+        {filteredConversations.length > 0 ? (
+          filteredConversations.map((conv) => (
+            <Link key={conv.id} href={`/chat/${conv.id}`} className={styles.chatRow}>
+              <Avatar name={conv.partner.name} src={conv.partner.fotoProfil} size={40} />
+              <span className={styles.chatCopy}>
+                <strong>{conv.partner.name}</strong>
+                <span>
+                  {conv.lastMessage
+                    ? conv.lastMessageIsMine
+                      ? `Anda: ${conv.lastMessage}`
+                      : conv.lastMessage
+                    : "Mulai percakapan"}
+                </span>
+              </span>
+              <span className={styles.meta}>
+                <time>{formatChatTimestamp(new Date(conv.lastMessageAt))}</time>
+                {conv.unread > 0 && <span className={styles.unreadBadge}>{conv.unread}</span>}
+              </span>
+            </Link>
+          ))
+        ) : (
+          <div className={styles.emptyState}>
+            <span>
+              {normalizedQuery ? "Tidak ada obrolan pribadi yang cocok." : "Belum ada obrolan pribadi."}
+            </span>
+            {!normalizedQuery && (
+              <button type="button" className={styles.emptyAction} onClick={() => setModalOpen(true)}>
+                <Plus size={14} aria-hidden="true" />
+                Mulai Chat Baru
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      <button
+        type="button"
+        className={styles.fab}
+        aria-label="Mulai chat baru"
+        onClick={() => setModalOpen(true)}
+      >
+        <Plus size={26} />
+      </button>
+
+      {modalOpen && (
+        <div
+          className={styles.modalBackdrop}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="new-chat-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setModalOpen(false);
+          }}
+        >
+          <div className={styles.modalCard}>
+            <header className={styles.modalHeader}>
+              <h2 id="new-chat-title">Mulai Chat Baru</h2>
+              <button
+                type="button"
+                className={styles.modalClose}
+                onClick={() => setModalOpen(false)}
+                aria-label="Tutup"
+              >
+                <X size={16} />
+              </button>
+            </header>
+
+            <label className={styles.modalSearch}>
+              <Search size={15} aria-hidden="true" />
+              <input
+                ref={modalInputRef}
+                type="search"
+                value={userQuery}
+                onChange={(e) => setUserQuery(e.target.value)}
+                placeholder="Cari nama, username, atau jurusan..."
+                aria-label="Cari pengguna"
+              />
+            </label>
+
+            <div className={styles.modalList}>
+              {searchingUsers ? (
+                <div className={styles.emptyState}>Mencari pengguna...</div>
+              ) : candidates.length === 0 ? (
+                <div className={styles.emptyState}>Pengguna tidak ditemukan.</div>
+              ) : (
+                candidates.map((person) => (
+                  <Link
+                    key={person.id}
+                    href={`/chat/baru?to=${person.id}`}
+                    className={styles.candidateRow}
+                    onClick={() => setModalOpen(false)}
+                  >
+                    <Avatar name={person.name} src={person.fotoProfil} size={38} />
+                    <span className={styles.candidateCopy}>
+                      <strong>{person.name}</strong>
+                      <span>
+                        @{person.username}
+                        {person.jurusan ? ` · ${person.jurusan}` : ""}
+                      </span>
+                    </span>
+                    {person.isFriend && <span className={styles.friendPill}>Teman</span>}
+                  </Link>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

@@ -135,6 +135,9 @@ model User {
   createdEvents            Event[]               @relation("EventCreator")
   eventParticipations      EventParticipant[]
   eventInterests           EventInterest[]
+  directConversationsAsOne DirectConversation[]  @relation("DirectConversationUserOne")
+  directConversationsAsTwo DirectConversation[]  @relation("DirectConversationUserTwo")
+  directMessages           DirectMessage[]       @relation("DirectMessageSender")
 }
 
 // Trust Level ledger: amount is signed; positive adds XP and negative removes XP.
@@ -826,4 +829,41 @@ model ListingRecentView {
 
   @@id([userId, listingId])
   @@index([userId, viewedAt])
+}
+
+// ── Chat Pribadi (Direct Messages) ──────────────────────────
+
+model DirectConversation {
+  id            Int      @id @default(autoincrement())
+  // Selalu userOneId < userTwoId agar pasangan pengguna unik.
+  userOneId     Int
+  userOne       User     @relation("DirectConversationUserOne", fields: [userOneId], references: [id], onDelete: Cascade)
+  userTwoId     Int
+  userTwo       User     @relation("DirectConversationUserTwo", fields: [userTwoId], references: [id], onDelete: Cascade)
+  userOneUnread Int      @default(0)
+  userTwoUnread Int      @default(0)
+  lastMessageAt DateTime @default(now())
+  createdAt     DateTime @default(now())
+
+  messages DirectMessage[]
+
+  @@unique([userOneId, userTwoId])
+  @@index([userOneId, lastMessageAt])
+  @@index([userTwoId, lastMessageAt])
+}
+
+model DirectMessage {
+  id             Int                @id @default(autoincrement())
+  conversationId Int
+  conversation   DirectConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId       Int
+  sender         User               @relation("DirectMessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  content        String
+  imageUrl       String?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @default(now()) @updatedAt
+  deletedAt      DateTime?
+
+  @@index([conversationId, createdAt])
+  @@index([senderId])
 }
