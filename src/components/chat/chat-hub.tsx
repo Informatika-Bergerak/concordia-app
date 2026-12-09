@@ -156,7 +156,8 @@ export function ChatHub({
   const showMarketplaceList = Boolean(normalizedQuery) || !marketplaceHidden;
 
   return (
-    <section className={styles.chat} aria-label="Daftar chat">
+    <>
+      <section className={styles.chat} aria-label="Daftar chat">
       <label className={styles.search}>
         <Search size={15} aria-hidden="true" />
         <input
@@ -365,14 +366,18 @@ export function ChatHub({
         </>
       )}
 
-      <button
-        type="button"
-        className={styles.fab}
-        aria-label="Mulai chat baru"
-        onClick={() => setModalOpen(true)}
-      >
-        <Plus size={26} />
-      </button>
+      </section>
+
+      <div className={styles.fabDock}>
+        <button
+          type="button"
+          className={styles.fab}
+          aria-label="Mulai chat baru"
+          onClick={() => setModalOpen(true)}
+        >
+          <Plus size={26} />
+        </button>
+      </div>
 
       {modalOpen && (
         <div
@@ -438,6 +443,6 @@ export function ChatHub({
           </div>
         </div>
       )}
-    </section>
+    </>
   );
 }
