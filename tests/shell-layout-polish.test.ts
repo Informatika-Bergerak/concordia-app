@@ -87,6 +87,26 @@ describe("Security upgrade and UI polish validation", () => {
     expect(marketplaceCss).toMatch(/\.actions \.primaryBtn\s*\{[^}]*flex:\s*1 1 110px/);
   });
 
+  it("marketplace desktop pages use the available content width", () => {
+    const marketplaceCss = readFileSync(
+      resolve(process.cwd(), "src/components/marketplace/marketplace.module.css"),
+      "utf8",
+    );
+    expect(marketplaceCss).not.toMatch(
+      /@media\s*\(min-width:\s*960px\)\s*\{\s*\.page\s*\{[^}]*max-width:\s*680px/,
+    );
+  });
+
+  it("admin listing status is controlled only inside the marketplace filter", () => {
+    const marketplaceBrowser = readFileSync(
+      resolve(process.cwd(), "src/components/marketplace/marketplace-browser.tsx"),
+      "utf8",
+    );
+    expect(marketplaceBrowser).toContain("Status tawaran");
+    expect(marketplaceBrowser).toContain('<option value="hidden">Disembunyikan</option>');
+    expect(marketplaceBrowser).not.toContain("styles.chipRow");
+  });
+
   it("desktop layout uses single page scrolling with sticky sidebars and no column overflow-y", () => {
     const shellCss = readFileSync(
       resolve(process.cwd(), "src/components/mobile/mobile-shell.module.css"),
