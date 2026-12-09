@@ -36,6 +36,7 @@ export type ChatMessage = {
   kind: "TEXT" | "OFFER";
   isSystem: boolean;
   text: string | null;
+  imageUrl?: string | null;
   offerAmount: number | null;
   createdAt: string;
 };

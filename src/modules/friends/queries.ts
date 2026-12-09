@@ -2,7 +2,7 @@ import "server-only";
 
 import { getCurrentUser } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db";
-import type { FriendPerson } from "./types";
+import type { FriendPerson, FriendRelation } from "./types";
 import { getDisplayName } from "@/lib/users/display-name";
 
 const personSelect = {
@@ -169,4 +169,27 @@ export async function getFriendLists() {
   }
 
   return { friends, incoming, outgoing };
+}
+
+export async function getFriendRelationWith(targetUserId: number): Promise<{ relation: FriendRelation; requestId: number | null }> {
+  const user = await getCurrentUser();
+  if (!user || user.id === targetUserId) return { relation: "NONE", requestId: null };
+
+  const request = await prisma.friendRequest.findFirst({
+    where: {
+      OR: [
+        { requesterId: user.id, recipientId: targetUserId },
+        { requesterId: targetUserId, recipientId: user.id },
+      ],
+      status: { in: ["PENDING", "ACCEPTED"] },
+    },
+    select: { id: true, requesterId: true, recipientId: true, status: true },
+  });
+
+  if (!request) return { relation: "NONE", requestId: null };
+  if (request.status === "ACCEPTED") return { relation: "FRIENDS", requestId: request.id };
+  return {
+    relation: request.requesterId === user.id ? "PENDING_SENT" : "PENDING_RECEIVED",
+    requestId: request.id,
+  };
 }

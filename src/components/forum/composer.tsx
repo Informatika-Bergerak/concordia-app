@@ -8,23 +8,43 @@ import {
   type ChangeEvent,
   type FormEvent,
 } from "react";
-import { CalendarPlus, ImagePlus, ListChecks, LoaderCircle, MapPin, Plus, Smile, Video, X } from "lucide-react";
+import {
+  CalendarPlus,
+  ChevronLeft,
+  ImagePlus,
+  ListChecks,
+  LoaderCircle,
+  MapPin,
+  Plus,
+  Search,
+  Smile,
+  Trash2,
+  X,
+} from "lucide-react";
+import type { GiphyGifResult } from "@/app/api/giphy/route";
 import { uploadFile } from "@/lib/uploads/client";
 import { UPLOAD_RULES } from "@/lib/uploads/config";
 import { createPostAction } from "@/modules/forum/actions";
+import { LocationPickerModal, type SelectedLocation } from "./location-picker-modal";
 import styles from "./composer.module.css";
 
 const MAX_POST_LENGTH = 2000;
-const MAX_MENTIONS = 10;
-const MAX_VIDEO_BYTES = 25 * 1024 * 1024;
 const EMOJIS = ["😀", "😂", "😍", "😢", "😡", "👍", "🎉", "❤️"];
+const GIF_CATEGORIES = [
+  { label: "Trending", query: "" },
+  { label: "Haha", query: "haha" },
+  { label: "Love", query: "love" },
+  { label: "Kaget", query: "shocked" },
+  { label: "Sedih", query: "sad" },
+  { label: "Setuju", query: "agree" },
+  { label: "Mantap", query: "awesome" },
+] as const;
 
 type ComposerEvent = { title: string; date: string; time: string; location: string; url?: string };
 type MentionCandidate = { id: number; name: string; username: string; photo: string | null };
 type ComposerProps = { user: { name: string; fotoProfil?: string | null }; events?: ComposerEvent[] };
 
 export function Composer({ user, events = [] }: ComposerProps) {
-  const [open, setOpen] = useState(false);
   const [showTag, setShowTag] = useState(false);
   const [text, setText] = useState("");
   const [mentionRange, setMentionRange] = useState<{ start: number; end: number; query: string } | null>(null);
@@ -35,21 +55,28 @@ export function Composer({ user, events = [] }: ComposerProps) {
   const [mentionQuery, setMentionQuery] = useState("");
   const [mentionIds, setMentionIds] = useState<number[]>([]);
   const [mentionSuggestions, setMentionSuggestions] = useState<MentionCandidate[]>([]);
-  const [location, setLocation] = useState("");
+  const [selectedLocation, setSelectedLocation] = useState<SelectedLocation | null>(null);
+  const [showLocationPicker, setShowLocationPicker] = useState(false);
   const [showEmoji, setShowEmoji] = useState(false);
   const [showPoll, setShowPoll] = useState(false);
-  const [pollQuestion, setPollQuestion] = useState("");
   const [pollOptions, setPollOptions] = useState(["", ""]);
+  const [focusedPollIndex, setFocusedPollIndex] = useState<number | null>(0);
   const [selectedEvent, setSelectedEvent] = useState<ComposerEvent | null>(null);
   const [showEvents, setShowEvents] = useState(false);
+  const [showGifPicker, setShowGifPicker] = useState(false);
+  const [gifQuery, setGifQuery] = useState("");
+  const [gifResults, setGifResults] = useState<GiphyGifResult[]>([]);
+  const [gifLoading, setGifLoading] = useState(false);
+  const [gifError, setGifError] = useState<string | null>(null);
+  const [selectedGif, setSelectedGif] = useState<GiphyGifResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const triggerRef = useRef<HTMLButtonElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const imageInputRef = useRef<HTMLInputElement>(null);
-  const videoInputRef = useRef<HTMLInputElement>(null);
+  const mediaInputRef = useRef<HTMLInputElement>(null);
+  const gifSearchInputRef = useRef<HTMLInputElement>(null);
   const mentionPickerRef = useRef<HTMLDivElement>(null);
+  const toolbarRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     return () => {
@@ -57,6 +84,12 @@ export function Composer({ user, events = [] }: ComposerProps) {
       if (videoPreview) URL.revokeObjectURL(videoPreview);
     };
   }, [imagePreview, videoPreview]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), 3000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
 
   useEffect(() => {
     if (!showTag) {
@@ -76,60 +109,100 @@ export function Composer({ user, events = [] }: ComposerProps) {
   }, [mentionQuery, showTag]);
 
   useEffect(() => {
-    if (!showTag) return;
+    if (!showTag && !showEmoji && !showEvents) return;
 
     function handleOutsidePointerDown(event: PointerEvent) {
-      if (!mentionPickerRef.current?.contains(event.target as Node)) {
+      const target = event.target as Node;
+      if (showTag && !mentionPickerRef.current?.contains(target)) {
         setShowTag(false);
         setMentionQuery("");
         setMentionSuggestions([]);
+      }
+      if ((showEmoji || showEvents) && !toolbarRef.current?.contains(target)) {
+        setShowEmoji(false);
+        setShowEvents(false);
       }
     }
 
     document.addEventListener("pointerdown", handleOutsidePointerDown);
     return () => document.removeEventListener("pointerdown", handleOutsidePointerDown);
-  }, [showTag]);
+  }, [showTag, showEmoji, showEvents]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!showGifPicker) return;
 
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    textareaRef.current?.focus();
+    const controller = new AbortController();
+    window.setTimeout(() => gifSearchInputRef.current?.focus(), 0);
+    const query = gifQuery.trim();
+    const timer = window.setTimeout(async () => {
+      setGifLoading(true);
+      setGifError(null);
+      try {
+        const response = await fetch(
+          `/api/giphy${query ? `?q=${encodeURIComponent(query)}` : ""}`,
+          { signal: controller.signal },
+        );
+        const data = (await response.json().catch(() => null)) as { gifs?: GiphyGifResult[]; error?: string } | null;
+        if (!response.ok) {
+          setGifResults([]);
+          setGifError(data?.error ?? "Gagal memuat GIF dari Giphy.");
+          return;
+        }
+        setGifResults(data?.gifs ?? []);
+      } catch (fetchError) {
+        if ((fetchError as Error).name === "AbortError") return;
+        setGifResults([]);
+        setGifError(fetchError instanceof Error ? fetchError.message : "Gagal memuat GIF dari Giphy.");
+      } finally {
+        setGifLoading(false);
+      }
+    }, query ? 220 : 0);
 
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") closeComposer();
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") setShowGifPicker(false);
     }
+    document.addEventListener("keydown", handleEscape);
 
-    document.addEventListener("keydown", handleKeyDown);
     return () => {
-      document.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = previousOverflow;
+      controller.abort();
+      window.clearTimeout(timer);
+      document.removeEventListener("keydown", handleEscape);
     };
-  }, [open]);
+  }, [gifQuery, showGifPicker]);
 
-  function openComposer() {
-    setError(null);
-    setNotice(null);
-    setOpen(true);
+  function resizeTextarea() {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    textarea.style.height = "auto";
+    textarea.style.height = `${Math.max(52, textarea.scrollHeight)}px`;
   }
 
-  function closeComposer() {
-    setOpen(false);
-    window.setTimeout(() => triggerRef.current?.focus(), 0);
-  }
-
-  function handleFileChange(
-    event: ChangeEvent<HTMLInputElement>,
-    kind: "image" | "video",
-  ) {
+  function handleMediaChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0] ?? null;
     if (!file) return;
 
-    if (kind === "image") {
+    const isVideo = UPLOAD_RULES.video.mimes.includes(file.type) || file.type.startsWith("video/");
+    if (isVideo) {
+      const rule = UPLOAD_RULES.video;
+      if (!rule.mimes.includes(file.type)) {
+        setError(`Format video harus ${rule.label}.`);
+        event.target.value = "";
+        return;
+      }
+      if (file.size > rule.maxBytes) {
+        setError(`Ukuran video maksimal ${rule.maxBytes / 1024 / 1024} MB.`);
+        event.target.value = "";
+        return;
+      }
+      setVideo(file);
+      setVideoPreview(URL.createObjectURL(file));
+      setImage(null);
+      setImagePreview(null);
+      setSelectedGif(null);
+    } else {
       const rule = UPLOAD_RULES.image;
       if (!rule.mimes.includes(file.type)) {
-        setError(`Format gambar harus ${rule.label}.`);
+        setError(`Format media harus ${rule.label} atau ${UPLOAD_RULES.video.label}.`);
         event.target.value = "";
         return;
       }
@@ -140,20 +213,9 @@ export function Composer({ user, events = [] }: ComposerProps) {
       }
       setImage(file);
       setImagePreview(URL.createObjectURL(file));
-    } else {
-      const rule = UPLOAD_RULES.video;
-      if (!rule.mimes.includes(file.type)) {
-        setError(`Format video harus ${rule.label}.`);
-        event.target.value = "";
-        return;
-      }
-      if (file.size > MAX_VIDEO_BYTES) {
-        setError(`Ukuran video maksimal ${rule.maxBytes / 1024 / 1024} MB.`);
-        event.target.value = "";
-        return;
-      }
-      setVideo(file);
-      setVideoPreview(URL.createObjectURL(file));
+      setVideo(null);
+      setVideoPreview(null);
+      setSelectedGif(null);
     }
 
     setError(null);
@@ -163,19 +225,36 @@ export function Composer({ user, events = [] }: ComposerProps) {
   function removeImage() {
     setImage(null);
     setImagePreview(null);
-    if (imageInputRef.current) imageInputRef.current.value = "";
+    if (mediaInputRef.current) mediaInputRef.current.value = "";
   }
 
   function removeVideo() {
     setVideo(null);
     setVideoPreview(null);
-    if (videoInputRef.current) videoInputRef.current.value = "";
+    if (mediaInputRef.current) mediaInputRef.current.value = "";
+  }
+
+  function selectGif(gif: GiphyGifResult) {
+    setSelectedGif(gif);
+    setImage(null);
+    setImagePreview(null);
+    setVideo(null);
+    setVideoPreview(null);
+    if (mediaInputRef.current) mediaInputRef.current.value = "";
+    setShowGifPicker(false);
+    setError(null);
+    setNotice(null);
+  }
+
+  function removeGif() {
+    setSelectedGif(null);
   }
 
   function handleTextChange(value: string) {
     setText(value);
     setError(null);
     setNotice(null);
+    window.requestAnimationFrame(resizeTextarea);
 
     const match = value.match(/(?:^|\s)@([^\s@]*)$/);
     if (!match) {
@@ -212,6 +291,7 @@ export function Composer({ user, events = [] }: ComposerProps) {
       if (!textarea) return;
       textarea.focus();
       textarea.setSelectionRange(nextText.length, nextText.length);
+      resizeTextarea();
     }, 0);
   }
 
@@ -220,8 +300,9 @@ export function Composer({ user, events = [] }: ComposerProps) {
     if (submitting) return;
 
     const trimmedText = text.trim();
-    if (!trimmedText) {
-      setError("Tulis sesuatu sebelum mengirim postingan.");
+    const hasMedia = Boolean(image || video || selectedGif);
+    if (!trimmedText && !hasMedia) {
+      setError("Tulis sesuatu atau tambahkan media sebelum mengirim postingan.");
       textareaRef.current?.focus();
       return;
     }
@@ -246,9 +327,26 @@ export function Composer({ user, events = [] }: ComposerProps) {
         mentionUserIds: mentionIds,
         image: uploadedImage,
         video: uploadedVideo,
-        location: location ? { label: location } : null,
+        gif: selectedGif
+          ? {
+              provider: "giphy",
+              id: selectedGif.id,
+              url: selectedGif.url,
+              title: selectedGif.title,
+              width: selectedGif.width,
+              height: selectedGif.height,
+            }
+          : null,
+        location: selectedLocation
+          ? {
+              label: selectedLocation.label,
+              ...(selectedLocation.url ? { url: selectedLocation.url } : {}),
+            }
+          : null,
+        latitude: selectedLocation?.latitude ?? null,
+        longitude: selectedLocation?.longitude ?? null,
         event: selectedEvent,
-        poll: showPoll ? { question: pollQuestion, options: pollOptions } : null,
+        poll: showPoll ? { question: trimmedText.slice(0, 180), options: pollOptions } : null,
       });
 
       if (!result.ok) {
@@ -259,21 +357,24 @@ export function Composer({ user, events = [] }: ComposerProps) {
       setText("");
       setImage(null);
       setVideo(null);
+      setSelectedGif(null);
       setMentionQuery("");
       setMentionIds([]);
       setMentionSuggestions([]);
       setShowTag(false);
-      setLocation("");
+      setSelectedLocation(null);
       setSelectedEvent(null);
       setShowPoll(false);
-      setPollQuestion("");
       setPollOptions(["", ""]);
       setImagePreview(null);
       setVideoPreview(null);
-      if (imageInputRef.current) imageInputRef.current.value = "";
-      if (videoInputRef.current) videoInputRef.current.value = "";
-      setNotice("Postingan berhasil dikirim.");
-      window.setTimeout(closeComposer, 350);
+      if (mediaInputRef.current) mediaInputRef.current.value = "";
+      if (textareaRef.current) textareaRef.current.style.height = "";
+      setNotice(
+        result.isPrivate
+          ? "Postingan disimpan di profil privat Anda (tidak tampil di Beranda publik)."
+          : "Postingan berhasil dikirim.",
+      );
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : "Gagal mengirim postingan, coba lagi");
     } finally {
@@ -281,126 +382,488 @@ export function Composer({ user, events = [] }: ComposerProps) {
     }
   }
 
+  const canPost = (text.trim().length > 0 || Boolean(image || video || selectedGif)) && !submitting;
+
   return (
     <>
-      <section className={styles.card} aria-label="Buat postingan">
-        <div className={styles.triggerIdentity}>{user.name}</div>
-        <button type="button" className={styles.trigger} onClick={openComposer}>
-          Apa yang anda pikirkan ?...
-        </button>
-        <button
-          ref={triggerRef}
-          type="button"
-          className={styles.add}
-          onClick={openComposer}
-          aria-label="Buat postingan"
-        >
-          <Plus size={22} aria-hidden="true" />
-        </button>
-      </section>
+    <form
+      className={styles.composerCard}
+      onSubmit={handleSubmit}
+      aria-label="Buat postingan"
+    >
+      <div className={styles.composerRow}>
+        <div className={styles.avatarCol}>
+          {user.fotoProfil ? (
+            <Image
+              src={user.fotoProfil}
+              alt={user.name}
+              className={styles.avatar}
+              width={40}
+              height={40}
+            />
+          ) : (
+            <span className={styles.avatarFallback} aria-hidden="true">
+              {user.name.charAt(0).toUpperCase()}
+            </span>
+          )}
+        </div>
 
-      {open && (
-        <div
-          className={styles.overlay}
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) closeComposer();
-          }}
-        >
-          <form
-            className={`${styles.modal} ${imagePreview || videoPreview ? styles.photoModal : ""}`}
-            onSubmit={handleSubmit}
-            role="dialog"
-            aria-modal="true"
-            aria-label={imagePreview || videoPreview ? "Buat postingan dengan media" : "Buat postingan"}
-            onMouseDown={(event) => event.stopPropagation()}
-          >
-            <div className={styles.composerTitle}>Buat Postingan</div>
-            <div className={styles.identityRow}>
-              {user.fotoProfil ? (
-                <Image
-                  src={user.fotoProfil}
-                  alt=""
-                  className={styles.identityAvatar}
-                  width={40}
-                  height={40}
-                />
-              ) : (
-                <span className={styles.identityAvatarFallback}>{user.name.charAt(0).toUpperCase()}</span>
-              )}
-              <strong>{user.name}</strong>
-            </div>
+        <div className={styles.mainCol}>
+          <div className={styles.inputWrap}>
+            <textarea
+              ref={textareaRef}
+              className={styles.textarea}
+              value={text}
+              rows={2}
+              onChange={(event) => handleTextChange(event.target.value)}
+              placeholder={showPoll ? "Ask a question" : "Apa yang anda pikirkan ?..."}
+              maxLength={MAX_POST_LENGTH}
+              aria-label="Isi postingan"
+              aria-invalid={Boolean(error)}
+              aria-describedby={error ? "composer-error" : undefined}
+            />
 
-            <div className={styles.composerBody}>
-              <textarea
-                ref={textareaRef}
-                className={styles.textarea}
-                value={text}
-                onChange={(event) => handleTextChange(event.target.value)}
-                placeholder="Apa yang anda pikirkan ?..."
-                maxLength={MAX_POST_LENGTH}
-                aria-label="Isi postingan"
-                aria-invalid={Boolean(error)}
-                aria-describedby={error ? "composer-error" : undefined}
+            {showTag && mentionSuggestions.length > 0 && (
+              <div ref={mentionPickerRef} className={styles.mentionSuggestions}>
+                {mentionSuggestions
+                  .filter((candidate) => !mentionIds.includes(candidate.id))
+                  .map((candidate) => (
+                    <button
+                      type="button"
+                      key={candidate.id}
+                      onMouseDown={(event) => {
+                        event.preventDefault();
+                        selectMention(candidate);
+                      }}
+                    >
+                      <span>
+                        {candidate.name}
+                        <small>@{candidate.username}</small>
+                      </span>
+                    </button>
+                  ))}
+              </div>
+            )}
+          </div>
+
+          {imagePreview && (
+            <div className={styles.mediaPreview}>
+              <Image
+                src={imagePreview}
+                alt="Pratinjau gambar postingan"
+                width={600}
+                height={400}
+                className={styles.mediaImage}
               />
-              {showTag && mentionSuggestions.length > 0 && (
-                <div ref={mentionPickerRef} className={styles.mentionSuggestions}>
-                  {mentionSuggestions
-                    .filter((candidate) => !mentionIds.includes(candidate.id))
-                    .map((candidate) => (
-                      <button type="button" key={candidate.id} onMouseDown={(event) => { event.preventDefault(); selectMention(candidate); }}>
-                        <span>{candidate.name}<small>@{candidate.username}</small></span>
-                      </button>
-                    ))}
+              <button
+                type="button"
+                className={styles.removeMedia}
+                onClick={removeImage}
+                aria-label="Hapus gambar"
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
+          )}
+
+          {videoPreview && (
+            <div className={styles.mediaPreview}>
+              <video
+                src={videoPreview}
+                controls
+                muted
+                preload="metadata"
+                aria-label="Pratinjau video postingan"
+                className={styles.mediaVideo}
+              />
+              <button
+                type="button"
+                className={styles.removeMedia}
+                onClick={removeVideo}
+                aria-label="Hapus video"
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
+          )}
+
+          {selectedGif && (
+            <div className={styles.mediaPreview}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={selectedGif.url}
+                alt={selectedGif.title || "Pratinjau GIF postingan"}
+                className={styles.mediaImage}
+              />
+              <span className={styles.gifPreviewTag}>GIF</span>
+              <button
+                type="button"
+                className={styles.removeMedia}
+                onClick={removeGif}
+                aria-label="Hapus GIF"
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
+          )}
+
+          {(selectedLocation || selectedEvent) && (
+            <div className={styles.metaChips}>
+              {selectedLocation && (
+                <span className={styles.metaChip}>
+                  <MapPin size={14} aria-hidden="true" />
+                  <span>{selectedLocation.label}</span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedLocation(null)}
+                    aria-label="Hapus lokasi"
+                  >
+                    <X size={13} aria-hidden="true" />
+                  </button>
+                </span>
+              )}
+              {selectedEvent && (
+                <span className={styles.metaChip}>
+                  <CalendarPlus size={14} aria-hidden="true" />
+                  <span>{selectedEvent.title}</span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedEvent(null)}
+                    aria-label="Hapus event"
+                  >
+                    <X size={13} aria-hidden="true" />
+                  </button>
+                </span>
+              )}
+            </div>
+          )}
+
+          {showPoll && (
+            <div className={styles.pollBox}>
+              {pollOptions.map((option, index) => (
+                <div
+                  key={index}
+                  className={`${styles.pollChoiceRow} ${focusedPollIndex === index ? styles.pollChoiceRowFocused : ""}`}
+                >
+                  <input
+                    className={styles.pollChoiceInput}
+                    value={option}
+                    onFocus={() => setFocusedPollIndex(index)}
+                    onBlur={() => setFocusedPollIndex((current) => (current === index ? null : current))}
+                    onChange={(event) =>
+                      setPollOptions((current) =>
+                        current.map((item, itemIndex) => (itemIndex === index ? event.target.value : item)),
+                      )
+                    }
+                    placeholder={`Choice ${index + 1}`}
+                    maxLength={80}
+                    aria-label={`Choice ${index + 1}`}
+                  />
+                  {focusedPollIndex === index && (
+                    <span className={styles.pollChoiceCount}>{option.length} / 80</span>
+                  )}
+                </div>
+              ))}
+              {pollOptions.length < 4 && (
+                <button
+                  type="button"
+                  className={styles.addPollOption}
+                  onClick={() => {
+                    const nextIndex = pollOptions.length;
+                    setPollOptions((current) => [...current, ""]);
+                    setFocusedPollIndex(nextIndex);
+                  }}
+                >
+                  <span>Add choice</span>
+                  <Plus size={18} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          )}
+
+          {showPoll ? (
+            <div className={styles.pollFooterBar}>
+              <div className={styles.pollFooterActions}>
+                <button
+                  type="button"
+                  className={styles.pollBackButton}
+                  onClick={() => setShowPoll(false)}
+                  disabled={submitting}
+                >
+                  <ChevronLeft size={16} aria-hidden="true" />
+                  <span>Back</span>
+                </button>
+                <span className={styles.pollDivider} aria-hidden="true" />
+                <button
+                  type="button"
+                  className={styles.pollRemoveButton}
+                  onClick={() => {
+                    setShowPoll(false);
+                    setPollOptions(["", ""]);
+                    setFocusedPollIndex(0);
+                  }}
+                  disabled={submitting}
+                >
+                  <Trash2 size={15} aria-hidden="true" />
+                  <span>Remove poll</span>
+                </button>
+              </div>
+
+              <button
+                type="submit"
+                className={styles.postButton}
+                aria-label="Kirim postingan"
+                disabled={!canPost}
+              >
+                {submitting ? <LoaderCircle className={styles.spinner} size={18} aria-hidden="true" /> : "Post"}
+              </button>
+            </div>
+          ) : (
+            <div className={styles.footerBar}>
+            <div ref={toolbarRef} className={styles.toolbar}>
+              {showEmoji && (
+                <div className={styles.emojiPicker}>
+                  {EMOJIS.map((emoji) => (
+                    <button
+                      type="button"
+                      key={emoji}
+                      onClick={() => {
+                        setText((value) => `${value}${emoji}`);
+                        setShowEmoji(false);
+                        textareaRef.current?.focus();
+                      }}
+                    >
+                      {emoji}
+                    </button>
+                  ))}
                 </div>
               )}
+
+              {showEvents && events.length > 0 && (
+                <div className={styles.attachmentPanel}>
+                  {events.map((eventItem) => (
+                    <button
+                      type="button"
+                      key={`${eventItem.title}-${eventItem.date}`}
+                      onClick={() => {
+                        setSelectedEvent(eventItem);
+                        setShowEvents(false);
+                      }}
+                    >
+                      {eventItem.title}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <input
+                ref={mediaInputRef}
+                className={styles.hiddenInput}
+                type="file"
+                accept={[...UPLOAD_RULES.image.mimes, ...UPLOAD_RULES.video.mimes].join(",")}
+                onChange={handleMediaChange}
+              />
+
+              <button
+                type="button"
+                className={styles.iconButton}
+                onClick={() => mediaInputRef.current?.click()}
+                aria-label="Tambahkan foto atau video"
+                disabled={submitting}
+              >
+                <ImagePlus size={20} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className={`${styles.iconButton} ${showGifPicker || selectedGif ? styles.iconButtonActive : ""}`}
+                onClick={() => {
+                  setShowEmoji(false);
+                  setShowEvents(false);
+                  setShowGifPicker(true);
+                }}
+                aria-label="Pilih GIF dari Giphy"
+                disabled={submitting}
+              >
+                <span className={styles.gifIconBadge} aria-hidden="true">GIF</span>
+              </button>
+              <button
+                type="button"
+                className={`${styles.iconButton} ${showPoll ? styles.iconButtonActive : ""}`}
+                onClick={() => setShowPoll((value) => !value)}
+                aria-label="Tambahkan polling"
+                disabled={submitting}
+              >
+                <ListChecks size={20} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className={`${styles.iconButton} ${showEmoji ? styles.iconButtonActive : ""}`}
+                onClick={() => {
+                  setShowEvents(false);
+                  setShowEmoji((value) => !value);
+                }}
+                aria-label="Tambahkan emotikon"
+                disabled={submitting}
+              >
+                <Smile size={20} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className={`${styles.iconButton} ${selectedLocation ? styles.iconButtonActive : ""}`}
+                onClick={() => {
+                  setShowEmoji(false);
+                  setShowEvents(false);
+                  setShowLocationPicker(true);
+                }}
+                aria-label="Tambahkan lokasi"
+                disabled={submitting}
+              >
+                <MapPin size={20} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className={`${styles.iconButton} ${selectedEvent || showEvents ? styles.iconButtonActive : ""}`}
+                onClick={() => {
+                  setShowEmoji(false);
+                  setShowEvents((value) => !value);
+                }}
+                aria-label="Tambahkan event"
+                disabled={submitting}
+              >
+                <CalendarPlus size={20} aria-hidden="true" />
+              </button>
             </div>
 
-            {imagePreview && (
-              <div className={styles.imagePreview}>
-                <Image
-                  src={imagePreview}
-                  alt="Pratinjau gambar postingan"
-                  width={300}
-                  height={200}
-                  style={{ objectFit: "contain" }}
-                />
-                <button type="button" className={styles.removeImage} onClick={removeImage} aria-label="Hapus gambar"><X size={22} aria-hidden="true" /></button>
-              </div>
-            )}
-
-            {videoPreview && (
-              <div className={styles.videoPreview}>
-                <video src={videoPreview} controls muted preload="metadata" aria-label="Pratinjau video postingan" />
-                <button type="button" className={styles.removeImage} onClick={removeVideo} aria-label="Hapus video"><X size={22} aria-hidden="true" /></button>
-              </div>
-            )}
-
-
-            <div className={styles.footerBar}>
-              <div className={styles.toolbar}>
-                {showEmoji && <div className={styles.emojiPicker}>{EMOJIS.map((emoji) => <button type="button" key={emoji} onClick={() => { setText((value) => `${value}${emoji}`); setShowEmoji(false); }}>{emoji}</button>)}</div>}
-                <input ref={imageInputRef} className={styles.hiddenInput} type="file" accept={UPLOAD_RULES.image.mimes.join(",")} onChange={(event) => handleFileChange(event, "image")} />
-                <input ref={videoInputRef} className={styles.hiddenInput} type="file" accept={UPLOAD_RULES.video.mimes.join(",")} onChange={(event) => handleFileChange(event, "video")} />
-                <button type="button" className={styles.mediaButton} onClick={() => setShowEmoji((value) => !value)} aria-label="Tambahkan emotikon" disabled={submitting}><Smile size={25} aria-hidden="true" /></button>
-                <button type="button" className={styles.mediaButton} onClick={() => imageInputRef.current?.click()} aria-label="Tambahkan gambar" disabled={submitting}><ImagePlus size={25} aria-hidden="true" /></button>
-                <button type="button" className={styles.mediaButton} onClick={() => videoInputRef.current?.click()} aria-label="Tambahkan video" disabled={submitting}><Video size={25} aria-hidden="true" /></button>
-                <button type="button" className={styles.mediaButton} onClick={() => { const value = window.prompt("Lokasi postingan"); if (value !== null) setLocation(value.trim()); }} aria-label="Tambahkan lokasi" disabled={submitting}><MapPin size={25} aria-hidden="true" /></button>
-                <button type="button" className={`${styles.mediaButton} ${showPoll ? styles.mediaButtonActive : ""}`} onClick={() => setShowPoll((value) => !value)} aria-label="Tambahkan polling" disabled={submitting}><ListChecks size={25} aria-hidden="true" /></button>
-                <button type="button" className={`${styles.mediaButton} ${selectedEvent ? styles.mediaButtonActive : ""}`} onClick={() => setShowEvents((value) => !value)} aria-label="Tambahkan event" disabled={submitting}><CalendarPlus size={25} aria-hidden="true" /></button>
-                {showPoll && <div className={styles.attachmentPanel}><input value={pollQuestion} onChange={(event) => setPollQuestion(event.target.value)} placeholder="Pertanyaan polling" maxLength={180} />{pollOptions.map((option, index) => <input key={index} value={option} onChange={(event) => setPollOptions((current) => current.map((item, itemIndex) => itemIndex === index ? event.target.value : item))} placeholder={`Pilihan ${index + 1}`} maxLength={80} />)}{pollOptions.length < 4 && <button type="button" onClick={() => setPollOptions((current) => [...current, ""])}>Tambah pilihan</button>}</div>}
-                {showEvents && events.length > 0 && <div className={styles.attachmentPanel}>{events.map((event) => <button type="button" key={`${event.title}-${event.date}`} onClick={() => { setSelectedEvent(event); setShowEvents(false); }}>{event.title}</button>)}</div>}
-              </div>
-              <button type="submit" className={styles.send} aria-label="Kirim postingan" disabled={submitting}>{submitting ? <LoaderCircle className={styles.spinner} size={21} aria-hidden="true" /> : "Post"}</button>
+            <div className={styles.submitGroup}>
+              {text.length > 0 && (
+                <span className={styles.charCount} aria-live="polite">
+                  {text.length}/{MAX_POST_LENGTH}
+                </span>
+              )}
+              <button
+                type="submit"
+                className={styles.postButton}
+                aria-label="Kirim postingan"
+                disabled={!canPost}
+              >
+                {submitting ? <LoaderCircle className={styles.spinner} size={18} aria-hidden="true" /> : "Post"}
+              </button>
             </div>
+          </div>
+          )}
 
-            {(image || video) && <p className={styles.attachments}>{image && `Gambar: ${image.name}`}{image && video && " · "}{video && `Video: ${video.name}`}</p>}
-            {error && <p id="composer-error" className={styles.error} role="alert">{error}</p>}
-            {notice && <p className={styles.notice} role="status">{notice}</p>}
-
-          </form>
+          {error && (
+            <p id="composer-error" className={styles.error} role="alert">
+              {error}
+            </p>
+          )}
+          {notice && (
+            <p className={styles.notice} role="status">
+              {notice}
+            </p>
+          )}
         </div>
-      )}
+      </div>
+    </form>
+
+    {showGifPicker && (
+      <div
+        className={styles.gifOverlay}
+        role="presentation"
+        onMouseDown={(event) => {
+          if (event.target === event.currentTarget) setShowGifPicker(false);
+        }}
+      >
+        <div
+          className={styles.gifModal}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Search GIFs"
+          onMouseDown={(event) => event.stopPropagation()}
+        >
+          <div className={styles.gifModalHeader}>
+            <h2>Search GIFs</h2>
+            <button
+              type="button"
+              className={styles.gifModalClose}
+              onClick={() => setShowGifPicker(false)}
+              aria-label="Tutup pemilih GIF"
+            >
+              <X size={20} aria-hidden="true" />
+            </button>
+          </div>
+
+          <div className={styles.gifSearchWrap}>
+            <Search size={17} className={styles.gifSearchIcon} aria-hidden="true" />
+            <input
+              ref={gifSearchInputRef}
+              type="search"
+              className={styles.gifSearchInput}
+              value={gifQuery}
+              onChange={(event) => setGifQuery(event.target.value)}
+              placeholder="Search for GIFs..."
+              aria-label="Search for GIFs"
+            />
+          </div>
+
+          <div className={styles.gifCategories} role="tablist" aria-label="Kategori GIF">
+            {GIF_CATEGORIES.map((category) => {
+              const isActive = gifQuery.trim().toLowerCase() === category.query;
+              return (
+                <button
+                  type="button"
+                  key={category.label}
+                  role="tab"
+                  aria-selected={isActive}
+                  className={`${styles.gifCategoryChip} ${isActive ? styles.gifCategoryChipActive : ""}`}
+                  onClick={() => setGifQuery(category.query)}
+                >
+                  {category.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className={styles.gifGridBody}>
+            {gifLoading ? (
+              <div className={styles.gifState}>
+                <LoaderCircle className={styles.spinner} size={22} aria-hidden="true" />
+                <span>Memuat GIF...</span>
+              </div>
+            ) : gifError ? (
+              <p className={styles.gifError}>{gifError}</p>
+            ) : gifResults.length === 0 ? (
+              <p className={styles.gifEmpty}>GIF tidak ditemukan.</p>
+            ) : (
+              <div className={styles.gifGrid}>
+                {gifResults.map((gif) => (
+                  <button
+                    type="button"
+                    key={gif.id}
+                    className={styles.gifGridItem}
+                    onClick={() => selectGif(gif)}
+                    aria-label={`Pilih GIF ${gif.title}`}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={gif.previewUrl} alt={gif.title} loading="lazy" />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    )}
+    {showLocationPicker && (
+      <LocationPickerModal
+        initialLocation={selectedLocation}
+        onSelect={(loc) => {
+          setSelectedLocation(loc);
+          setShowLocationPicker(false);
+        }}
+        onClose={() => setShowLocationPicker(false)}
+      />
+    )}
     </>
   );
 }

@@ -70,7 +70,12 @@ function mapPost(post: {
   eventTime: string | null;
   eventLocation: string | null;
   eventUrl: string | null;
-  poll: { id: number; question: string; options: { id: number; text: string; _count: { votes: number } }[]; votes: { optionId: number }[] } | null;
+  poll: {
+    id: number;
+    question: string;
+    options: { id: number; text: string; _count: { votes: number } }[];
+    votes: { optionId: number; userId: number; user: { id: number; name: string; nickname: string | null; fotoProfil: string | null } }[];
+  } | null;
   createdAt: Date;
   author: { name: string; nickname: string | null; role: FeedPost["authorRole"]; userType: FeedPost["authorType"]; trustScore: number; jurusan: string | null; fotoProfil: string | null };
   images: { url: string }[];
@@ -80,6 +85,11 @@ function mapPost(post: {
   likes: { id: number }[];
   comments: CommentRow[];
 }): FeedPost {
+  return mapPostWithViewer(post);
+}
+
+function mapPostWithViewer(post: Parameters<typeof mapPost>[0], viewerId?: number): FeedPost {
+  const viewerVote = viewerId !== undefined ? post.poll?.votes.find((vote) => vote.userId === viewerId) : undefined;
   return {
     id: String(post.id),
     authorId: post.authorId,
@@ -100,7 +110,19 @@ function mapPost(post: {
     })),
     location: post.locationLabel ? { label: post.locationLabel, url: post.locationUrl ?? undefined, latitude: post.latitude ?? undefined, longitude: post.longitude ?? undefined } : undefined,
     event: post.eventTitle ? { title: post.eventTitle, date: post.eventDate ?? "", time: post.eventTime ?? "", location: post.eventLocation ?? "", url: post.eventUrl ?? undefined } : undefined,
-    poll: post.poll ? { id: String(post.poll.id), question: post.poll.question, options: post.poll.options.map((option) => ({ id: String(option.id), text: option.text, votes: option._count.votes })), viewerOptionId: post.poll.votes[0]?.optionId ? String(post.poll.votes[0].optionId) : undefined } : undefined,
+    poll: post.poll
+      ? {
+          id: String(post.poll.id),
+          question: post.poll.question,
+          options: post.poll.options.map((option) => ({ id: String(option.id), text: option.text, votes: option._count.votes })),
+          viewerOptionId: viewerVote ? String(viewerVote.optionId) : undefined,
+          voters: post.poll.votes.map((vote) => ({
+            id: vote.user.id,
+            name: getDisplayName(vote.user.nickname, vote.user.name),
+            photo: vote.user.fotoProfil,
+          })),
+        }
+      : undefined,
     hasImage: post.images.length > 0,
     imageUrl: post.images[0]?.url,
     videoUrl: post.videos[0]?.url,
@@ -121,7 +143,18 @@ function mapPost(post: {
   };
 }
 
-function buildPostSelect(viewerId: number) {
+function visibleAuthorWhere(viewerId: number) {
+  return {
+    OR: [{ authorId: viewerId }, { author: { isProfilePrivate: false } }],
+  };
+}
+
+const publicAuthorWhere = {
+  author: { isProfilePrivate: false },
+} as const;
+
+function buildPostSelect(viewerId: number, publicOnly = false) {
+  const commentVisibleWhere = publicOnly ? publicAuthorWhere : visibleAuthorWhere(viewerId);
   return {
     id: true,
     authorId: true,
@@ -145,17 +178,25 @@ function buildPostSelect(viewerId: number) {
         id: true,
         question: true,
         options: { select: { id: true, text: true, _count: { select: { votes: true } } }, orderBy: { id: "asc" as const } },
-        votes: { where: { userId: viewerId }, select: { optionId: true }, take: 1 },
+        votes: {
+          select: {
+            optionId: true,
+            userId: true,
+            user: { select: { id: true, name: true, nickname: true, fotoProfil: true } },
+          },
+          orderBy: { createdAt: "desc" as const },
+        },
       },
     },
     createdAt: true,
-    author: { select: { name: true, nickname: true, role: true, userType: true, trustScore: true, jurusan: true, fotoProfil: true } },
+    author: { select: { name: true, nickname: true, role: true, userType: true, trustScore: true, jurusan: true, fotoProfil: true, isProfilePrivate: true } },
     images: { select: { url: true }, orderBy: { id: "asc" as const }, take: 1 },
     videos: { select: { url: true }, orderBy: { id: "asc" as const }, take: 1 },
     audios: { select: { url: true }, orderBy: { id: "asc" as const }, take: 1 },
-    _count: { select: { likes: true, comments: true } },
+    _count: { select: { likes: true, comments: { where: commentVisibleWhere } } },
     likes: { where: { userId: viewerId }, select: { id: true }, take: 1 },
     comments: {
+      where: commentVisibleWhere,
       orderBy: { createdAt: "asc" as const },
       take: 200,
       select: {
@@ -179,10 +220,10 @@ export async function getFeed(): Promise<FeedPost[]> {
   const user = await getCurrentUser();
   if (!user) return [];
   const rows = await prisma.forumPost.findMany({
-    where: {}, orderBy: { createdAt: "desc" }, take: 100,
-    select: buildPostSelect(user.id),
+    where: publicAuthorWhere, orderBy: { createdAt: "desc" }, take: 100,
+    select: buildPostSelect(user.id, true),
   });
-  return rows.map(mapPost);
+  return rows.map((row) => mapPostWithViewer(row, user.id));
 }
 
 export async function searchPosts(query: string): Promise<FeedPost[]> {
@@ -192,52 +233,84 @@ export async function searchPosts(query: string): Promise<FeedPost[]> {
   if (!normalized) return [];
   const hashtag = normalizeHashtagQuery(normalized);
   const rows = await prisma.forumPost.findMany({
-    where: hashtag ? { text: { contains: `#${hashtag}`, mode: "insensitive" } } : { text: { contains: normalized, mode: "insensitive" } },
+    where: {
+      AND: [
+        publicAuthorWhere,
+        hashtag ? { text: { contains: `#${hashtag}`, mode: "insensitive" } } : { text: { contains: normalized, mode: "insensitive" } },
+      ],
+    },
     orderBy: { createdAt: "desc" }, take: 50,
-    select: buildPostSelect(user.id),
+    select: buildPostSelect(user.id, true),
   });
-  return rows.map(mapPost);
+  return rows.map((row) => mapPostWithViewer(row, user.id));
 }
 
 export async function getLikedPosts(): Promise<FeedPost[]> {
   const user = await getCurrentUser();
   if (!user) return [];
   const rows = await prisma.forumPost.findMany({
-    where: { likes: { some: { userId: user.id } } }, orderBy: { createdAt: "desc" }, take: 100,
+    where: {
+      AND: [
+        { likes: { some: { userId: user.id } } },
+        visibleAuthorWhere(user.id),
+      ],
+    },
+    orderBy: { createdAt: "desc" }, take: 100,
     select: buildPostSelect(user.id),
   });
-  return rows.map(mapPost);
+  return rows.map((row) => mapPostWithViewer(row, user.id));
 }
 
 export async function getPostsByAuthor(authorId: number): Promise<FeedPost[]> {
   const viewer = await getCurrentUser();
   if (!viewer) return [];
   const rows = await prisma.forumPost.findMany({
-    where: { authorId },
+    where: {
+      AND: [
+        { authorId },
+        visibleAuthorWhere(viewer.id),
+      ],
+    },
     orderBy: { createdAt: "desc" },
     take: 100,
     select: buildPostSelect(viewer.id),
   });
-  return rows.map(mapPost);
+  return rows.map((row) => mapPostWithViewer(row, viewer.id));
 }
 
 export async function getLikedPostsByUser(userId: number): Promise<FeedPost[]> {
   const viewer = await getCurrentUser();
   if (!viewer) return [];
+  if (userId !== viewer.id) {
+    const target = await prisma.user.findUnique({ where: { id: userId }, select: { isProfilePrivate: true } });
+    if (!target || target.isProfilePrivate) return [];
+  }
   const rows = await prisma.forumPost.findMany({
-    where: { likes: { some: { userId } } },
+    where: {
+      AND: [
+        { likes: { some: { userId } } },
+        visibleAuthorWhere(viewer.id),
+      ],
+    },
     orderBy: { createdAt: "desc" },
     take: 100,
     select: buildPostSelect(viewer.id),
   });
-  return rows.map(mapPost);
+  return rows.map((row) => mapPostWithViewer(row, viewer.id));
 }
 
 export async function getRepliesByAuthor(authorId: number): Promise<{ id: number; postId: number; text: string; gifUrl: string | null; createdAt: Date; post: { id: number; text: string; author: { name: string; nickname: string | null } } }[]> {
   const viewer = await getCurrentUser();
   if (!viewer) return [];
+  if (authorId !== viewer.id) {
+    const target = await prisma.user.findUnique({ where: { id: authorId }, select: { isProfilePrivate: true } });
+    if (!target || target.isProfilePrivate) return [];
+  }
   return prisma.forumComment.findMany({
-    where: { authorId },
+    where: {
+      authorId,
+      post: visibleAuthorWhere(viewer.id),
+    },
     orderBy: { createdAt: "desc" },
     take: 100,
     select: {
@@ -257,7 +330,9 @@ export async function getPostById(postId: number): Promise<FeedPost | null> {
   const post = await prisma.forumPost.findUnique({
     where: { id: postId }, select: buildPostSelect(user.id),
   });
-  return post ? mapPost(post) : null;
+  if (!post) return null;
+  if (post.authorId !== user.id && post.author.isProfilePrivate) return null;
+  return mapPostWithViewer(post, user.id);
 }
 
 /** Fetch a post shaped for WebSocket broadcast with viewer-neutral like state. */

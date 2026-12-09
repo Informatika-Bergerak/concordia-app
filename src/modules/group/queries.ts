@@ -34,7 +34,11 @@ export async function getPublicGroups(userId: number, query = "") {
   }));
 }
 
-export async function getPublicGroupsByUser(userId: number): Promise<{ id: number; name: string; description: string | null; photo: string | null; memberCount: number }[]> {
+export async function getPublicGroupsByUser(userId: number, viewerId?: number): Promise<{ id: number; name: string; description: string | null; photo: string | null; memberCount: number }[]> {
+  if (viewerId !== undefined && viewerId !== userId) {
+    const target = await prisma.user.findUnique({ where: { id: userId }, select: { isProfilePrivate: true } });
+    if (!target || target.isProfilePrivate) return [];
+  }
   const memberships = await prisma.groupMember.findMany({
     where: { userId, group: { visibility: "PUBLIC" } },
     select: { group: { select: { id: true, name: true, description: true, photo: true, _count: { select: { members: true } } } } },

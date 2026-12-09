@@ -101,7 +101,7 @@ export function PostCard({
         ) : null}
       </header>
 
-      <p className={styles.text}>{renderPostText(post.text, post.mentions)}</p>
+      {post.text && <p className={styles.text}>{renderPostText(post.text, post.mentions)}</p>}
       {post.location && <a className={styles.attachment} href={post.location.url ?? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(post.location.label)}`} target="_blank" rel="noreferrer"><MapPin size={16} /> {post.location.label}</a>}
       {post.event && <div className={styles.attachment}><Calendar size={16} /> <strong>{post.event.title}</strong> · {post.event.date} {post.event.time} · {post.event.location}</div>}
       {post.poll && <PollCard poll={post.poll} />}

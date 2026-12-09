@@ -157,6 +157,17 @@ export function MarketplaceBrowser({ listings, filters, hasMore, viewerRole = "U
           </button>
         </form>
 
+        {isAdmin && (
+          <div className={styles.chipRow} role="group" aria-label="Status tawaran">
+            <button type="button" className={`${styles.chip} ${!filters.hidden ? styles.chipActive : ""}`} aria-pressed={!filters.hidden} onClick={() => go({ hidden: false })}>
+              Aktif
+            </button>
+            <button type="button" className={`${styles.chip} ${filters.hidden ? styles.chipActive : ""}`} aria-pressed={filters.hidden} onClick={() => go({ hidden: true })}>
+              Disembunyikan
+            </button>
+          </div>
+        )}
+
         {panelOpen && (
           <div id="marketplace-filter" className={styles.filterPanel}>
             {isAdmin && (

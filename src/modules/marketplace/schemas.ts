@@ -28,7 +28,7 @@ export const listingPhotoSchema = z
     url: z.string().url().startsWith("https://res.cloudinary.com/"),
     publicId: z.string().regex(/^concordia\/marketplace\/[A-Za-z0-9-]{36}$/, "Foto tidak valid"),
     format: z.enum(["jpg", "jpeg", "png", "webp"]).optional(),
-    bytes: z.number().int().positive().max(MAX_PHOTO_BYTES, "Ukuran gambar maksimal 4 MB.").optional(),
+    bytes: z.number().int().positive().max(MAX_PHOTO_BYTES, `Ukuran gambar maksimal ${Math.round(MAX_PHOTO_BYTES / 1024 / 1024)} MB.`).optional(),
     width: z.number().int().positive().optional(),
     height: z.number().int().positive().optional(),
   })
@@ -127,7 +127,16 @@ const messageText = z
 /** Pesan pertama ke penjual; percakapan dibuat bersamaan dengan pesan ini. */
 export const startConversationSchema = z.object({ listingId: id(), text: messageText });
 
-export const sendMessageSchema = z.object({ conversationId: id(), text: messageText });
+export const sendMessageSchema = z
+  .object({
+    conversationId: id(),
+    text: z.string().max(MAX_MESSAGE_LENGTH, `Pesan maksimal ${MAX_MESSAGE_LENGTH} karakter.`).trim().optional().default(""),
+    imageUrl: z.string().url("URL media tidak valid").optional(),
+  })
+  .refine((d) => d.text.length > 0 || Boolean(d.imageUrl), {
+    path: ["text"],
+    message: "Tulis pesan terlebih dahulu.",
+  });
 export const setConversationArchivedSchema = z.object({ conversationId: id(), archived: z.boolean() });
 
 export const makeOfferSchema = z.object({

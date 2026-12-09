@@ -184,8 +184,8 @@ describe("validasi foto tawaran", () => {
   });
 
   it("menolak ukuran lebih dari 4 MB dan format di luar JPG, PNG, WebP", () => {
-    expect(listingPhotoSchema.safeParse({ ...photo, bytes: 4 * 1024 * 1024 + 1 }).success).toBe(false);
-    expect(listingPhotoSchema.safeParse({ ...photo, bytes: 4 * 1024 * 1024 }).success).toBe(true);
+    expect(listingPhotoSchema.safeParse({ ...photo, bytes: 20 * 1024 * 1024 + 1 }).success).toBe(false);
+    expect(listingPhotoSchema.safeParse({ ...photo, bytes: 20 * 1024 * 1024 }).success).toBe(true);
     expect(listingPhotoSchema.safeParse({ ...photo, format: "gif" }).success).toBe(false);
   });
 });
@@ -296,7 +296,7 @@ describe("validasi form: banyak foto", () => {
 
   it("satu foto buruk menggagalkan seluruhnya", () => {
     expect(validateListingForm(values, [ok, { type: "image/gif", size: 10 }]).photo).toMatch(/Format gambar/);
-    expect(validateListingForm(values, [ok, { type: "image/png", size: 4 * 1024 * 1024 + 1 }]).photo).toMatch(/4 MB/);
+    expect(validateListingForm(values, [ok, { type: "image/png", size: 20 * 1024 * 1024 + 1 }]).photo).toMatch(/20 MB/);
   });
 });
 
