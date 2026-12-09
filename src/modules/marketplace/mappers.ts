@@ -27,6 +27,7 @@ export type ListingRow = {
   allowCod: boolean;
   allowShipping: boolean;
   isActive: boolean;
+  hiddenByAdminAt?: Date | null;
   createdAt: Date;
   sellerId?: number;
   seller: { name: string; jurusan: string | null; fotoProfil?: string | null };
@@ -54,6 +55,7 @@ export function toListingSummary(row: ListingRow, viewerId?: number): ListingSum
     availability: row.availability,
     ...(row.categoryOther ? { categoryOther: row.categoryOther } : {}),
     ...(viewerId !== undefined && row.sellerId === viewerId ? { isOwn: true } : {}),
+    ...(row.hiddenByAdminAt ? { hiddenByAdmin: true } : {}),
   };
 }
 
@@ -92,6 +94,7 @@ export function toSellerListing(row: ListingRow, views = 0): SellerListing {
     postedAt: row.createdAt.toISOString(),
     views,
     active: row.isActive,
+    ...(row.hiddenByAdminAt ? { hiddenByAdmin: true } : {}),
   };
 }
 

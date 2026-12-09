@@ -76,6 +76,18 @@ export function MarketplaceBrowser({ listings, filters, hasMore, viewerRole = "U
     startTransition(() => router.push("/marketplace", { scroll: false }));
   }
 
+  function restore(listing: ListingSummary) {
+    setManageError(null);
+    startTransition(async () => {
+      const result = await setListingActiveAction({ listingId: listing.id, isActive: true });
+      if (!result.ok) {
+        setManageError(result.error);
+        return;
+      }
+      router.refresh();
+    });
+  }
+
   function confirmManage() {
     if (!manageTarget) return;
     const target = manageTarget;
@@ -131,6 +143,17 @@ export function MarketplaceBrowser({ listings, filters, hasMore, viewerRole = "U
           </button>
         </form>
 
+        {isAdmin && (
+          <div className={styles.chipRow} role="group" aria-label="Status tawaran">
+            <button type="button" className={`${styles.chip} ${!filters.hidden ? styles.chipActive : ""}`} aria-pressed={!filters.hidden} onClick={() => go({ hidden: false })}>
+              Aktif
+            </button>
+            <button type="button" className={`${styles.chip} ${filters.hidden ? styles.chipActive : ""}`} aria-pressed={filters.hidden} onClick={() => go({ hidden: true })}>
+              Disembunyikan
+            </button>
+          </div>
+        )}
+
         {panelOpen && (
           <div id="marketplace-filter" className={styles.filterPanel}>
             <label className={styles.filterField}>
@@ -177,7 +200,7 @@ export function MarketplaceBrowser({ listings, filters, hasMore, viewerRole = "U
         )}
 
         <h1 className={styles.sectionTitle} aria-live="polite">
-          {filtering ? `Hasil penelusuran (${listings.length}${hasMore ? "+" : ""})` : "Rekomendasi Hari Ini"}
+          {filters.hidden ? `Tawaran Disembunyikan (${listings.length}${hasMore ? "+" : ""})` : filtering ? `Hasil penelusuran (${listings.length}${hasMore ? "+" : ""})` : "Rekomendasi Hari Ini"}
           {pending ? " …" : ""}
         </h1>
 
@@ -186,7 +209,9 @@ export function MarketplaceBrowser({ listings, filters, hasMore, viewerRole = "U
         {listings.length === 0 ? (
           filtering ? (
             <p className={styles.empty}>
-              Tidak ada penawaran yang cocok. Ubah kata kunci atau filter,{" "}
+              {filters.hidden && !filters.q && !filters.category && !filters.condition && filters.min === null && filters.max === null
+                ? "Tidak ada tawaran yang disembunyikan admin."
+                : "Tidak ada penawaran yang cocok."} Ubah kata kunci atau filter,{" "}
               <button type="button" className={styles.linkBtn} onClick={resetAll}>tampilkan semua</button>.
             </p>
           ) : isAdmin ? (
@@ -204,7 +229,9 @@ export function MarketplaceBrowser({ listings, filters, hasMore, viewerRole = "U
                   listing={item}
                   disabled={pending}
                   {...(isAdmin && {
-                    onHide: () => setManageTarget({ kind: "hide", listing: item }),
+                    ...(filters.hidden
+                      ? { onRestore: () => restore(item) }
+                      : { onHide: () => setManageTarget({ kind: "hide", listing: item }) }),
                     onDelete: () => setManageTarget({ kind: "delete", listing: item }),
                   })}
                 />

@@ -15,6 +15,9 @@ const VALID_ACTIONS = new Set<string>([
   "ACCOUNT_ACTIVATED",
   "ACCOUNT_DEACTIVATED",
   "SESSION_REVOKED",
+  "LISTING_HIDDEN",
+  "LISTING_RESTORED",
+  "LISTING_DELETED",
 ]);
 
 export interface GetAuditLogsParams {

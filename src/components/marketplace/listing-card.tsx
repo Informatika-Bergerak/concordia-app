@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { EyeOff, Trash2 } from "lucide-react";
+import { Eye, EyeOff, Trash2 } from "lucide-react";
 import { AVAILABILITY_LABELS } from "@/modules/marketplace/constants";
 import { formatRupiah } from "@/modules/marketplace/format";
 import type { ListingSummary } from "@/modules/marketplace/types";
@@ -9,11 +9,12 @@ import styles from "./marketplace.module.css";
 type Props = {
   listing: ListingSummary;
   onHide?: () => void;
+  onRestore?: () => void;
   onDelete?: () => void;
   disabled?: boolean;
 };
 
-export function ListingCard({ listing, onHide, onDelete, disabled }: Props) {
+export function ListingCard({ listing, onHide, onRestore, onDelete, disabled }: Props) {
   const cardClass = listing.isOwn ? `${styles.card} ${styles.cardOwn}` : styles.card;
   const content = (
     <>
@@ -21,6 +22,7 @@ export function ListingCard({ listing, onHide, onDelete, disabled }: Props) {
         <ListingPhoto src={listing.photoUrl} alt={`Foto ${listing.title}`} className={styles.cardPhoto} />
         {listing.availability === "SOLD" && <span className={styles.badge}>{AVAILABILITY_LABELS.SOLD}</span>}
         {listing.isOwn && <span className={styles.ownBadge}>Tawaran Anda</span>}
+        {listing.hiddenByAdmin && <span className={styles.badge}>Disembunyikan</span>}
       </div>
       <div className={styles.cardBody}>
         <p className={styles.cardPrice}>{formatRupiah(listing.price)}</p>
@@ -30,7 +32,7 @@ export function ListingCard({ listing, onHide, onDelete, disabled }: Props) {
     </>
   );
 
-  if (!onHide && !onDelete) {
+  if (!onHide && !onRestore && !onDelete) {
     return (
       <Link href={`/marketplace/${listing.slug}`} className={cardClass}>
         {content}
@@ -46,17 +48,23 @@ export function ListingCard({ listing, onHide, onDelete, disabled }: Props) {
       <div className={styles.cardManage}>
         {onHide && (
           <button type="button" className={styles.cardManageBtn} onClick={onHide} disabled={disabled}>
-            <EyeOff size={14} aria-hidden="true" /> Sembunyikan
+            <EyeOff size={14} aria-hidden="true" /> <span>Sembunyikan</span>
+          </button>
+        )}
+        {onRestore && (
+          <button type="button" className={`${styles.cardManageBtn} ${styles.cardManageOk}`} onClick={onRestore} disabled={disabled}>
+            <Eye size={14} aria-hidden="true" /> <span>Tampilkan</span>
           </button>
         )}
         {onDelete && (
           <button
             type="button"
-            className={`${styles.cardManageBtn} ${styles.cardManageDanger}`}
+            className={`${styles.cardManageBtn} ${styles.cardManageDanger} ${styles.cardManageIcon}`}
             onClick={onDelete}
             disabled={disabled}
+            aria-label={`Hapus tawaran ${listing.title}`}
           >
-            <Trash2 size={14} aria-hidden="true" /> Hapus
+            <Trash2 size={14} aria-hidden="true" />
           </button>
         )}
       </div>

@@ -26,4 +26,6 @@ export type SellerListing = {
   postedAt: string;
   views: number;
   active: boolean;
+  /** Disembunyikan admin: penjual tidak dapat mengaktifkannya kembali. */
+  hiddenByAdmin?: boolean;
 };

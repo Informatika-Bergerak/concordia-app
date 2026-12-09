@@ -143,6 +143,12 @@ export function SellerListingView({ listing, comments, conversations, insight }:
           </Link>
         </div>
 
+        {listing.hiddenByAdmin && !listing.active && (
+          <p className={base.banner} role="status">
+            Tawaran ini disembunyikan oleh admin dan tidak tampil di Marketplace. Hubungi admin bila Anda merasa ini keliru.
+          </p>
+        )}
+
         <div className={styles.summary}>
           <ListingPhoto src={listing.photoUrl} alt={`Foto ${listing.title}`} className={styles.summaryThumb} />
           <div className={styles.summaryBody}>
@@ -151,7 +157,7 @@ export function SellerListingView({ listing, comments, conversations, insight }:
             <p className={styles.summaryMeta}>Ditawarkan Tanggal {formatDate(listing.postedAt)}</p>
             <p className={styles.summaryMeta}>{AVAILABILITY_LABELS[listing.availability]}</p>
             <div className={styles.statusRow}>
-              <button type="button" className={listing.active ? styles.dangerTag : styles.activateTag} onClick={toggleActive} disabled={pending} aria-pressed={!listing.active}>
+              <button type="button" className={listing.active ? styles.dangerTag : styles.activateTag} onClick={toggleActive} disabled={pending || (listing.hiddenByAdmin && !listing.active)} aria-pressed={!listing.active}>
                 {listing.active ? "Non - Aktifkan Produk" : "Aktifkan Produk"}
               </button>
               <button type="button" className={styles.availBtn} onClick={toggleSold} disabled={pending}>

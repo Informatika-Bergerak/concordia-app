@@ -38,6 +38,9 @@ enum AuditAction {
   ACCOUNT_DEACTIVATED
   SESSION_REVOKED
   TRUST_MODERATION
+  LISTING_HIDDEN
+  LISTING_RESTORED
+  LISTING_DELETED
 }
 
 enum ReportCategory {
@@ -702,6 +705,8 @@ model Listing {
   allowShipping Boolean             @default(false)
   // false = dinonaktifkan penjual: tidak tampil di daftar umum, tetap ada di Menu Jual.
   isActive      Boolean             @default(true)
+  // Terisi bila disembunyikan admin (moderasi). Penjual tidak dapat mengaktifkannya kembali; hanya admin.
+  hiddenByAdminAt DateTime?
   // Jumlah kunjungan halaman detail oleh pengguna selain penjual (seumur tawaran).
   viewCount     Int                 @default(0)
   createdAt     DateTime            @default(now())
@@ -719,6 +724,7 @@ model Listing {
   @@index([sellerId])
   @@index([isActive, createdAt])
   @@index([category])
+  @@index([hiddenByAdminAt])
 }
 
 model ListingPhoto {
