@@ -1,6 +1,7 @@
 import { AVAILABILITY_LABELS, categoryDisplayLabel, CONDITION_LABELS } from "./constants";
 import type { ChatMessage, CommentItem, CommentReply, ConversationSummary } from "./engagement-types";
 import type { SellerListing, SellerStats } from "./seller-types";
+import { isGifMediaUrl, isVideoMediaUrl } from "../chat/rules";
 import type {
   ListingAvailability,
   ListingCategory,
@@ -159,6 +160,7 @@ export type MessageRow = {
   sender: NamedUser;
   kind: "TEXT" | "OFFER";
   text: string | null;
+  imageUrl?: string | null;
   offerAmount: bigint | number | null;
   createdAt: Date;
 };
@@ -171,6 +173,7 @@ export function toChatMessage(row: MessageRow, viewerId: number): ChatMessage {
     ...(row.sender.fotoProfil ? { senderPhoto: row.sender.fotoProfil } : {}),
     kind: row.kind,
     text: row.text,
+    ...(row.imageUrl ? { imageUrl: row.imageUrl } : {}),
     offerAmount: row.offerAmount === null ? null : priceToNumber(row.offerAmount),
     createdAt: row.createdAt.toISOString(),
   };
@@ -193,7 +196,7 @@ export type ConversationRow = {
     photos: { url: string }[];
   };
   /** Pesan terakhir saja. */
-  messages: { kind: "TEXT" | "OFFER"; text: string | null; offerAmount: bigint | number | null }[];
+  messages: { kind: "TEXT" | "OFFER"; text: string | null; imageUrl?: string | null; offerAmount: bigint | number | null }[];
 };
 
 export function describeLastMessage(message: ConversationRow["messages"][number] | undefined): string {
@@ -201,7 +204,14 @@ export function describeLastMessage(message: ConversationRow["messages"][number]
   if (message.kind === "OFFER" && message.offerAmount !== null) {
     return `Tawaran Rp. ${priceToNumber(message.offerAmount).toLocaleString("id-ID")}`;
   }
-  return message.text ?? "";
+  const trimmed = message.text?.trim();
+  if (trimmed) return trimmed;
+  if (message.imageUrl) {
+    if (isVideoMediaUrl(message.imageUrl)) return "🎬 Video";
+    if (isGifMediaUrl(message.imageUrl)) return "🎞️ GIF";
+    return "📷 Foto";
+  }
+  return "";
 }
 
 export function toConversationSummary(row: ConversationRow, viewerId: number): ConversationSummary {

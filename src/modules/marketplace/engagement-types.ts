@@ -34,6 +34,7 @@ export type ChatMessage = {
   senderPhoto?: string | null;
   kind: "TEXT" | "OFFER";
   text: string | null;
+  imageUrl?: string | null;
   offerAmount: number | null;
   createdAt: string;
 };

@@ -252,7 +252,7 @@ const conversationSelect = {
   messages: {
     orderBy: { createdAt: "desc" as const },
     take: 1,
-    select: { kind: true, text: true, offerAmount: true, senderId: true },
+    select: { kind: true, text: true, imageUrl: true, offerAmount: true, senderId: true },
   },
 } satisfies Prisma.ListingConversationSelect;
 
@@ -424,7 +424,16 @@ export async function getConversation(id: number, viewer: Viewer): Promise<Conve
       messages: {
         orderBy: { createdAt: "asc" },
         take: 500,
-        select: { id: true, senderId: true, sender: userName, kind: true, text: true, offerAmount: true, createdAt: true },
+        select: {
+          id: true,
+          senderId: true,
+          sender: userName,
+          kind: true,
+          text: true,
+          imageUrl: true,
+          offerAmount: true,
+          createdAt: true,
+        },
       },
     },
   });

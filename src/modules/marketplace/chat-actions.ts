@@ -106,7 +106,7 @@ export async function sendMessageAction(input: unknown): Promise<ActionResult<{ 
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0].message, fieldErrors: collectFieldErrors(parsed.error.issues) };
   }
-  const { conversationId, text } = parsed.data;
+  const { conversationId, text, imageUrl } = parsed.data;
 
   const conversation = await prisma.listingConversation.findUnique({
     where: { id: conversationId },
@@ -121,7 +121,13 @@ export async function sendMessageAction(input: unknown): Promise<ActionResult<{ 
   try {
     const messageId = await prisma.$transaction(async (tx) => {
       const message = await tx.listingMessage.create({
-        data: { conversationId, senderId: user.id, kind: "TEXT", text },
+        data: {
+          conversationId,
+          senderId: user.id,
+          kind: "TEXT",
+          text: text || null,
+          imageUrl: imageUrl ?? null,
+        },
         select: { id: true },
       });
       await tx.listingConversation.update({

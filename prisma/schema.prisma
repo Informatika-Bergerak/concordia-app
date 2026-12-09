@@ -810,6 +810,7 @@ model ListingMessage {
   sender         User                @relation(fields: [senderId], references: [id], onDelete: Cascade)
   kind           ListingMessageKind  @default(TEXT)
   text           String?
+  imageUrl       String?
   // Rupiah utuh; hanya untuk kind OFFER. BigInt mengikuti Listing.price.
   offerAmount    BigInt?
   createdAt      DateTime            @default(now())

@@ -19,6 +19,7 @@ import {
   sendDirectMessageSchema,
   startDirectChatSchema,
 } from "@/modules/chat/schemas";
+import { sendMessageSchema as sendMarketplaceMessageSchema } from "@/modules/marketplace/schemas";
 
 describe("Direct chat rules, validation, and wiring", () => {
   it("orders participant pairs canonically and rejects self or invalid ids", () => {
@@ -91,10 +92,21 @@ describe("Direct chat rules, validation, and wiring", () => {
     expect(editDirectMessageSchema.safeParse({ conversationId: 10, messageId: 1, content: " " }).success).toBe(false);
 
     expect(deleteDirectMessageSchema.safeParse({ conversationId: 10, messageId: 1 }).success).toBe(true);
+
+    expect(sendMarketplaceMessageSchema.safeParse({ conversationId: 10, text: "Halo" }).success).toBe(true);
+    expect(
+      sendMarketplaceMessageSchema.safeParse({
+        conversationId: 10,
+        text: "",
+        imageUrl: "https://media0.giphy.com/media/3o7TKSjRrfIPjeiVyM/200w.gif",
+      }).success,
+    ).toBe(true);
+    expect(sendMarketplaceMessageSchema.safeParse({ conversationId: 10, text: "   " }).success).toBe(false);
   });
 
   it("registers directChat upload folder and removes dummy data from /chat page", () => {
     expect(UPLOAD_FOLDERS.directChat).toEqual(["image", "video"]);
+    expect(UPLOAD_FOLDERS.marketplaceChat).toEqual(["image", "video"]);
 
     const chatPageSource = readFileSync(resolve(process.cwd(), "src/app/(user)/chat/page.tsx"), "utf8");
     expect(chatPageSource).not.toContain("Informatika Bergerak");

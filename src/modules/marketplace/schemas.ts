@@ -127,7 +127,16 @@ const messageText = z
 /** Pesan pertama ke penjual; percakapan dibuat bersamaan dengan pesan ini. */
 export const startConversationSchema = z.object({ listingId: id(), text: messageText });
 
-export const sendMessageSchema = z.object({ conversationId: id(), text: messageText });
+export const sendMessageSchema = z
+  .object({
+    conversationId: id(),
+    text: z.string().max(MAX_MESSAGE_LENGTH, `Pesan maksimal ${MAX_MESSAGE_LENGTH} karakter.`).trim().optional().default(""),
+    imageUrl: z.string().url("URL media tidak valid").optional(),
+  })
+  .refine((d) => d.text.length > 0 || Boolean(d.imageUrl), {
+    path: ["text"],
+    message: "Tulis pesan terlebih dahulu.",
+  });
 
 export const makeOfferSchema = z.object({
   listingId: id(),
