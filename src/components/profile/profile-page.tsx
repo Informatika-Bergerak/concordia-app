@@ -4,8 +4,10 @@ import { ArrowLeft, CalendarDays, Lock, MessageSquare, UserRound, Users } from "
 import type { Role, UserType } from "@/generated/prisma/enums";
 import { getTrustProgress } from "@/modules/trust/progression";
 import type { FeedPost } from "@/modules/forum/types";
+import type { FriendRelation } from "@/modules/friends/types";
 import { PostCard } from "@/components/forum/post-card";
 import { getDisplayName } from "@/lib/users/display-name";
+import { ProfileActions } from "./profile-actions";
 import { ProfileMenu } from "./profile-menu";
 import type { EditProfileUser } from "./edit-profile-form";
 import styles from "./profile-page.module.css";
@@ -56,6 +58,7 @@ export type ProfilePageProps = {
   recommendations?: { id: number; name: string; jurusan: string | null; fotoProfil: string | null }[];
   isOwnProfile: boolean;
   editUser?: EditProfileUser;
+  friendStatus?: { relation: FriendRelation; requestId: number | null };
 };
 
 function getRoleLabel(role: Role, userType: UserType | null) {
@@ -114,6 +117,7 @@ export function ProfilePage({
   groups,
   isOwnProfile,
   editUser,
+  friendStatus,
 }: ProfilePageProps) {
   const trimmedNickname = user.nickname?.trim();
   const displayName = trimmedNickname || user.name;
@@ -178,6 +182,15 @@ export function ProfilePage({
                 </div>
                 <p className={styles.scoreLabel}>{trust.levelXp} XP · {trust.currentLevelXp} / {trust.nextLevelXp} XP · {trust.remainingXp} XP menuju level berikutnya</p>
               </section>
+            )}
+
+            {!isOwnProfile && friendStatus && (
+              <ProfileActions
+                userId={user.id}
+                userName={displayName}
+                initialRelation={friendStatus.relation}
+                initialRequestId={friendStatus.requestId}
+              />
             )}
           </div>
 

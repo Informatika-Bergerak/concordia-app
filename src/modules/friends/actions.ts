@@ -10,9 +10,11 @@ export type FriendActionResult = { ok: true } | { ok: false; error: string };
 const userIdSchema = z.object({ userId: z.coerce.number().int().positive() });
 const requestSchema = z.object({ requestId: z.coerce.number().int().positive() });
 
-function refreshFriends() {
+function refreshFriends(targetUserId?: number) {
   revalidatePath("/search");
   revalidatePath("/teman");
+  revalidatePath("/profil");
+  if (targetUserId) revalidatePath(`/profil/${targetUserId}`);
 }
 
 export async function sendFriendRequestAction(input: unknown): Promise<FriendActionResult> {
@@ -50,7 +52,7 @@ export async function sendFriendRequestAction(input: unknown): Promise<FriendAct
     return { ok: false, error: "Gagal mengirim permintaan, coba lagi" };
   }
 
-  refreshFriends();
+  refreshFriends(target.id);
   return { ok: true };
 }
 
@@ -61,7 +63,7 @@ export async function respondFriendRequestAction(input: unknown, accept: boolean
 
   const request = await prisma.friendRequest.findFirst({
     where: { id: parsed.data.requestId, recipientId: user.id, status: "PENDING" },
-    select: { id: true },
+    select: { id: true, requesterId: true },
   });
   if (!request) return { ok: false, error: "Permintaan tidak ditemukan" };
 
@@ -69,7 +71,7 @@ export async function respondFriendRequestAction(input: unknown, accept: boolean
     where: { id: request.id },
     data: { status: accept ? "ACCEPTED" : "REJECTED" },
   });
-  refreshFriends();
+  refreshFriends(request.requesterId);
   return { ok: true };
 }
 
@@ -79,4 +81,26 @@ export async function acceptFriendRequestAction(input: unknown) {
 
 export async function rejectFriendRequestAction(input: unknown) {
   return respondFriendRequestAction(input, false);
+}
+
+export async function removeFriendAction(input: unknown): Promise<FriendActionResult> {
+  const { user } = await requireRole(["USER", "MODERATOR", "ADMIN"]);
+  const parsed = userIdSchema.safeParse(input);
+  if (!parsed.success || parsed.data.userId === user.id) return { ok: false, error: "Pengguna tidak valid" };
+
+  const targetId = parsed.data.userId;
+  const deleted = await prisma.friendRequest.deleteMany({
+    where: {
+      status: "ACCEPTED",
+      OR: [
+        { requesterId: user.id, recipientId: targetId },
+        { requesterId: targetId, recipientId: user.id },
+      ],
+    },
+  });
+
+  if (deleted.count === 0) return { ok: false, error: "Pertemanan tidak ditemukan" };
+
+  refreshFriends(targetId);
+  return { ok: true };
 }

@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { ProfilePage } from "@/components/profile/profile-page";
 import { requireRole } from "@/lib/auth/guards";
 import { getLikedPostsByUser, getPostsByAuthor, getRepliesByAuthor } from "@/modules/forum/queries";
+import { getFriendRelationWith } from "@/modules/friends/queries";
 import { getPublicGroupsByUser } from "@/modules/group/queries";
 import { getProfileById, getProfileRecommendations } from "@/modules/profile/queries";
 
@@ -30,12 +31,13 @@ export default async function PublicProfilePage({
   const isOwnProfile = profile.id === viewer.id;
   const isPrivateRestricted = profile.isProfilePrivate && !isOwnProfile;
 
-  const [threads, liked, replies, groups, recommendations] = await Promise.all([
+  const [threads, liked, replies, groups, recommendations, friendStatus] = await Promise.all([
     !isPrivateRestricted && tab === "threads" ? getPostsByAuthor(profile.id) : Promise.resolve([]),
     !isPrivateRestricted && tab === "liked" ? getLikedPostsByUser(profile.id) : Promise.resolve([]),
     !isPrivateRestricted && tab === "replies" ? getRepliesByAuthor(profile.id) : Promise.resolve([]),
     !isPrivateRestricted && tab === "groups" ? getPublicGroupsByUser(profile.id, viewer.id) : Promise.resolve([]),
     getProfileRecommendations(profile.id),
+    !isOwnProfile ? getFriendRelationWith(profile.id) : Promise.resolve(undefined),
   ]);
 
   return (
@@ -49,6 +51,7 @@ export default async function PublicProfilePage({
       replies={replies}
       groups={groups}
       isOwnProfile={isOwnProfile}
+      friendStatus={friendStatus}
       editUser={
         isOwnProfile
           ? {
