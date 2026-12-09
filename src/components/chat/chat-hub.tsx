@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { MessageCircleMore, Plus, Search, Users, X } from "lucide-react";
+import { ChevronDown, ChevronUp, MessageCircleMore, Plus, Search, Users, X } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { useRealtimeRefresh } from "@/lib/realtime/use-realtime";
 import { searchChatUsersAction } from "@/modules/chat/actions";
@@ -43,6 +43,8 @@ function formatGroupPreview(lastMessage: ChatGroupSummary["lastMessage"]): strin
 
 export function ChatHub({ groups, conversations, initialCandidates }: ChatHubProps) {
   const [query, setQuery] = useState("");
+  const [groupsHidden, setGroupsHidden] = useState(false);
+  const [personalHidden, setPersonalHidden] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [userQuery, setUserQuery] = useState("");
   const [candidates, setCandidates] = useState<ChatUserCandidate[]>(initialCandidates);
@@ -116,6 +118,8 @@ export function ChatHub({ groups, conversations, initialCandidates }: ChatHubPro
 
   const topGroups = groups.slice(0, 3);
   const totalUnread = conversations.reduce((sum, c) => sum + c.unread, 0);
+  const showGroupsList = Boolean(normalizedQuery) || !groupsHidden;
+  const showPersonalList = Boolean(normalizedQuery) || !personalHidden;
 
   return (
     <section className={styles.chat} aria-label="Daftar chat">
@@ -149,84 +153,112 @@ export function ChatHub({ groups, conversations, initialCandidates }: ChatHubPro
         <Link href="/grup" className={styles.sectionTitle}>
           Grup <span>›</span>
         </Link>
+        <div className={styles.sectionHeaderRight}>
+          <button
+            type="button"
+            className={styles.sectionToggleBtn}
+            aria-expanded={showGroupsList}
+            aria-label={showGroupsList ? "Sembunyikan daftar grup" : "Tampilkan daftar grup"}
+            onClick={() => setGroupsHidden((prev) => !prev)}
+          >
+            {showGroupsList ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+          </button>
+        </div>
       </div>
-      <div className={styles.list}>
-        {filteredGroups.length > 0 ? (
-          filteredGroups.map((group) => (
-            <Link key={group.id} href={`/grup/${group.id}`} className={styles.chatRow}>
-              <span className={styles.groupAvatar} aria-hidden="true">
-                {group.photo ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={group.photo} alt="" />
-                ) : (
-                  getInitials(group.name)
-                )}
-              </span>
-              <span className={styles.chatCopy}>
-                <strong>{group.name}</strong>
-                <span>{formatGroupPreview(group.lastMessage)}</span>
-              </span>
-              <span className={styles.meta}>
-                <time>{formatChatTimestamp(new Date(group.lastMessage?.createdAt ?? group.createdAt))}</time>
-              </span>
-            </Link>
-          ))
-        ) : (
-          <div className={styles.emptyState}>
-            <span>
-              {normalizedQuery ? "Tidak ada grup yang cocok." : "Kamu belum bergabung di grup mana pun."}
-            </span>
-            {!normalizedQuery && (
-              <Link href="/grup" className={styles.emptyAction}>
-                <Users size={14} aria-hidden="true" />
-                Jelajahi Grup
+
+      {showGroupsList && (
+        <div className={styles.list}>
+          {filteredGroups.length > 0 ? (
+            filteredGroups.map((group) => (
+              <Link key={group.id} href={`/grup/${group.id}`} className={styles.chatRow}>
+                <span className={styles.groupAvatar} aria-hidden="true">
+                  {group.photo ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={group.photo} alt="" />
+                  ) : (
+                    getInitials(group.name)
+                  )}
+                </span>
+                <span className={styles.chatCopy}>
+                  <strong>{group.name}</strong>
+                  <span>{formatGroupPreview(group.lastMessage)}</span>
+                </span>
+                <span className={styles.meta}>
+                  <time>{formatChatTimestamp(new Date(group.lastMessage?.createdAt ?? group.createdAt))}</time>
+                </span>
               </Link>
-            )}
-          </div>
-        )}
-      </div>
+            ))
+          ) : (
+            <div className={styles.emptyState}>
+              <span>
+                {normalizedQuery ? "Tidak ada grup yang cocok." : "Kamu belum bergabung di grup mana pun."}
+              </span>
+              {!normalizedQuery && (
+                <Link href="/grup" className={styles.emptyAction}>
+                  <Users size={14} aria-hidden="true" />
+                  Jelajahi Grup
+                </Link>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       <div className={styles.sectionHeader}>
         <h2 className={styles.sectionTitle}>
           Personal <span>›</span>
         </h2>
-        {totalUnread > 0 && <span className={styles.sectionBadge}>{totalUnread}</span>}
+        <div className={styles.sectionHeaderRight}>
+          {totalUnread > 0 && <span className={styles.sectionBadge}>{totalUnread}</span>}
+          <button
+            type="button"
+            className={styles.sectionToggleBtn}
+            aria-expanded={showPersonalList}
+            aria-label={showPersonalList ? "Sembunyikan daftar personal" : "Tampilkan daftar personal"}
+            onClick={() => setPersonalHidden((prev) => !prev)}
+          >
+            {showPersonalList ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+          </button>
+        </div>
       </div>
-      <div className={styles.list}>
-        {filteredConversations.length > 0 ? (
-          filteredConversations.map((conv) => (
-            <Link key={conv.id} href={`/chat/${conv.id}`} className={styles.chatRow}>
-              <Avatar name={conv.partner.name} src={conv.partner.fotoProfil} size={40} />
-              <span className={styles.chatCopy}>
-                <strong>{conv.partner.name}</strong>
-                <span>
-                  {conv.lastMessage
-                    ? conv.lastMessageIsMine
-                      ? `Anda: ${conv.lastMessage}`
-                      : conv.lastMessage
-                    : "Mulai percakapan"}
+
+      {showPersonalList && (
+        <div className={styles.list}>
+          {filteredConversations.length > 0 ? (
+            filteredConversations.map((conv) => (
+              <Link key={conv.id} href={`/chat/${conv.id}`} className={styles.chatRow}>
+                <Avatar name={conv.partner.name} src={conv.partner.fotoProfil} size={40} />
+                <span className={styles.chatCopy}>
+                  <strong>{conv.partner.name}</strong>
+                  <span>
+                    {conv.lastMessage
+                      ? conv.lastMessageIsMine
+                        ? `Anda: ${conv.lastMessage}`
+                        : conv.lastMessage
+                      : "Mulai percakapan"}
+                  </span>
                 </span>
+                <span className={styles.meta}>
+                  <time>{formatChatTimestamp(new Date(conv.lastMessageAt))}</time>
+                  {conv.unread > 0 && <span className={styles.unreadBadge}>{conv.unread}</span>}
+                </span>
+              </Link>
+            ))
+          ) : (
+            <div className={styles.emptyState}>
+              <span>
+                {normalizedQuery ? "Tidak ada obrolan pribadi yang cocok." : "Belum ada obrolan pribadi."}
               </span>
-              <span className={styles.meta}>
-                <time>{formatChatTimestamp(new Date(conv.lastMessageAt))}</time>
-                {conv.unread > 0 && <span className={styles.unreadBadge}>{conv.unread}</span>}
-              </span>
-            </Link>
-          ))
-        ) : (
-          <div className={styles.emptyState}>
-            <span>
-              {normalizedQuery ? "Tidak ada obrolan pribadi yang cocok." : "Belum ada obrolan pribadi."}
-            </span>
-            {!normalizedQuery && (
-              <button type="button" className={styles.emptyAction} onClick={() => setModalOpen(true)}>
-                <Plus size={14} aria-hidden="true" />
-                Mulai Chat Baru
-              </button>
-            )}
-          </div>
-        )}
-      </div>
+              {!normalizedQuery && (
+                <button type="button" className={styles.emptyAction} onClick={() => setModalOpen(true)}>
+                  <Plus size={14} aria-hidden="true" />
+                  Mulai Chat Baru
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       <button
         type="button"
