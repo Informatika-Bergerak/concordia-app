@@ -70,6 +70,10 @@ export const updateReportStatusSchema = z
     message: "Alasan penolakan wajib diisi (minimal 5 karakter)",
   });
 
+export const markReportStatusNotificationReadSchema = z.object({
+  notificationId: z.number().int().positive(),
+});
+
 export const supportReportSchema = z.object({
   reportId: z.number().int().positive(),
 });

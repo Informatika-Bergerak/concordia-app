@@ -40,6 +40,7 @@ describe.skipIf(!URL)("Realtime (database sungguhan)", () => {
   let engagement: typeof import("../src/modules/marketplace/engagement-actions");
   let chat: typeof import("../src/modules/marketplace/chat-actions");
   let reports: typeof import("../src/modules/report/actions");
+  let reportQueries: typeof import("../src/modules/report/queries");
 
   const users = {} as Record<"seller" | "buyer" | "stranger" | "admin", { id: number; role: Role }>;
   const as = (who: keyof typeof users) => { h.current = { ...users[who] }; };
@@ -96,6 +97,7 @@ describe.skipIf(!URL)("Realtime (database sungguhan)", () => {
     engagement = await import("../src/modules/marketplace/engagement-actions");
     chat = await import("../src/modules/marketplace/chat-actions");
     reports = await import("../src/modules/report/actions");
+    reportQueries = await import("../src/modules/report/queries");
 
     await cleanup();
     const make = async (key: keyof typeof users, role: Role) => {
@@ -214,6 +216,31 @@ describe.skipIf(!URL)("Realtime (database sungguhan)", () => {
       expect(seen[`user:${users.buyer.id}`].map((e) => e.type)).toEqual(["report.status"]);
       expect(seen["reports"]).toHaveLength(1);
       expect(Object.keys(seen["reports"][0].data ?? {})).toEqual(["slug"]);
+
+      const notification = await prisma.reportStatusNotification.findFirst({
+        where: { statusHistory: { reportId: rep.id }, recipientId: users.buyer.id },
+        include: { statusHistory: true },
+      });
+      expect(notification).toMatchObject({
+        isRead: false,
+        statusHistory: { fromStatus: "UNVERIFIED", toStatus: "VERIFIED" },
+      });
+      expect(await reportQueries.getUnreadReportStatusNotificationCount(users.buyer.id)).toBe(1);
+      expect(await reportQueries.getReportStatusNotifications(users.buyer.id)).toMatchObject([
+        { reportSlug: rep.slug, fromStatus: "UNVERIFIED", toStatus: "VERIFIED", isRead: false },
+      ]);
+      expect(await reportQueries.getReportStatusNotifications(users.seller.id)).toEqual([]);
+
+      as("seller");
+      const denied = await reports.markReportStatusNotificationReadAction({ notificationId: notification.id });
+      expect(denied).toEqual({ ok: false, error: "Notifikasi tidak ditemukan" });
+      expect((await prisma.reportStatusNotification.findUnique({ where: { id: notification.id } })).isRead).toBe(false);
+
+      as("buyer");
+      const marked = await reports.markReportStatusNotificationReadAction({ notificationId: notification.id });
+      expect(marked.ok, JSON.stringify(marked)).toBe(true);
+      expect((await prisma.reportStatusNotification.findUnique({ where: { id: notification.id } })).isRead).toBe(true);
+      expect(await reportQueries.getUnreadReportStatusNotificationCount(users.buyer.id)).toBe(0);
     });
 
     it("dukungan dari pengguna lain: halaman laporan, admin, dan pelapor diberi tahu", async () => {

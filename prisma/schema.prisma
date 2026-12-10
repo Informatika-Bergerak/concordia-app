@@ -105,6 +105,7 @@ model User {
   activeDevice    String?
 
   reports                  Report[]
+  reportStatusNotifications ReportStatusNotification[]
   reportSupports           ReportSupport[]
   listings                 Listing[]
   listingSaves             ListingSave[]
@@ -491,8 +492,21 @@ model ReportStatusHistory {
   changedById Int?
   changedBy   User?         @relation("ReportStatusChangedBy", fields: [changedById], references: [id], onDelete: SetNull)
   createdAt   DateTime      @default(now())
+  notification ReportStatusNotification?
 
   @@index([reportId])
+}
+
+model ReportStatusNotification {
+  id              Int                 @id @default(autoincrement())
+  recipientId     Int
+  recipient       User                @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  statusHistoryId Int                 @unique
+  statusHistory   ReportStatusHistory @relation(fields: [statusHistoryId], references: [id], onDelete: Cascade)
+  isRead          Boolean             @default(false)
+  createdAt       DateTime            @default(now())
+
+  @@index([recipientId, isRead, createdAt])
 }
 
 // Dukungan ("Bantu Laporan"): satu pengguna hanya boleh mendukung satu laporan satu kali.

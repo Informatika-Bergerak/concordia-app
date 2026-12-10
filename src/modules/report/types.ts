@@ -26,6 +26,17 @@ export type ReportHistoryEntry = {
   createdAt: string;
 };
 
+export type ReportStatusNotificationItem = {
+  id: number;
+  reportSlug: string;
+  reportTitle: string;
+  fromStatus: ReportStatus | null;
+  toStatus: ReportStatus;
+  isRead: boolean;
+  /** ISO datetime */
+  createdAt: string;
+};
+
 export type ReportItem = {
   id: string;
   /** Alamat halaman laporan. Opsional karena beberapa pemanggil membuat ReportItem sendiri. */

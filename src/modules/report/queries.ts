@@ -7,7 +7,13 @@ import {
   toReportDetail,
   toReportItem,
 } from "./rules";
-import type { AdminReportItem, ReportDetail, ReportItem, ReportStatus } from "./types";
+import type {
+  AdminReportItem,
+  ReportDetail,
+  ReportItem,
+  ReportStatus,
+  ReportStatusNotificationItem,
+} from "./types";
 
 const listSelect = {
   id: true,
@@ -76,6 +82,44 @@ export async function getReportBySlug(slug: string): Promise<ReportDetail | null
   if (!row || !canViewReport(user, row)) return null;
 
   return toReportDetail(row, user);
+}
+
+export async function getReportStatusNotifications(
+  userId: number,
+): Promise<ReportStatusNotificationItem[]> {
+  const rows = await prisma.reportStatusNotification.findMany({
+    where: { recipientId: userId },
+    orderBy: { createdAt: "desc" },
+    take: 100,
+    select: {
+      id: true,
+      isRead: true,
+      createdAt: true,
+      statusHistory: {
+        select: {
+          fromStatus: true,
+          toStatus: true,
+          report: { select: { slug: true, title: true } },
+        },
+      },
+    },
+  });
+
+  return rows.map((row) => ({
+    id: row.id,
+    reportSlug: row.statusHistory.report.slug,
+    reportTitle: row.statusHistory.report.title,
+    fromStatus: row.statusHistory.fromStatus,
+    toStatus: row.statusHistory.toStatus,
+    isRead: row.isRead,
+    createdAt: row.createdAt.toISOString(),
+  }));
+}
+
+export async function getUnreadReportStatusNotificationCount(userId: number): Promise<number> {
+  return prisma.reportStatusNotification.count({
+    where: { recipientId: userId, isRead: false },
+  });
 }
 
 // Mencari slug dari nomor laporan, untuk mengalihkan alamat lama (/laporan/4) ke alamat baru.

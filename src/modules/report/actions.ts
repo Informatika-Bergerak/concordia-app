@@ -17,6 +17,7 @@ import { generateReportSlug } from "./slug";
 import {
   createReportInputSchema,
   forumPostReportSchema,
+  markReportStatusNotificationReadSchema,
   supportReportSchema,
   updateReportInputSchema,
   updateReportStatusSchema,
@@ -225,13 +226,20 @@ export async function updateReportStatusAction(input: unknown): Promise<ActionRe
       });
       if (count === 0) throw new Error("STATUS_CHANGED");
 
-      await tx.reportStatusHistory.create({
+      const history = await tx.reportStatusHistory.create({
         data: {
           reportId,
           fromStatus: report.status,
           toStatus: status,
           note: note ?? null,
           changedById: user.id,
+        },
+      });
+
+      await tx.reportStatusNotification.create({
+        data: {
+          recipientId: report.authorId,
+          statusHistoryId: history.id,
         },
       });
     });
@@ -246,8 +254,43 @@ export async function updateReportStatusAction(input: unknown): Promise<ActionRe
   revalidatePath("/laporan");
   revalidatePath(`/laporan/${report.slug}`);
   revalidatePath("/admin/laporan");
+  revalidatePath("/notifikasi");
   emitReportEvent(report, "status");
   return { ok: true };
+}
+
+export async function markReportStatusNotificationReadAction(input: unknown): Promise<ActionResult> {
+  const { user } = await requireRole(["USER", "MODERATOR", "ADMIN"]);
+  const parsed = markReportStatusNotificationReadSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Notifikasi tidak valid" };
+
+  try {
+    const notification = await prisma.reportStatusNotification.findFirst({
+      where: { id: parsed.data.notificationId, recipientId: user.id },
+      select: { id: true, isRead: true },
+    });
+    if (!notification) return { ok: false, error: "Notifikasi tidak ditemukan" };
+    if (!notification.isRead) {
+      const { count } = await prisma.reportStatusNotification.updateMany({
+        where: { id: notification.id, recipientId: user.id, isRead: false },
+        data: { isRead: true },
+      });
+      if (count === 0) {
+        const latest = await prisma.reportStatusNotification.findFirst({
+          where: { id: notification.id, recipientId: user.id },
+          select: { isRead: true },
+        });
+        if (!latest) return { ok: false, error: "Notifikasi tidak ditemukan" };
+        if (!latest.isRead) return { ok: false, error: "Gagal memperbarui notifikasi, coba lagi" };
+      }
+    }
+
+    revalidatePath("/notifikasi");
+    return { ok: true };
+  } catch (error) {
+    console.error("[report] Gagal menandai notifikasi:", (error as Error).message);
+    return { ok: false, error: "Gagal memperbarui notifikasi, coba lagi" };
+  }
 }
 
 // Mendukung ("Bantu Laporan") atau mencabut dukungan. Satu pengguna satu dukungan per laporan.
