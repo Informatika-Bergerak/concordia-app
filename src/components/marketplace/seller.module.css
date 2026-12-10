@@ -49,9 +49,10 @@
   display: grid;
   gap: 4px;
   padding: 10px 12px;
-  border: 1px solid #555;
-  border-radius: 8px;
+  border: 1px solid var(--mp-line);
+  border-radius: 12px;
   background: var(--mp-surface);
+  box-shadow: var(--mp-shadow);
 }
 
 .statTop {
@@ -89,9 +90,10 @@
   align-items: center;
   gap: 10px;
   padding: 10px 14px;
-  border: 1px solid #555;
-  border-radius: 8px;
+  border: 1px solid var(--mp-line);
+  border-radius: 12px;
   background: var(--mp-surface);
+  box-shadow: var(--mp-shadow);
 }
 
 .statCardWide .statBody {
@@ -226,14 +228,14 @@
 /* ---------- Detail tawaran (sisi penjual) ---------- */
 
 .sellerPage {
-  max-width: 840px;
+  max-width: 960px;
   margin: 0 auto;
 }
 
 .sellerCard {
   padding: 12px 14px 16px;
   background: var(--mp-surface);
-  border-radius: 14px;
+  border-radius: var(--radius-card);
   box-shadow: var(--mp-shadow);
 }
 
@@ -624,11 +626,11 @@
 .chatShell {
   display: flex;
   flex-direction: column;
-  max-width: 760px;
+  max-width: 920px;
   min-height: calc(100dvh - 190px);
   margin: 0 auto;
   background: var(--mp-surface);
-  border-radius: 14px;
+  border-radius: var(--radius-card);
   box-shadow: var(--mp-shadow);
   overflow: hidden;
 }

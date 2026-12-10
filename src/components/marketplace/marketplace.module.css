@@ -1,18 +1,18 @@
 /* Marketplace — mengikuti desain Figma Concordia (merah #B80E0E), mobile-first lalu desktop. */
 
 .page {
-  --mp-red: #b80e0e;
+  --mp-red: var(--brand-primary);
   --mp-red-dark: #8f0a0a;
-  --mp-salmon: #d05a5a;
+  --mp-salmon: var(--brand-secondary);
   --mp-teal: #4fb3a5;
-  --mp-soft: #e6a3a3;
-  --mp-ink: #1d1a22;
-  --mp-muted: #6c6872;
-  --mp-bg: #e4e2e6;
-  --mp-surface: #ffffff;
-  --mp-field: #d9d7dc;
-  --mp-line: #cfccd3;
-  --mp-shadow: 0 1px 3px rgba(0, 0, 0, 0.18), 0 4px 12px rgba(0, 0, 0, 0.08);
+  --mp-soft: var(--brand-tint);
+  --mp-ink: var(--ink);
+  --mp-muted: var(--ink-muted);
+  --mp-bg: var(--surface-muted);
+  --mp-surface: var(--surface);
+  --mp-field: var(--field);
+  --mp-line: var(--line);
+  --mp-shadow: var(--shadow-card);
 
   box-sizing: border-box;
   width: 100%;
@@ -142,7 +142,7 @@
   height: 100%;
   overflow: hidden;
   background: var(--mp-surface);
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   box-shadow: var(--mp-shadow);
   color: inherit;
   text-decoration: none;
@@ -254,7 +254,7 @@
 }
 
 .cardOwn {
-  box-shadow: 0 0 0 2px var(--mp-red), var(--mp-shadow);
+  box-shadow: var(--mp-shadow);
 }
 
 .ownBadge {
@@ -937,8 +937,9 @@
 }
 
 .menuTabActive {
-  border-color: transparent;
+  border-color: var(--mp-red);
   background: var(--mp-soft);
+  color: var(--mp-red-dark);
 }
 
 .buyContent {
@@ -1058,7 +1059,6 @@
 
 @media (min-width: 960px) {
   .page {
-    max-width: 680px;
     padding: 20px 20px 40px;
   }
 
