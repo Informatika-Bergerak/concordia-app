@@ -30,6 +30,8 @@ export type ReportStatusNotificationItem = {
   id: number;
   reportSlug: string;
   reportTitle: string;
+  reportCategory: ReportCategory;
+  canOpenReport: boolean;
   fromStatus: ReportStatus | null;
   toStatus: ReportStatus;
   isRead: boolean;

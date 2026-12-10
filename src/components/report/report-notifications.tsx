@@ -9,7 +9,13 @@ import { formatReportDateTime } from "@/modules/report/format";
 import type { ReportStatusNotificationItem } from "@/modules/report/types";
 import styles from "./report-notifications.module.css";
 
-export function ReportNotifications({ items }: { items: ReportStatusNotificationItem[] }) {
+export function ReportNotifications({
+  items,
+  viewerRole,
+}: {
+  items: ReportStatusNotificationItem[];
+  viewerRole: "USER" | "MODERATOR" | "ADMIN";
+}) {
   const router = useRouter();
   const [notifications, setNotifications] = useState(items);
   const [error, setError] = useState<string | null>(null);
@@ -39,44 +45,68 @@ export function ReportNotifications({ items }: { items: ReportStatusNotification
   }
 
   if (notifications.length === 0) {
-    return <p className={styles.empty}>Belum ada notifikasi perubahan status laporan.</p>;
+    return <p className={styles.empty}>Belum ada notifikasi.</p>;
   }
 
   return (
     <div className={styles.list}>
       {error && <p className={styles.error} role="alert">{error}</p>}
-      {notifications.map((item) => (
-        <article
-          key={item.id}
-          className={`${styles.item} ${item.isRead ? "" : styles.itemUnread}`}
-        >
-          <div className={styles.itemHead}>
-            <h2 className={styles.title}>{item.reportTitle}</h2>
-            {!item.isRead && <span className={styles.unreadTag}>Baru</span>}
-          </div>
-          <p className={styles.message}>
-            Status laporan berubah dari{" "}
-            <strong>{item.fromStatus ? STATUS_LABELS[item.fromStatus] : "status sebelumnya"}</strong>
-            {" "}menjadi <strong>{STATUS_LABELS[item.toStatus]}</strong>.
-          </p>
-          <p className={styles.date}>{formatReportDateTime(item.createdAt)}</p>
-          <div className={styles.actions}>
-            <Link href={`/laporan/${item.reportSlug}`} className={styles.link}>
-              Lihat laporan
-            </Link>
-            {!item.isRead && (
-              <button
-                type="button"
-                className={styles.readButton}
-                onClick={() => markRead(item.id)}
-                disabled={pending}
-              >
-                Tandai dibaca
-              </button>
-            )}
-          </div>
-        </article>
-      ))}
+      {notifications.map((item) => {
+        const href =
+          item.fromStatus !== null
+            ? `/laporan/${item.reportSlug}`
+            : viewerRole === "ADMIN"
+              ? "/admin/laporan?status=UNVERIFIED"
+              : item.reportCategory === "KONTEN_FORUM"
+                ? "/moderator"
+                : item.canOpenReport
+                  ? `/laporan/${item.reportSlug}`
+                  : null;
+
+        return (
+          <article
+            key={item.id}
+            className={`${styles.item} ${item.isRead ? "" : styles.itemUnread}`}
+          >
+            <div className={styles.itemHead}>
+              <h2 className={styles.title}>{item.reportTitle}</h2>
+              {!item.isRead && <span className={styles.unreadTag}>Baru</span>}
+            </div>
+            <p className={styles.message}>
+              {item.fromStatus === null
+                ? "Laporan baru telah diterima dan menunggu verifikasi."
+                : <>Status laporan berubah dari <strong>{STATUS_LABELS[item.fromStatus]}</strong> menjadi <strong>{STATUS_LABELS[item.toStatus]}</strong>.</>}
+            </p>
+            <p className={styles.date}>{formatReportDateTime(item.createdAt)}</p>
+            <div className={styles.actions}>
+              {href && (
+                <Link href={href} className={styles.link}>
+                  {item.fromStatus === null
+                    ? viewerRole === "ADMIN"
+                      ? "Buka antrean verifikasi"
+                      : item.reportCategory === "KONTEN_FORUM"
+                        ? "Buka moderasi"
+                        : "Lihat laporan"
+                    : "Lihat laporan"}
+                </Link>
+              )}
+              {!href && item.fromStatus === null && viewerRole === "MODERATOR" && (
+                <span className={styles.date}>Detail laporan ini hanya dapat dibuka oleh admin.</span>
+              )}
+              {!item.isRead && (
+                <button
+                  type="button"
+                  className={styles.readButton}
+                  onClick={() => markRead(item.id)}
+                  disabled={pending}
+                >
+                  Tandai dibaca
+                </button>
+              )}
+            </div>
+          </article>
+        );
+      })}
     </div>
   );
 }

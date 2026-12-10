@@ -7,6 +7,7 @@ describe("parseTopic", () => {
     expect(parseTopic("marketplace")).toEqual({ kind: "marketplace" });
     expect(parseTopic("reports")).toEqual({ kind: "reports" });
     expect(parseTopic("reports:admin")).toEqual({ kind: "reportsAdmin" });
+    expect(parseTopic("reports:moderators")).toEqual({ kind: "reportsModerators" });
     expect(parseTopic("listing:iphone-12-k3x9ab")).toEqual({ kind: "listing", slug: "iphone-12-k3x9ab" });
     expect(parseTopic("report:jalan-rusak-a1b2c3")).toEqual({ kind: "report", slug: "jalan-rusak-a1b2c3" });
   });
@@ -53,6 +54,12 @@ describe("authorizeTopics", () => {
     expect(await authorizeTopics(buyer, ["reports:admin"], lookups())).not.toContain("reports:admin");
     expect(await authorizeTopics({ id: 2, role: "MODERATOR" }, ["reports:admin"], lookups())).not.toContain("reports:admin");
     expect(await authorizeTopics(admin, ["reports:admin"], lookups())).toContain("reports:admin");
+  });
+
+  it("topik laporan moderator hanya untuk moderator", async () => {
+    expect(await authorizeTopics({ id: 1, role: "ADMIN" }, ["reports:moderators"], lookups())).not.toContain("reports:moderators");
+    expect(await authorizeTopics(buyer, ["reports:moderators"], lookups())).not.toContain("reports:moderators");
+    expect(await authorizeTopics({ id: 2, role: "MODERATOR" }, ["reports:moderators"], lookups())).toContain("reports:moderators");
   });
 
   it("Marketplace dan daftar laporan terbuka untuk semua peran", async () => {

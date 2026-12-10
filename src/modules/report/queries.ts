@@ -86,6 +86,7 @@ export async function getReportBySlug(slug: string): Promise<ReportDetail | null
 
 export async function getReportStatusNotifications(
   userId: number,
+  viewerRole: "USER" | "MODERATOR" | "ADMIN",
 ): Promise<ReportStatusNotificationItem[]> {
   const rows = await prisma.reportStatusNotification.findMany({
     where: { recipientId: userId },
@@ -99,21 +100,32 @@ export async function getReportStatusNotifications(
         select: {
           fromStatus: true,
           toStatus: true,
-          report: { select: { slug: true, title: true } },
+          report: { select: { slug: true, title: true, category: true, visibility: true, authorId: true } },
         },
       },
     },
   });
 
-  return rows.map((row) => ({
-    id: row.id,
-    reportSlug: row.statusHistory.report.slug,
-    reportTitle: row.statusHistory.report.title,
-    fromStatus: row.statusHistory.fromStatus,
-    toStatus: row.statusHistory.toStatus,
-    isRead: row.isRead,
-    createdAt: row.createdAt.toISOString(),
-  }));
+  return rows.map((row) => {
+    const report = row.statusHistory.report;
+    const canOpenReport =
+      viewerRole === "ADMIN" ||
+      report.authorId === userId ||
+      report.visibility !== "PRIVATE" ||
+      (viewerRole === "MODERATOR" && report.category === "KONTEN_FORUM");
+
+    return {
+      id: row.id,
+      reportSlug: report.slug,
+      reportTitle: canOpenReport ? report.title : "Laporan baru",
+      reportCategory: report.category,
+      canOpenReport,
+      fromStatus: row.statusHistory.fromStatus,
+      toStatus: row.statusHistory.toStatus,
+      isRead: row.isRead,
+      createdAt: row.createdAt.toISOString(),
+    };
+  });
 }
 
 export async function getUnreadReportStatusNotificationCount(userId: number): Promise<number> {

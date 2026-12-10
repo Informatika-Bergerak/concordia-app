@@ -1,8 +1,6 @@
 import Link from "next/link";
 import { CalendarDays, EyeOff, Globe, Lock, MapPin, ThumbsUp, UserRound } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
-import { RealtimeRefresh } from "@/components/realtime-refresh";
-import { topics } from "@/lib/realtime/topics";
 import { PhotoViewer } from "@/components/report/photo-viewer";
 import { ReviewForm } from "@/components/report/review-form";
 import { StatusBadge } from "@/components/report/status-badge";
@@ -121,8 +119,6 @@ export default async function AdminReportsPage({
 
   return (
     <AppShell user={admin}>
-      {/* Laporan baru, perubahan status, dan dukungan muncul di antrean tanpa memuat ulang halaman. */}
-      <RealtimeRefresh topics={[topics.reportsAdmin]} types={["report."]} />
       <div className={styles.adminPage}>
         <div>
           <h1 className="page-title">Verifikasi Laporan</h1>

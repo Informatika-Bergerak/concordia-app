@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db";
 import { deleteAsset } from "@/lib/cloudinary/upload";
+import type { Prisma } from "@/generated/prisma/client";
 import { STATUS_LABELS } from "./constants";
 import { emitForumReportEvent, emitReportEvent } from "./realtime";
 import {
@@ -36,6 +37,22 @@ function collectFieldErrors(issues: { path: PropertyKey[]; message: string }[]) 
   return fieldErrors;
 }
 
+async function notifyReportReviewers(
+  tx: Prisma.TransactionClient,
+  statusHistoryId: number,
+  notifyModerators: boolean,
+) {
+  const reviewers = await tx.user.findMany({
+    where: { role: { in: notifyModerators ? ["ADMIN", "MODERATOR"] : ["ADMIN"] }, isActive: true },
+    select: { id: true },
+  });
+  if (reviewers.length === 0) return;
+
+  await tx.reportStatusNotification.createMany({
+    data: reviewers.map(({ id }) => ({ recipientId: id, statusHistoryId })),
+  });
+}
+
 // Membuat laporan baru. Mahasiswa, dosen, dan moderator boleh melapor; admin tidak.
 export async function createReportAction(
   input: unknown,
@@ -52,6 +69,8 @@ export async function createReportAction(
   }
 
   const { photo, occurredAt, groupId, eventId: _eventId, ...data } = parsed.data;
+  const notifyModerators =
+    groupId !== undefined || data.category === "LAPORAN_GRUP" || data.category === "LAPORAN_EVENT";
   // Kategori Laporan Grup hanya dibuat dari halaman grup, yang menyertakan groupId.
   if (data.category === "LAPORAN_GRUP" && groupId === undefined) {
     return {
@@ -89,30 +108,36 @@ export async function createReportAction(
     let report: { id: number; slug: string } | undefined;
     for (let attempt = 0; attempt < 3 && !report; attempt++) {
       try {
-        report = await prisma.report.create({
-          data: {
-            ...data,
-            ...groupData,
-            slug: generateReportSlug(data.title),
-            occurredAt: new Date(`${occurredAt}T00:00:00.000Z`),
-            authorId: user.id,
-            photos: photo
-              ? {
-                  create: {
-                    url: photo.url,
-                    publicId: photo.publicId,
-                    format: photo.format,
-                    bytes: photo.bytes,
-                    width: photo.width,
-                    height: photo.height,
-                  },
-                }
-              : undefined,
-            history: {
-              create: { fromStatus: null, toStatus: "UNVERIFIED", changedById: user.id },
+        report = await prisma.$transaction(async (tx) => {
+          const created = await tx.report.create({
+            data: {
+              ...data,
+              ...groupData,
+              slug: generateReportSlug(data.title),
+              occurredAt: new Date(`${occurredAt}T00:00:00.000Z`),
+              authorId: user.id,
+              photos: photo
+                ? {
+                    create: {
+                      url: photo.url,
+                      publicId: photo.publicId,
+                      format: photo.format,
+                      bytes: photo.bytes,
+                      width: photo.width,
+                      height: photo.height,
+                    },
+                  }
+                : undefined,
+              history: {
+                create: { fromStatus: null, toStatus: "UNVERIFIED", changedById: user.id },
+              },
             },
-          },
-          select: { id: true, slug: true },
+            select: { id: true, slug: true, history: { select: { id: true } } },
+          });
+          const initialHistory = created.history[0];
+          if (!initialHistory) throw new Error("Riwayat awal laporan tidak ditemukan");
+          await notifyReportReviewers(tx, initialHistory.id, notifyModerators);
+          return { id: created.id, slug: created.slug };
         });
       } catch (error) {
         if ((error as { code?: string }).code !== "P2002") throw error;
@@ -121,7 +146,11 @@ export async function createReportAction(
     if (!report) throw new Error("Slug unik tidak dapat dibuat");
 
     revalidatePath("/laporan");
-    emitReportEvent({ slug: report.slug, authorId: user.id, visibility: data.visibility }, "created");
+    emitReportEvent(
+      { slug: report.slug, authorId: user.id, visibility: data.visibility },
+      "created",
+      notifyModerators,
+    );
     return { ok: true, id: report.id, slug: report.slug };
   } catch (error) {
     console.error("[report] Gagal membuat laporan:", (error as Error).message);
@@ -161,20 +190,26 @@ export async function createForumPostReportAction(input: unknown): Promise<Actio
   ].filter(Boolean).join("\n\n");
 
   try {
-    const report = await prisma.report.create({
-      data: {
-        title: "Laporan konten forum",
-        description: description.slice(0, 1000),
-        location: "Forum",
-        category: "KONTEN_FORUM",
-        visibility: "PRIVATE",
-        occurredAt: new Date(),
-        authorId: user.id,
-        forumPostId: post.id,
-        history: { create: { fromStatus: null, toStatus: "UNVERIFIED", changedById: user.id } },
-        slug: generateReportSlug("Laporan konten forum"),
-      },
-      select: { id: true, slug: true },
+    const report = await prisma.$transaction(async (tx) => {
+      const created = await tx.report.create({
+        data: {
+          title: "Laporan konten forum",
+          description: description.slice(0, 1000),
+          location: "Forum",
+          category: "KONTEN_FORUM",
+          visibility: "PRIVATE",
+          occurredAt: new Date(),
+          authorId: user.id,
+          forumPostId: post.id,
+          history: { create: { fromStatus: null, toStatus: "UNVERIFIED", changedById: user.id } },
+          slug: generateReportSlug("Laporan konten forum"),
+        },
+        select: { id: true, slug: true, history: { select: { id: true } } },
+      });
+      const initialHistory = created.history[0];
+      if (!initialHistory) throw new Error("Riwayat awal laporan tidak ditemukan");
+      await notifyReportReviewers(tx, initialHistory.id, true);
+      return { id: created.id, slug: created.slug };
     });
     revalidatePath("/moderator");
     revalidatePath("/admin/laporan");

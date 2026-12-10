@@ -78,6 +78,15 @@ describe("penerbit laporan", () => {
     expect(seen["reports"][0]).toMatchObject({ type: "report.created", data: { slug: "jalan-rusak-aaa111" } });
   });
 
+  it("laporan grup atau event dapat memberi tahu moderator tanpa membuka kanal publik tambahan", () => {
+    const seen = observe(["reports:admin", "reports:moderators", "reports", "user:7"]);
+    emitReportEvent({ ...base, visibility: "PRIVATE" }, "created", true);
+    expect(seen["reports:admin"]).toHaveLength(1);
+    expect(seen["reports:moderators"]).toHaveLength(1);
+    expect(seen["reports"]).toHaveLength(0);
+    expect(seen["user:7"]).toHaveLength(1);
+  });
+
   it("laporan Anonymous juga masuk daftar publik; Private TIDAK pernah", () => {
     const seen = observe(["reports", "reports:admin", "user:7"]);
     emitReportEvent({ ...base, visibility: "ANONYMOUS" }, "status");
@@ -88,10 +97,11 @@ describe("penerbit laporan", () => {
     expect(seen["user:7"]).toHaveLength(2);
   });
 
-  it("laporan konten forum: hanya antrean admin dan pelapor", () => {
-    const seen = observe(["reports", "reports:admin", "user:7", "user:8"]);
+  it("laporan konten forum: antrean admin, moderator, dan pelapor", () => {
+    const seen = observe(["reports", "reports:admin", "reports:moderators", "user:7", "user:8"]);
     emitForumReportEvent({ slug: "laporan-konten-forum-aaa111", authorId: 7 });
     expect(seen["reports:admin"]).toHaveLength(1);
+    expect(seen["reports:moderators"]).toHaveLength(1);
     expect(seen["user:7"]).toHaveLength(1);
     expect(seen["reports"]).toHaveLength(0);
     expect(seen["user:8"]).toHaveLength(0);

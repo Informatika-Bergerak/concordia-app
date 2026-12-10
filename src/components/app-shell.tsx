@@ -1,5 +1,8 @@
 import Link from "next/link";
 import { signOut } from "@/auth";
+import { RealtimeRefresh } from "@/components/realtime-refresh";
+import { getUnreadReportStatusNotificationCount } from "@/modules/report/queries";
+import { topics } from "@/lib/realtime/topics";
 import { AppShellNavLink } from "./app-shell-nav-link";
 import type { Role, UserType } from "@/generated/prisma/enums";
 
@@ -23,11 +26,18 @@ function roleBadge(user: AppUser) {
   return { label: "Mahasiswa", cls: "badge" };
 }
 
-export function AppShell({ user, children }: Props) {
+export async function AppShell({ user, children }: Props) {
   const badge = roleBadge(user);
+  const unreadNotificationCount = await getUnreadReportStatusNotificationCount(user.id);
 
   return (
     <>
+      {(user.role === "ADMIN" || user.role === "MODERATOR") && (
+        <RealtimeRefresh
+          topics={[user.role === "ADMIN" ? topics.reportsAdmin : topics.reportsModerators]}
+          types={user.role === "ADMIN" ? ["report."] : ["report.created"]}
+        />
+      )}
       <header className="topbar">
         <Link href="/" className="brand">ConCordia</Link>
 
@@ -38,6 +48,9 @@ export function AppShell({ user, children }: Props) {
             <AppShellNavLink href="/moderator">Moderasi</AppShellNavLink>
           )}
           {user.role === "ADMIN" && <AppShellNavLink href="/admin/laporan">Laporan</AppShellNavLink>}
+          <AppShellNavLink href="/notifikasi">
+            Notifikasi{unreadNotificationCount > 0 ? ` (${unreadNotificationCount > 99 ? "99+" : unreadNotificationCount})` : ""}
+          </AppShellNavLink>
           {user.role === "ADMIN" && <AppShellNavLink href="/admin/users">Kelola Akun</AppShellNavLink>}
           {user.role === "ADMIN" && <AppShellNavLink href="/admin/audit-logs">Log Aktivitas</AppShellNavLink>}
         </nav>

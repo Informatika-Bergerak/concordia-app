@@ -42,7 +42,7 @@ describe.skipIf(!URL)("Realtime (database sungguhan)", () => {
   let reports: typeof import("../src/modules/report/actions");
   let reportQueries: typeof import("../src/modules/report/queries");
 
-  const users = {} as Record<"seller" | "buyer" | "stranger" | "admin", { id: number; role: Role }>;
+  const users = {} as Record<"seller" | "buyer" | "stranger" | "admin" | "admin2", { id: number; role: Role }>;
   const as = (who: keyof typeof users) => { h.current = { ...users[who] }; };
 
   const unsubs: (() => void)[] = [];
@@ -70,11 +70,14 @@ describe.skipIf(!URL)("Realtime (database sungguhan)", () => {
     if (!r.ok) throw new Error(r.error);
     return r;
   }
-  async function newReport(visibility: "PUBLIC" | "PRIVATE" | "ANONYMOUS") {
+  async function newReport(
+    visibility: "PUBLIC" | "PRIVATE" | "ANONYMOUS",
+    category: "FASILITAS" | "LAPORAN_EVENT" = "FASILITAS",
+  ) {
     as("buyer");
     const r = await reports.createReportAction({
       title: "Lampu koridor mati", description: "Lampu di koridor lantai 2 mati sejak kemarin.", location: "Gedung A lantai 2",
-      category: "FASILITAS", occurredAt: "2026-10-11", visibility,
+      category, occurredAt: "2026-10-11", visibility,
     });
     if (!r.ok) throw new Error(r.error);
     return r;
@@ -111,6 +114,7 @@ describe.skipIf(!URL)("Realtime (database sungguhan)", () => {
     await make("buyer", "USER");
     await make("stranger", "MODERATOR");
     await make("admin", "ADMIN");
+    await make("admin2", "ADMIN");
   });
 
   afterAll(async () => {
@@ -205,6 +209,35 @@ describe.skipIf(!URL)("Realtime (database sungguhan)", () => {
       expect(seen[`user:${users.seller.id}`]).toHaveLength(0);
     });
 
+    it("laporan baru membuat notifikasi hanya untuk semua admin aktif", async () => {
+      const rep = await newReport("PRIVATE");
+      const notifications = await prisma.reportStatusNotification.findMany({
+        where: { statusHistory: { reportId: rep.id, fromStatus: null } },
+        select: { recipientId: true },
+      });
+      expect(notifications.map((item: { recipientId: number }) => item.recipientId).sort((a: number, b: number) => a - b))
+        .toEqual([users.admin.id, users.admin2.id].sort((a, b) => a - b));
+      expect(await reportQueries.getUnreadReportStatusNotificationCount(users.admin.id)).toBe(1);
+      expect(await reportQueries.getUnreadReportStatusNotificationCount(users.admin2.id)).toBe(1);
+      expect(await reportQueries.getUnreadReportStatusNotificationCount(users.stranger.id)).toBe(0);
+      expect(await reportQueries.getUnreadReportStatusNotificationCount(users.buyer.id)).toBe(0);
+      expect(await reportQueries.getReportStatusNotifications(users.admin.id, "ADMIN")).toMatchObject([
+        { reportSlug: rep.slug, fromStatus: null, toStatus: "UNVERIFIED", isRead: false },
+      ]);
+
+      const eventReport = await newReport("PRIVATE", "LAPORAN_EVENT");
+      const eventRecipients = await prisma.reportStatusNotification.findMany({
+        where: { statusHistory: { reportId: eventReport.id, fromStatus: null } },
+        select: { recipientId: true },
+      });
+      expect(eventRecipients.map((item: { recipientId: number }) => item.recipientId).sort((a: number, b: number) => a - b))
+        .toEqual([users.admin.id, users.admin2.id, users.stranger.id].sort((a, b) => a - b));
+      expect(await reportQueries.getUnreadReportStatusNotificationCount(users.stranger.id)).toBe(1);
+      expect(await reportQueries.getReportStatusNotifications(users.stranger.id, "MODERATOR")).toMatchObject([
+        { reportSlug: eventReport.slug, reportTitle: "Laporan baru", canOpenReport: false },
+      ]);
+    });
+
     it("admin mengubah status: pelapor dan yang membuka laporan diberi tahu, muatan hanya slug", async () => {
       const rep = await newReport("PUBLIC");
       const seen = observe([`report:${rep.slug}`, `user:${users.buyer.id}`, "reports"]);
@@ -226,10 +259,10 @@ describe.skipIf(!URL)("Realtime (database sungguhan)", () => {
         statusHistory: { fromStatus: "UNVERIFIED", toStatus: "VERIFIED" },
       });
       expect(await reportQueries.getUnreadReportStatusNotificationCount(users.buyer.id)).toBe(1);
-      expect(await reportQueries.getReportStatusNotifications(users.buyer.id)).toMatchObject([
+      expect(await reportQueries.getReportStatusNotifications(users.buyer.id, "USER")).toMatchObject([
         { reportSlug: rep.slug, fromStatus: "UNVERIFIED", toStatus: "VERIFIED", isRead: false },
       ]);
-      expect(await reportQueries.getReportStatusNotifications(users.seller.id)).toEqual([]);
+      expect(await reportQueries.getReportStatusNotifications(users.seller.id, "USER")).toEqual([]);
 
       as("seller");
       const denied = await reports.markReportStatusNotificationReadAction({ notificationId: notification.id });
