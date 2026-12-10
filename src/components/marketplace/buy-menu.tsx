@@ -164,7 +164,7 @@ export function BuyMenu({ offers, saved, recent, conversations }: Props) {
               <ul className={styles.historyList}>
                 {visibleOffers.map((item) => (
                   <li key={item.id} className={extra.sellerItem}>
-                    <Link href={`/marketplace/pesan/${item.conversationId}`} className={extra.sellerItemMain}>
+                    <Link href={`/chat/marketplace/${item.conversationId}`} className={extra.sellerItemMain}>
                       <ListingPhoto src={item.photoUrl} alt={`Foto ${item.title}`} className={styles.historyThumb} />
                       <div className={styles.historyBody}>
                         <p className={styles.historyTitle}>{item.title}</p>
@@ -235,7 +235,7 @@ export function BuyMenu({ offers, saved, recent, conversations }: Props) {
               <ul className={styles.historyList}>
                 {visibleConversations.map((item) => (
                   <li key={item.id}>
-                    <Link href={`/marketplace/pesan/${item.id}`} className={extra.convItem}>
+                    <Link href={`/chat/marketplace/${item.id}`} className={extra.convItem}>
                       <ListingPhoto src={item.listing.photoUrl} alt={`Foto ${item.listing.title}`} className={styles.historyThumb} />
                       <div className={extra.convBody}>
                         <p className={extra.convName}>{item.partnerName} · {item.listing.title}</p>

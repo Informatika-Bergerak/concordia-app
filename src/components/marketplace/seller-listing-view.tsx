@@ -268,7 +268,7 @@ export function SellerListingView({ listing, comments, conversations, insight }:
               ) : (
                 visibleConversations.map((conversation) => (
                   <div key={conversation.id} className={styles.conversationRow}>
-                    <Link href={`/marketplace/pesan/${conversation.id}`} className={styles.convItem}>
+                    <Link href={`/chat/marketplace/${conversation.id}`} className={styles.convItem}>
                       <Avatar name={conversation.partnerName} src={conversation.partnerPhoto} size={40} />
                       <div className={styles.convBody}>
                         <p className={styles.convName}>{conversation.partnerName}</p>
