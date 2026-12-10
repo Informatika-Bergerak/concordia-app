@@ -27,6 +27,7 @@ export default async function EditLaporanPage({ params }: { params: Promise<{ sl
         description: report.description,
         location: report.location,
         category: report.category,
+        categoryOther: report.categoryOther ?? null,
         occurredAt: report.occurredAt,
         visibility: report.visibility,
         photoUrl: report.photos[0] ?? null,

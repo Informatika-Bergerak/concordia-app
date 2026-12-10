@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_CATEGORY_OTHER_LENGTH, MIN_CATEGORY_OTHER_LENGTH } from "./constants";
 
 export const reportCategories = [
   "FASILITAS",
@@ -11,7 +12,7 @@ export const reportCategories = [
   "LAPORAN_EVENT",
 ] as const;
 
-export const createReportSchema = z.object({
+const reportFieldsSchema = z.object({
   title: z
     .string()
     .trim()
@@ -28,6 +29,10 @@ export const createReportSchema = z.object({
     .min(3, "Lokasi minimal 3 karakter")
     .max(120, "Lokasi maksimal 120 karakter"),
   category: z.enum(reportCategories, { message: "Pilih kategori masalah" }),
+  categoryOther: z.string().trim().max(
+    MAX_CATEGORY_OTHER_LENGTH,
+    `Kategori maksimal ${MAX_CATEGORY_OTHER_LENGTH} karakter`,
+  ).optional(),
   occurredAt: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Tanggal tidak valid")
@@ -37,6 +42,15 @@ export const createReportSchema = z.object({
   groupId: z.coerce.number().int().positive().optional(),
   eventId: z.coerce.number().int().positive().optional(),
 });
+
+const requireCategoryOther = (value: { category: (typeof reportCategories)[number]; categoryOther?: string }) =>
+  value.category !== "LAINNYA" || (value.categoryOther?.trim().length ?? 0) >= MIN_CATEGORY_OTHER_LENGTH;
+const CATEGORY_OTHER_ERROR = {
+  path: ["categoryOther"],
+  message: `Sebutkan kategori masalah (minimal ${MIN_CATEGORY_OTHER_LENGTH} karakter)`,
+};
+
+export const createReportSchema = reportFieldsSchema.refine(requireCategoryOther, CATEGORY_OTHER_ERROR);
 
 export type CreateReportInput = z.infer<typeof createReportSchema>;
 
@@ -53,9 +67,9 @@ export const reportPhotoSchema = z
   })
   .refine((p) => p.url.includes(p.publicId), { message: "Foto tidak valid" });
 
-export const createReportInputSchema = createReportSchema.extend({
-  photo: reportPhotoSchema.nullish(),
-});
+export const createReportInputSchema = reportFieldsSchema
+  .extend({ photo: reportPhotoSchema.nullish() })
+  .refine(requireCategoryOther, CATEGORY_OTHER_ERROR);
 
 export type CreateReportActionInput = z.infer<typeof createReportInputSchema>;
 
@@ -92,6 +106,9 @@ export const forumPostReportSchema = z.object({
 });
 
 // Mengubah laporan. `photo`: tidak dikirim = foto tetap, null = hapus foto, objek = ganti foto.
-export const updateReportInputSchema = createReportInputSchema.extend({
-  reportId: z.number().int().positive(),
-});
+export const updateReportInputSchema = reportFieldsSchema
+  .extend({
+    photo: reportPhotoSchema.nullish(),
+    reportId: z.number().int().positive(),
+  })
+  .refine(requireCategoryOther, CATEGORY_OTHER_ERROR);

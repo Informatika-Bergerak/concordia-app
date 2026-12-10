@@ -69,6 +69,7 @@ export async function createReportAction(
   }
 
   const { photo, occurredAt, groupId, eventId: _eventId, ...data } = parsed.data;
+  const categoryOther = data.category === "LAINNYA" ? data.categoryOther ?? null : null;
   const notifyModerators =
     groupId !== undefined || data.category === "LAPORAN_GRUP" || data.category === "LAPORAN_EVENT";
   // Kategori Laporan Grup hanya dibuat dari halaman grup, yang menyertakan groupId.
@@ -112,6 +113,7 @@ export async function createReportAction(
           const created = await tx.report.create({
             data: {
               ...data,
+              categoryOther,
               ...groupData,
               slug: generateReportSlug(data.title),
               occurredAt: new Date(`${occurredAt}T00:00:00.000Z`),
@@ -436,7 +438,11 @@ export async function updateReportAction(
       // mencegah perubahan yang masuk tepat setelah admin memverifikasi atau menolak.
       const { count } = await tx.report.updateMany({
         where: { id: reportId, status: "UNVERIFIED" },
-        data: { ...data, occurredAt: new Date(`${occurredAt}T00:00:00.000Z`) },
+        data: {
+          ...data,
+          categoryOther: data.category === "LAINNYA" ? data.categoryOther ?? null : null,
+          occurredAt: new Date(`${occurredAt}T00:00:00.000Z`),
+        },
       });
       if (count === 0) throw new Error("STATUS_CHANGED");
 

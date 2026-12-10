@@ -47,6 +47,7 @@ export type ReportItem = {
   description: string;
   location: string;
   category: ReportCategory;
+  categoryOther?: string | null;
   groupId?: number | null;
   groupName?: string | null;
   status: ReportStatus;

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { CalendarDays, EyeOff, Globe, Lock, MapPin, Pencil, UserRound } from "lucide-react";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
 import { topics } from "@/lib/realtime/topics";
-import { CATEGORY_LABELS, VISIBILITY_LABELS } from "@/modules/report/constants";
+import { categoryDisplayLabel, VISIBILITY_LABELS } from "@/modules/report/constants";
 import { formatReportDate, formatReportDateTime } from "@/modules/report/format";
 import { editBlockReason, supportBlockReason, type ViewerRole } from "@/modules/report/rules";
 import type { ReportDetail as ReportDetailData } from "@/modules/report/types";
@@ -39,7 +39,7 @@ export function ReportDetail({
       {report.slug && <RealtimeRefresh topics={[topics.report(report.slug)]} types={["report."]} />}
       <header className={styles.detailHead}>
         <div className={styles.detailBadges}>
-          <span className={styles.category}>{CATEGORY_LABELS[report.category]}</span>
+          <span className={styles.category}>{categoryDisplayLabel(report.category, report.categoryOther)}</span>
           <StatusBadge status={report.status} />
         </div>
         <h2 className={styles.detailTitle}>{report.title}</h2>

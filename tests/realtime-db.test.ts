@@ -72,12 +72,13 @@ describe.skipIf(!URL)("Realtime (database sungguhan)", () => {
   }
   async function newReport(
     visibility: "PUBLIC" | "PRIVATE" | "ANONYMOUS",
-    category: "FASILITAS" | "LAPORAN_EVENT" = "FASILITAS",
+    category: "FASILITAS" | "LAPORAN_EVENT" | "LAINNYA" = "FASILITAS",
+    categoryOther?: string,
   ) {
     as("buyer");
     const r = await reports.createReportAction({
       title: "Lampu koridor mati", description: "Lampu di koridor lantai 2 mati sejak kemarin.", location: "Gedung A lantai 2",
-      category, occurredAt: "2026-10-11", visibility,
+      category, categoryOther, occurredAt: "2026-10-11", visibility,
     });
     if (!r.ok) throw new Error(r.error);
     return r;
@@ -196,6 +197,15 @@ describe.skipIf(!URL)("Realtime (database sungguhan)", () => {
   });
 
   describe("aksi laporan menerbitkan kejadian", () => {
+    it("menyimpan nama kategori yang diisi saat memilih Lainnya", async () => {
+      const rep = await newReport("PUBLIC", "LAINNYA", "Transportasi kampus");
+      const saved = await prisma.report.findUnique({
+        where: { id: rep.id },
+        select: { category: true, categoryOther: true },
+      });
+      expect(saved).toEqual({ category: "LAINNYA", categoryOther: "Transportasi kampus" });
+    });
+
     it("laporan Public: antrean admin, pelapor, dan daftar publik diberi tahu; Private tidak masuk daftar publik", async () => {
       const seen = observe(["reports", "reports:admin", `user:${users.buyer.id}`, `user:${users.seller.id}`]);
       const pub = await newReport("PUBLIC");

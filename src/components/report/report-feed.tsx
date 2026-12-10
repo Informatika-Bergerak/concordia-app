@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { Search, SlidersHorizontal } from "lucide-react";
 import { useRealtimeRefresh } from "@/lib/realtime/use-realtime";
 import { topics } from "@/lib/realtime/topics";
-import { CATEGORY_LABELS, STATUS_OPTIONS } from "@/modules/report/constants";
+import { categoryDisplayLabel, STATUS_OPTIONS } from "@/modules/report/constants";
 import { canCreateReport, type ViewerRole } from "@/modules/report/rules";
 import type { ReportItem, ReportStatus } from "@/modules/report/types";
 import { ReportCard } from "./report-card";
@@ -31,7 +31,7 @@ export function ReportFeed({
     return reports.filter((r) => {
       if (status && r.status !== status) return false;
       if (!q) return true;
-      return [r.title, r.description, r.location, CATEGORY_LABELS[r.category]].some((v) =>
+      return [r.title, r.description, r.location, categoryDisplayLabel(r.category, r.categoryOther)].some((v) =>
         v.toLowerCase().includes(q),
       );
     });

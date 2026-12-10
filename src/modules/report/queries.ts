@@ -22,6 +22,7 @@ const listSelect = {
   description: true,
   location: true,
   category: true,
+  categoryOther: true,
   status: true,
   visibility: true,
   occurredAt: true,

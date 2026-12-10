@@ -243,6 +243,7 @@ model Report {
   description     String
   location        String
   category        ReportCategory
+  categoryOther   String?          @db.VarChar(60)
   status          ReportStatus     @default(UNVERIFIED)
   visibility      ReportVisibility @default(PUBLIC)
   occurredAt      DateTime         @db.Date
