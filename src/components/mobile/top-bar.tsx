@@ -26,10 +26,11 @@ const tabs = [
 type TopBarProps = {
   userName: string;
   userPhoto?: string | null;
+  notificationCount: number;
   onMenuToggle?: () => void;
 };
 
-export function TopBar({ userName, userPhoto, onMenuToggle }: TopBarProps) {
+export function TopBar({ userName, userPhoto, notificationCount, onMenuToggle }: TopBarProps) {
   const pathname = usePathname();
 
   return (
@@ -77,8 +78,21 @@ export function TopBar({ userName, userPhoto, onMenuToggle }: TopBarProps) {
           <Link href="/search" aria-label="Cari" className={`${styles.round} ${styles.mobileSearch}`}>
             <Search size={16} />
           </Link>
-          <Link href="/notifikasi" aria-label="Notifikasi" className={`${styles.round} ${styles.notificationBtn}`}>
+          <Link
+            href="/notifikasi"
+            aria-label={
+              notificationCount > 0
+                ? `Notifikasi, ${notificationCount} belum dibaca`
+                : "Notifikasi"
+            }
+            className={`${styles.round} ${styles.notificationBtn}`}
+          >
             <Bell size={18} />
+            {notificationCount > 0 && (
+              <span className={styles.notificationBadge}>
+                {notificationCount > 99 ? "99+" : notificationCount}
+              </span>
+            )}
           </Link>
           <Link href="/profil" aria-label="Profil" className={styles.profileLink}>
             <Avatar name={userName} src={userPhoto} size={30} />

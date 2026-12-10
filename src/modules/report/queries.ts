@@ -7,7 +7,13 @@ import {
   toReportDetail,
   toReportItem,
 } from "./rules";
-import type { AdminReportItem, ReportDetail, ReportItem, ReportStatus } from "./types";
+import type {
+  AdminReportItem,
+  ReportDetail,
+  ReportItem,
+  ReportStatus,
+  ReportStatusNotificationItem,
+} from "./types";
 
 const listSelect = {
   id: true,
@@ -16,6 +22,7 @@ const listSelect = {
   description: true,
   location: true,
   category: true,
+  categoryOther: true,
   status: true,
   visibility: true,
   occurredAt: true,
@@ -76,6 +83,56 @@ export async function getReportBySlug(slug: string): Promise<ReportDetail | null
   if (!row || !canViewReport(user, row)) return null;
 
   return toReportDetail(row, user);
+}
+
+export async function getReportStatusNotifications(
+  userId: number,
+  viewerRole: "USER" | "MODERATOR" | "ADMIN",
+): Promise<ReportStatusNotificationItem[]> {
+  const rows = await prisma.reportStatusNotification.findMany({
+    where: { recipientId: userId },
+    orderBy: { createdAt: "desc" },
+    take: 100,
+    select: {
+      id: true,
+      isRead: true,
+      createdAt: true,
+      statusHistory: {
+        select: {
+          fromStatus: true,
+          toStatus: true,
+          report: { select: { slug: true, title: true, category: true, visibility: true, authorId: true } },
+        },
+      },
+    },
+  });
+
+  return rows.map((row) => {
+    const report = row.statusHistory.report;
+    const canOpenReport =
+      viewerRole === "ADMIN" ||
+      report.authorId === userId ||
+      report.visibility !== "PRIVATE" ||
+      (viewerRole === "MODERATOR" && report.category === "KONTEN_FORUM");
+
+    return {
+      id: row.id,
+      reportSlug: report.slug,
+      reportTitle: canOpenReport ? report.title : "Laporan baru",
+      reportCategory: report.category,
+      canOpenReport,
+      fromStatus: row.statusHistory.fromStatus,
+      toStatus: row.statusHistory.toStatus,
+      isRead: row.isRead,
+      createdAt: row.createdAt.toISOString(),
+    };
+  });
+}
+
+export async function getUnreadReportStatusNotificationCount(userId: number): Promise<number> {
+  return prisma.reportStatusNotification.count({
+    where: { recipientId: userId, isRead: false },
+  });
 }
 
 // Mencari slug dari nomor laporan, untuk mengalihkan alamat lama (/laporan/4) ke alamat baru.

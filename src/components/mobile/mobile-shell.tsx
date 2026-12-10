@@ -7,6 +7,7 @@ import { MenuContent } from "@/components/menu/menu-content";
 import { RightSidebar } from "./right-sidebar";
 import { ChatDock } from "./chat-dock";
 import { useXStickyNav } from "./x-sticky-sidebar";
+import { useRealtimeRefresh } from "@/lib/realtime/use-realtime";
 import type { Role, UserType } from "@/generated/prisma/enums";
 import type { FriendPerson } from "@/modules/friends/types";
 import styles from "./mobile-shell.module.css";
@@ -23,10 +24,11 @@ type ShellPerson = Pick<FriendPerson, "id" | "name" | "fotoProfil" | "relation">
 type MobileShellProps = {
   user: ShellUser;
   people: ShellPerson[];
+  unreadNotificationCount: number;
   children: ReactNode;
 };
 
-export function MobileShell({ user, people, children }: MobileShellProps) {
+export function MobileShell({ user, people, unreadNotificationCount, children }: MobileShellProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const pathname = usePathname();
   const isBerandaRoute = pathname === "/beranda";
@@ -43,6 +45,7 @@ export function MobileShell({ user, people, children }: MobileShellProps) {
   const drawerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
 
+  useRealtimeRefresh([], { includeUser: true, types: ["report.status"] });
   useXStickyNav(sidebarRef, stageRef, 16, `${showTopBar}-${isChatStage}`);
   useXStickyNav(rightSidebarRef, stageRef, 16, `${showTopBar}-${isChatStage}-${isBerandaRoute}`);
 
@@ -125,6 +128,7 @@ export function MobileShell({ user, people, children }: MobileShellProps) {
         <TopBar
           userName={user.name}
           userPhoto={user.fotoProfil}
+          notificationCount={unreadNotificationCount}
           onMenuToggle={handleMenuToggle}
         />
       )}
@@ -132,7 +136,7 @@ export function MobileShell({ user, people, children }: MobileShellProps) {
       <div className={styles.body}>
         {/* Desktop sidebar */}
         <aside ref={sidebarRef} className={styles.sidebar} aria-label="Menu">
-          <MenuContent user={user} />
+          <MenuContent user={user} unreadNotificationCount={unreadNotificationCount} />
         </aside>
 
         {/* Main content */}
@@ -165,7 +169,7 @@ export function MobileShell({ user, people, children }: MobileShellProps) {
         aria-label="Menu"
         tabIndex={-1}
       >
-        <MenuContent user={user} onNavigate={closeDrawer} />
+        <MenuContent user={user} unreadNotificationCount={unreadNotificationCount} onNavigate={closeDrawer} />
       </div>
     </div>
   );

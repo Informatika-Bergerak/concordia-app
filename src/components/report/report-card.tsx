@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { CalendarDays, EyeOff, Globe, Lock, MapPin, UserRound } from "lucide-react";
-import { CATEGORY_LABELS, VISIBILITY_LABELS } from "@/modules/report/constants";
+import { categoryDisplayLabel, VISIBILITY_LABELS } from "@/modules/report/constants";
 import { formatReportDateShort } from "@/modules/report/format";
 import { supportBlockReason, type ViewerRole } from "@/modules/report/rules";
 import type { ReportItem, ReportVisibility } from "@/modules/report/types";
@@ -26,7 +26,7 @@ export function ReportCard({ report, viewerRole }: { report: ReportItem; viewerR
   return (
     <article className={styles.card}>
       <div className={styles.cardHead}>
-        <span className={styles.category}>{CATEGORY_LABELS[report.category]}</span>
+        <span className={styles.category}>{categoryDisplayLabel(report.category, report.categoryOther)}</span>
         <StatusBadge status={report.status} />
       </div>
 

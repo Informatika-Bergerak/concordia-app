@@ -64,6 +64,11 @@ describe("toReportItem", () => {
     const item = toReportItem({ ...row, photos: [{ url: "https://res.cloudinary.com/x/a.jpg" }] }, 1);
     expect(item.coverImage).toBe("https://res.cloudinary.com/x/a.jpg");
   });
+
+  it("mempertahankan kategori khusus dari pilihan Lainnya", () => {
+    const item = toReportItem({ ...row, category: "LAINNYA", categoryOther: "Transportasi kampus" }, 1);
+    expect(item.categoryOther).toBe("Transportasi kampus");
+  });
 });
 
 describe("canViewReport", () => {

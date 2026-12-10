@@ -32,6 +32,9 @@ export async function authorizeTopics(viewer: Viewer, requested: readonly string
       case "reportsAdmin":
         if (viewer.role === "ADMIN") allowed.add(raw);
         break;
+      case "reportsModerators":
+        if (viewer.role === "MODERATOR") allowed.add(raw);
+        break;
       case "listing": {
         const listing = await lookups.listing(topic.slug);
         if (listing && canViewListing(viewer, listing)) allowed.add(raw);

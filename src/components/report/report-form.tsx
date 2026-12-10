@@ -8,7 +8,12 @@ import { CalendarDays } from "lucide-react";
 import { UPLOAD_RULES } from "@/lib/uploads/config";
 import { uploadFile } from "@/lib/uploads/client";
 import { createReportAction, updateReportAction } from "@/modules/report/actions";
-import { CATEGORY_OPTIONS, VISIBILITY_HINTS, VISIBILITY_OPTIONS } from "@/modules/report/constants";
+import {
+  MAX_CATEGORY_OTHER_LENGTH,
+  REPORT_PROBLEM_CATEGORY_OPTIONS,
+  VISIBILITY_HINTS,
+  VISIBILITY_OPTIONS,
+} from "@/modules/report/constants";
 import { allowedVisibilities, type ViewerRole } from "@/modules/report/rules";
 import { createReportSchema } from "@/modules/report/schemas";
 import styles from "./report.module.css";
@@ -25,6 +30,7 @@ export type ReportFormInitial = {
   description: string;
   location: string;
   category: ReportCategory;
+  categoryOther?: string | null;
   occurredAt: string;
   visibility: ReportVisibility;
   photoUrl: string | null;
@@ -56,10 +62,9 @@ export function ReportForm({
     ? allowedVisibilities("USER")
     : allowedVisibilities(viewerRole);
   const visibilityOptions = VISIBILITY_OPTIONS.filter(([value]) => allowed.includes(value));
-  // Kategori Laporan Grup hanya dibuat dari halaman grup, jadi tidak ditawarkan di form ini.
-  const categoryOptions = CATEGORY_OPTIONS.filter(
-    ([value]) => value !== "LAPORAN_GRUP" || isGroupReport,
-  );
+  const defaultCategory = initial?.category ?? (groupReport ? "LAPORAN_GRUP" : eventReport ? "LAPORAN_EVENT" : "");
+  const [selectedCategory, setSelectedCategory] = useState(defaultCategory);
+  const [categoryOther, setCategoryOther] = useState(initial?.categoryOther ?? "");
   const [existingPhoto, setExistingPhoto] = useState<string | null>(initial?.photoUrl ?? null);
   const [photoRemoved, setPhotoRemoved] = useState(false);
   const [file, setFile] = useState<File | null>(null);
@@ -72,7 +77,6 @@ export function ReportForm({
     initial?.visibility && allowed.includes(initial.visibility) ? initial.visibility : allowed[0],
   );
   const defaultTitle = initial?.title ?? (groupReport ? `Laporan Grup: ${groupReport.name}` : eventReport?.title);
-  const defaultCategory = initial?.category ?? (groupReport ? "LAPORAN_GRUP" : eventReport ? "LAPORAN_EVENT" : "");
   const defaultLocation = initial?.location ?? (groupReport ? `Grup: ${groupReport.name}` : eventReport?.location);
   const defaultDescription = initial?.description ?? eventReport?.description;
   const defaultOccurredAt = initial?.occurredAt ?? eventReport?.occurredAt;
@@ -212,15 +216,49 @@ export function ReportForm({
             <p className={styles.visibilityFixed}>{isGroupReport ? "Laporan Grup" : "Laporan Event"}</p>
           </>
         ) : (
-          <select id="category" name="category" aria-required="true" defaultValue={defaultCategory} className={cls("category", styles.select)} aria-invalid={!!errors.category}>
+          <select
+            id="category"
+            name="category"
+            aria-required="true"
+            value={selectedCategory}
+            className={cls("category", styles.select)}
+            aria-invalid={!!errors.category}
+            onChange={(event) => {
+              const next = event.currentTarget.value;
+              setSelectedCategory(next);
+              if (next !== "LAINNYA") setCategoryOther("");
+              setErrors((current) => ({ ...current, category: undefined, categoryOther: undefined }));
+            }}
+          >
             <option value="" disabled>Termasuk masalah apa ?</option>
-            {categoryOptions.map(([value, label]) => (
+            {REPORT_PROBLEM_CATEGORY_OPTIONS.map(([value, label]) => (
               <option key={value} value={value}>{label}</option>
             ))}
           </select>
         )}
         {errors.category && <p className={styles.error}>{errors.category}</p>}
       </div>
+
+      {selectedCategory === "LAINNYA" ? (
+        <div className={styles.field}>
+          <label className={styles.label} htmlFor="categoryOther">Sebutkan kategori masalah<Required /></label>
+          <input
+            id="categoryOther"
+            name="categoryOther"
+            value={categoryOther}
+            onChange={(event) => setCategoryOther(event.currentTarget.value)}
+            className={cls("categoryOther", styles.input)}
+            placeholder="Contoh: Transportasi kampus"
+            minLength={2}
+            maxLength={MAX_CATEGORY_OTHER_LENGTH}
+            aria-required="true"
+            aria-invalid={!!errors.categoryOther}
+          />
+          {errors.categoryOther && <p className={styles.error}>{errors.categoryOther}</p>}
+        </div>
+      ) : (
+        !isGroupReport && !isEventReport && <input type="hidden" name="categoryOther" value="" />
+      )}
 
       <div className={styles.field}>
         <label className={styles.label} htmlFor="occurredAt">

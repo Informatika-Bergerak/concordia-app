@@ -1,14 +1,12 @@
 import Link from "next/link";
 import { CalendarDays, EyeOff, Globe, Lock, MapPin, ThumbsUp, UserRound } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
-import { RealtimeRefresh } from "@/components/realtime-refresh";
-import { topics } from "@/lib/realtime/topics";
 import { PhotoViewer } from "@/components/report/photo-viewer";
 import { ReviewForm } from "@/components/report/review-form";
 import { StatusBadge } from "@/components/report/status-badge";
 import styles from "@/components/report/report.module.css";
 import { requireRole } from "@/lib/auth/guards";
-import { CATEGORY_LABELS, STATUS_OPTIONS, VISIBILITY_LABELS } from "@/modules/report/constants";
+import { categoryDisplayLabel, STATUS_OPTIONS, VISIBILITY_LABELS } from "@/modules/report/constants";
 import { formatReportDate } from "@/modules/report/format";
 import { getAdminReports } from "@/modules/report/queries";
 import type { AdminReportItem, ReportStatus } from "@/modules/report/types";
@@ -24,7 +22,7 @@ function AdminReportCard({ r }: { r: AdminReportItem }) {
       <header className={styles.adminHead}>
         <div className={styles.adminTitleBlock}>
           <div className={styles.adminTags}>
-            <span className={styles.category}>{CATEGORY_LABELS[r.category]}</span>
+            <span className={styles.category}>{categoryDisplayLabel(r.category, r.categoryOther)}</span>
             {r.forumPostId !== null && <span className={styles.lecturerTag}>Konten forum</span>}
             {r.fromLecturer && <span className={styles.lecturerTag}>Laporan dari dosen</span>}
             {r.fromModerator && <span className={styles.lecturerTag}>Laporan dari moderator</span>}
@@ -121,8 +119,6 @@ export default async function AdminReportsPage({
 
   return (
     <AppShell user={admin}>
-      {/* Laporan baru, perubahan status, dan dukungan muncul di antrean tanpa memuat ulang halaman. */}
-      <RealtimeRefresh topics={[topics.reportsAdmin]} types={["report."]} />
       <div className={styles.adminPage}>
         <div>
           <h1 className="page-title">Verifikasi Laporan</h1>

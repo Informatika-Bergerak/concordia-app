@@ -33,6 +33,7 @@ type MenuUser = {
 
 type MenuContentProps = {
   user: MenuUser;
+  unreadNotificationCount: number;
   onNavigate?: () => void;
 };
 
@@ -109,7 +110,7 @@ function Accordion({
   );
 }
 
-export function MenuContent({ user, onNavigate }: MenuContentProps) {
+export function MenuContent({ user, unreadNotificationCount, onNavigate }: MenuContentProps) {
   const pathname = usePathname();
   const [showAllMenuItems, setShowAllMenuItems] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
@@ -225,6 +226,11 @@ export function MenuContent({ user, onNavigate }: MenuContentProps) {
                 <Icon size={20} />
               </span>
               {label}
+              {href === "/notifikasi" && unreadNotificationCount > 0 && (
+                <span className={styles.notificationCount}>
+                  {unreadNotificationCount > 99 ? "99+" : unreadNotificationCount}
+                </span>
+              )}
             </Link>
           );
         })}

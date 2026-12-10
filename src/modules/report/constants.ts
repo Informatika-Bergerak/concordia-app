@@ -30,6 +30,18 @@ export const CATEGORY_OPTIONS = Object.entries(CATEGORY_LABELS) as [
   string,
 ][];
 
+export const REPORT_PROBLEM_CATEGORY_OPTIONS = CATEGORY_OPTIONS.filter(
+  ([value]) => value !== "LAPORAN_GRUP" && value !== "LAPORAN_EVENT" && value !== "KONTEN_FORUM",
+);
+
+export const MIN_CATEGORY_OTHER_LENGTH = 2;
+export const MAX_CATEGORY_OTHER_LENGTH = 60;
+
+export function categoryDisplayLabel(category: ReportCategory, other?: string | null): string {
+  const text = category === "LAINNYA" ? other?.trim() : "";
+  return text ? `${CATEGORY_LABELS[category]}: ${text}` : CATEGORY_LABELS[category];
+}
+
 export const STATUS_OPTIONS = Object.entries(STATUS_LABELS) as [ReportStatus, string][];
 
 export const VISIBILITY_LABELS: Record<ReportVisibility, string> = {

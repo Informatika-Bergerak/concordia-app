@@ -16,6 +16,8 @@ export const topics = {
   report: (slug: string) => `report:${slug}`,
   /** Antrean laporan untuk admin. */
   reportsAdmin: "reports:admin",
+  /** Laporan grup, event, dan konten forum untuk moderator. */
+  reportsModerators: "reports:moderators",
   user: (id: number) => `user:${id}`,
 } as const;
 
@@ -24,13 +26,15 @@ export type ParsedTopic =
   | { kind: "listing"; slug: string }
   | { kind: "reports" }
   | { kind: "report"; slug: string }
-  | { kind: "reportsAdmin" };
+  | { kind: "reportsAdmin" }
+  | { kind: "reportsModerators" };
 
 /** Menguraikan topik yang boleh diminta browser; null untuk yang tidak dikenal (termasuk `user:*`). */
 export function parseTopic(raw: string): ParsedTopic | null {
   if (raw === topics.marketplace) return { kind: "marketplace" };
   if (raw === topics.reports) return { kind: "reports" };
   if (raw === topics.reportsAdmin) return { kind: "reportsAdmin" };
+  if (raw === topics.reportsModerators) return { kind: "reportsModerators" };
 
   const separator = raw.indexOf(":");
   if (separator < 0) return null;

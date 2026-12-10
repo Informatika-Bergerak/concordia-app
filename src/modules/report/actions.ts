@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db";
 import { deleteAsset } from "@/lib/cloudinary/upload";
+import type { Prisma } from "@/generated/prisma/client";
 import { STATUS_LABELS } from "./constants";
 import { emitForumReportEvent, emitReportEvent } from "./realtime";
 import {
@@ -17,6 +18,7 @@ import { generateReportSlug } from "./slug";
 import {
   createReportInputSchema,
   forumPostReportSchema,
+  markReportStatusNotificationReadSchema,
   supportReportSchema,
   updateReportInputSchema,
   updateReportStatusSchema,
@@ -35,6 +37,22 @@ function collectFieldErrors(issues: { path: PropertyKey[]; message: string }[]) 
   return fieldErrors;
 }
 
+async function notifyReportReviewers(
+  tx: Prisma.TransactionClient,
+  statusHistoryId: number,
+  notifyModerators: boolean,
+) {
+  const reviewers = await tx.user.findMany({
+    where: { role: { in: notifyModerators ? ["ADMIN", "MODERATOR"] : ["ADMIN"] }, isActive: true },
+    select: { id: true },
+  });
+  if (reviewers.length === 0) return;
+
+  await tx.reportStatusNotification.createMany({
+    data: reviewers.map(({ id }) => ({ recipientId: id, statusHistoryId })),
+  });
+}
+
 // Membuat laporan baru. Mahasiswa, dosen, dan moderator boleh melapor; admin tidak.
 export async function createReportAction(
   input: unknown,
@@ -51,6 +69,9 @@ export async function createReportAction(
   }
 
   const { photo, occurredAt, groupId, eventId: _eventId, ...data } = parsed.data;
+  const categoryOther = data.category === "LAINNYA" ? data.categoryOther ?? null : null;
+  const notifyModerators =
+    groupId !== undefined || data.category === "LAPORAN_GRUP" || data.category === "LAPORAN_EVENT";
   // Kategori Laporan Grup hanya dibuat dari halaman grup, yang menyertakan groupId.
   if (data.category === "LAPORAN_GRUP" && groupId === undefined) {
     return {
@@ -88,30 +109,37 @@ export async function createReportAction(
     let report: { id: number; slug: string } | undefined;
     for (let attempt = 0; attempt < 3 && !report; attempt++) {
       try {
-        report = await prisma.report.create({
-          data: {
-            ...data,
-            ...groupData,
-            slug: generateReportSlug(data.title),
-            occurredAt: new Date(`${occurredAt}T00:00:00.000Z`),
-            authorId: user.id,
-            photos: photo
-              ? {
-                  create: {
-                    url: photo.url,
-                    publicId: photo.publicId,
-                    format: photo.format,
-                    bytes: photo.bytes,
-                    width: photo.width,
-                    height: photo.height,
-                  },
-                }
-              : undefined,
-            history: {
-              create: { fromStatus: null, toStatus: "UNVERIFIED", changedById: user.id },
+        report = await prisma.$transaction(async (tx) => {
+          const created = await tx.report.create({
+            data: {
+              ...data,
+              categoryOther,
+              ...groupData,
+              slug: generateReportSlug(data.title),
+              occurredAt: new Date(`${occurredAt}T00:00:00.000Z`),
+              authorId: user.id,
+              photos: photo
+                ? {
+                    create: {
+                      url: photo.url,
+                      publicId: photo.publicId,
+                      format: photo.format,
+                      bytes: photo.bytes,
+                      width: photo.width,
+                      height: photo.height,
+                    },
+                  }
+                : undefined,
+              history: {
+                create: { fromStatus: null, toStatus: "UNVERIFIED", changedById: user.id },
+              },
             },
-          },
-          select: { id: true, slug: true },
+            select: { id: true, slug: true, history: { select: { id: true } } },
+          });
+          const initialHistory = created.history[0];
+          if (!initialHistory) throw new Error("Riwayat awal laporan tidak ditemukan");
+          await notifyReportReviewers(tx, initialHistory.id, notifyModerators);
+          return { id: created.id, slug: created.slug };
         });
       } catch (error) {
         if ((error as { code?: string }).code !== "P2002") throw error;
@@ -120,7 +148,11 @@ export async function createReportAction(
     if (!report) throw new Error("Slug unik tidak dapat dibuat");
 
     revalidatePath("/laporan");
-    emitReportEvent({ slug: report.slug, authorId: user.id, visibility: data.visibility }, "created");
+    emitReportEvent(
+      { slug: report.slug, authorId: user.id, visibility: data.visibility },
+      "created",
+      notifyModerators,
+    );
     return { ok: true, id: report.id, slug: report.slug };
   } catch (error) {
     console.error("[report] Gagal membuat laporan:", (error as Error).message);
@@ -160,20 +192,26 @@ export async function createForumPostReportAction(input: unknown): Promise<Actio
   ].filter(Boolean).join("\n\n");
 
   try {
-    const report = await prisma.report.create({
-      data: {
-        title: "Laporan konten forum",
-        description: description.slice(0, 1000),
-        location: "Forum",
-        category: "KONTEN_FORUM",
-        visibility: "PRIVATE",
-        occurredAt: new Date(),
-        authorId: user.id,
-        forumPostId: post.id,
-        history: { create: { fromStatus: null, toStatus: "UNVERIFIED", changedById: user.id } },
-        slug: generateReportSlug("Laporan konten forum"),
-      },
-      select: { id: true, slug: true },
+    const report = await prisma.$transaction(async (tx) => {
+      const created = await tx.report.create({
+        data: {
+          title: "Laporan konten forum",
+          description: description.slice(0, 1000),
+          location: "Forum",
+          category: "KONTEN_FORUM",
+          visibility: "PRIVATE",
+          occurredAt: new Date(),
+          authorId: user.id,
+          forumPostId: post.id,
+          history: { create: { fromStatus: null, toStatus: "UNVERIFIED", changedById: user.id } },
+          slug: generateReportSlug("Laporan konten forum"),
+        },
+        select: { id: true, slug: true, history: { select: { id: true } } },
+      });
+      const initialHistory = created.history[0];
+      if (!initialHistory) throw new Error("Riwayat awal laporan tidak ditemukan");
+      await notifyReportReviewers(tx, initialHistory.id, true);
+      return { id: created.id, slug: created.slug };
     });
     revalidatePath("/moderator");
     revalidatePath("/admin/laporan");
@@ -225,13 +263,20 @@ export async function updateReportStatusAction(input: unknown): Promise<ActionRe
       });
       if (count === 0) throw new Error("STATUS_CHANGED");
 
-      await tx.reportStatusHistory.create({
+      const history = await tx.reportStatusHistory.create({
         data: {
           reportId,
           fromStatus: report.status,
           toStatus: status,
           note: note ?? null,
           changedById: user.id,
+        },
+      });
+
+      await tx.reportStatusNotification.create({
+        data: {
+          recipientId: report.authorId,
+          statusHistoryId: history.id,
         },
       });
     });
@@ -246,8 +291,43 @@ export async function updateReportStatusAction(input: unknown): Promise<ActionRe
   revalidatePath("/laporan");
   revalidatePath(`/laporan/${report.slug}`);
   revalidatePath("/admin/laporan");
+  revalidatePath("/notifikasi");
   emitReportEvent(report, "status");
   return { ok: true };
+}
+
+export async function markReportStatusNotificationReadAction(input: unknown): Promise<ActionResult> {
+  const { user } = await requireRole(["USER", "MODERATOR", "ADMIN"]);
+  const parsed = markReportStatusNotificationReadSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Notifikasi tidak valid" };
+
+  try {
+    const notification = await prisma.reportStatusNotification.findFirst({
+      where: { id: parsed.data.notificationId, recipientId: user.id },
+      select: { id: true, isRead: true },
+    });
+    if (!notification) return { ok: false, error: "Notifikasi tidak ditemukan" };
+    if (!notification.isRead) {
+      const { count } = await prisma.reportStatusNotification.updateMany({
+        where: { id: notification.id, recipientId: user.id, isRead: false },
+        data: { isRead: true },
+      });
+      if (count === 0) {
+        const latest = await prisma.reportStatusNotification.findFirst({
+          where: { id: notification.id, recipientId: user.id },
+          select: { isRead: true },
+        });
+        if (!latest) return { ok: false, error: "Notifikasi tidak ditemukan" };
+        if (!latest.isRead) return { ok: false, error: "Gagal memperbarui notifikasi, coba lagi" };
+      }
+    }
+
+    revalidatePath("/notifikasi");
+    return { ok: true };
+  } catch (error) {
+    console.error("[report] Gagal menandai notifikasi:", (error as Error).message);
+    return { ok: false, error: "Gagal memperbarui notifikasi, coba lagi" };
+  }
 }
 
 // Mendukung ("Bantu Laporan") atau mencabut dukungan. Satu pengguna satu dukungan per laporan.
@@ -358,7 +438,11 @@ export async function updateReportAction(
       // mencegah perubahan yang masuk tepat setelah admin memverifikasi atau menolak.
       const { count } = await tx.report.updateMany({
         where: { id: reportId, status: "UNVERIFIED" },
-        data: { ...data, occurredAt: new Date(`${occurredAt}T00:00:00.000Z`) },
+        data: {
+          ...data,
+          categoryOther: data.category === "LAINNYA" ? data.categoryOther ?? null : null,
+          occurredAt: new Date(`${occurredAt}T00:00:00.000Z`),
+        },
       });
       if (count === 0) throw new Error("STATUS_CHANGED");
 

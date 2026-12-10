@@ -24,6 +24,7 @@ export type ReportRow = {
   description: string;
   location: string;
   category: ReportItem["category"];
+  categoryOther?: string | null;
   status: ReportStatus;
   visibility: ReportVisibility;
   occurredAt: Date;
@@ -53,6 +54,7 @@ export function toReportItem(row: ReportRow, viewerId: number): ReportItem {
     description: row.description,
     location: row.location,
     category: row.category,
+    ...(row.categoryOther ? { categoryOther: row.categoryOther } : {}),
     groupId: row.groupId ?? null,
     groupName: row.group?.name ?? null,
     status: row.status,
