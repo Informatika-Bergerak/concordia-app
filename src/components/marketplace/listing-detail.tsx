@@ -227,6 +227,28 @@ export function ListingDetailView({
           </div>
           {notice && <p className={styles.note} role="status">{notice}</p>}
 
+          <section className={styles.block} aria-labelledby="penjual">
+            <h2 id="penjual">Penjual</h2>
+            <div className={styles.sellerRow}>
+              <Avatar name={listing.seller.name} src={listing.seller.photo} size={40} />
+              <div className={styles.sellerText}>
+                <p className={styles.sellerName}>{listing.seller.name}</p>
+                {listing.seller.major && <p className={styles.sellerMajor}>{listing.seller.major}</p>}
+              </div>
+            </div>
+
+            <h3>Detail</h3>
+            <dl className={styles.specList}>
+              {listing.details.map((item) => (
+                <div key={item.label} className={styles.specRow}><dt>{item.label}</dt><dd>{item.value}</dd></div>
+              ))}
+              <div className={styles.specRow}>
+                <dt>Preferensi Penjualan</dt>
+                <dd>{[listing.allowCod && "Pertemuan Publik (COD)", listing.allowShipping && "Pengantaran (Ekspedisi)"].filter(Boolean).join(", ")}</dd>
+              </div>
+            </dl>
+          </section>
+
           <section className={styles.block} aria-labelledby="diskusi">
             <h2 id="diskusi">Komentar dan Diskusi</h2>
             {!isAdmin && (
@@ -282,28 +304,6 @@ export function ListingDetailView({
                 ))}
               </ul>
             )}
-          </section>
-
-          <section className={styles.block} aria-labelledby="penjual">
-            <h2 id="penjual">Penjual</h2>
-            <div className={styles.sellerRow}>
-              <Avatar name={listing.seller.name} src={listing.seller.photo} size={40} />
-              <div className={styles.sellerText}>
-                <p className={styles.sellerName}>{listing.seller.name}</p>
-                {listing.seller.major && <p className={styles.sellerMajor}>{listing.seller.major}</p>}
-              </div>
-            </div>
-
-            <h3>Detail</h3>
-            <dl className={styles.specList}>
-              {listing.details.map((item) => (
-                <div key={item.label} className={styles.specRow}><dt>{item.label}</dt><dd>{item.value}</dd></div>
-              ))}
-              <div className={styles.specRow}>
-                <dt>Preferensi Penjualan</dt>
-                <dd>{[listing.allowCod && "Pertemuan Publik (COD)", listing.allowShipping && "Pengantaran (Ekspedisi)"].filter(Boolean).join(", ")}</dd>
-              </div>
-            </dl>
           </section>
         </div>
       </div>
