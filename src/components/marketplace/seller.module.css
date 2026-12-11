@@ -395,6 +395,13 @@
   padding-top: 12px;
 }
 
+.tabPanelScrollable {
+  max-height: clamp(220px, 45vh, 480px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
 .commentItem {
   display: flex;
   gap: 12px;

@@ -221,12 +221,6 @@
   cursor: not-allowed;
 }
 
-@media (max-width: 767px) {
-  .cardManage {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 .cardMedia {
   position: relative;
 }
@@ -621,6 +615,10 @@
   display: grid;
   gap: 6px;
   font-size: 0.875rem;
+  max-height: clamp(180px, 42vh, 420px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
 }
 
 .sellerRow {
