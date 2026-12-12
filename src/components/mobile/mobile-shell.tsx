@@ -45,7 +45,7 @@ export function MobileShell({ user, people, unreadNotificationCount, children }:
   const drawerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
 
-  useRealtimeRefresh([], { includeUser: true, types: ["report.status"] });
+  useRealtimeRefresh([], { includeUser: true, types: ["report.status", "event.moderation"] });
   useXStickyNav(sidebarRef, stageRef, 16, `${showTopBar}-${isChatStage}`);
   useXStickyNav(rightSidebarRef, stageRef, 16, `${showTopBar}-${isChatStage}-${isBerandaRoute}`);
 

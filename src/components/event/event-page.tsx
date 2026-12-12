@@ -130,7 +130,11 @@ export function EventPage({ initialEvents, joinedGroups, initialEventId = null, 
     const result = await createEventAction({ ...newEvent, startDate: newEvent.startDate, endDate: newEvent.endDate });
     if (!result.ok) return showToast(result.error);
     setModalCreateOpen(false);
-    showToast("Event berhasil dibuat dan dipublikasikan!");
+    showToast(
+      result.pendingModeration
+        ? "Pengajuan event dikirim! Menunggu konfirmasi admin/moderator sebelum tampil ke publik."
+        : "Event berhasil dibuat dan dipublikasikan!",
+    );
     refreshEvents();
   }
 
@@ -195,8 +199,11 @@ export function EventPage({ initialEvents, joinedGroups, initialEventId = null, 
       <EventToolbar
         showFilters={showFilters}
         onToggleFilters={() => setShowFilters((v) => !v)}
-        onCreateClick={() => setModalCreateOpen(true)}
+        onCreateClick={() => {
+          if (currentUser.role !== "ADMIN") setModalCreateOpen(true);
+        }}
         onManageClick={() => setModalManageOpen(true)}
+        canCreateEvent={currentUser.role !== "ADMIN"}
         selectedDate={selectedDate}
         onSelectDate={(date) => setSelectedDate(date)}
         events={events}
@@ -295,7 +302,7 @@ export function EventPage({ initialEvents, joinedGroups, initialEventId = null, 
       )}
 
       {/* Modals */}
-      {modalCreateOpen && (
+      {modalCreateOpen && currentUser.role !== "ADMIN" && (
         <CreateEventModal
           currentUser={currentUser}
           joinedGroups={joinedGroups}

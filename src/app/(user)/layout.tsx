@@ -3,13 +3,16 @@ import { MobileShell } from "@/components/mobile/mobile-shell";
 import { requireRole } from "@/lib/auth/guards";
 import { getSuggestedPeople } from "@/modules/friends/queries";
 import { getUnreadReportStatusNotificationCount } from "@/modules/report/queries";
+import { getUnreadEventModerationNotificationCount } from "@/modules/event/queries";
 
 export default async function UserLayout({ children }: { children: ReactNode }) {
   const { user } = await requireRole(["USER", "MODERATOR", "ADMIN"]);
-  const [people, unreadNotificationCount] = await Promise.all([
+  const [people, unreadReportCount, unreadEventCount] = await Promise.all([
     getSuggestedPeople(6),
     getUnreadReportStatusNotificationCount(user.id),
+    getUnreadEventModerationNotificationCount(user.id),
   ]);
+  const unreadNotificationCount = unreadReportCount + unreadEventCount;
 
   return (
     <MobileShell
