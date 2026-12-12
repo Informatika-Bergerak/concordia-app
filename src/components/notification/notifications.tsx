@@ -3,7 +3,8 @@
 import { Bell, CheckCheck } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
+import { useRealtimeRefresh } from "@/lib/realtime/use-realtime";
 import { markAllNotificationsReadAction, markNotificationReadAction } from "@/modules/notification/actions";
 import type { NotificationItem } from "@/modules/notification/types";
 import styles from "./notifications.module.css";
@@ -18,6 +19,9 @@ export function Notifications({ items }: { items: NotificationItem[] }) {
   const router = useRouter();
   const [notifications, setNotifications] = useState(items);
   const [pending, startTransition] = useTransition();
+  useRealtimeRefresh([], { includeUser: true, types: ["notification.", "report."] });
+
+  useEffect(() => setNotifications(items), [items]);
   const unread = notifications.some((item) => !item.isRead);
 
   function markRead(id: number) {

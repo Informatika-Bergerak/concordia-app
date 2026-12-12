@@ -5,7 +5,6 @@ import { requireRole } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db";
 import { publish } from "@/lib/realtime/hub";
 import { topics } from "@/lib/realtime/topics";
-import { createNotification } from "@/modules/notification/service";
 import { getDirectThreadByPartner, searchChatCandidates } from "./queries";
 import { canEditDirectMessage, canMessageRecipient, canonicalPair, isDirectParticipant } from "./rules";
 import {
@@ -77,13 +76,6 @@ export async function sendDirectMessageToUserAction(
 
     revalidatePath("/chat");
     revalidatePath(`/chat/${result.conversationId}`);
-    await createNotification({
-      recipientId,
-      kind: "chat.message",
-      title: "Pesan baru",
-      body: `${user.name} mengirim pesan kepada Anda.`,
-      href: `/chat/${result.conversationId}`,
-    });
     emitDirectMessage(userOneId, userTwoId, result.conversationId);
     return { ok: true, ...result };
   } catch (error) {
@@ -147,14 +139,6 @@ export async function sendDirectMessageAction(
 
     revalidatePath("/chat");
     revalidatePath(`/chat/${conversationId}`);
-    const recipientId = senderIsOne ? conv.userTwoId : conv.userOneId;
-    await createNotification({
-      recipientId,
-      kind: "chat.message",
-      title: "Pesan baru",
-      body: `${user.name} mengirim pesan kepada Anda.`,
-      href: `/chat/${conversationId}`,
-    });
     emitDirectMessage(conv.userOneId, conv.userTwoId, conversationId);
     return { ok: true, messageId };
   } catch (error) {

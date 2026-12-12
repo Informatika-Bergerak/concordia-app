@@ -23,6 +23,11 @@ export function emitReportEvent(
   publish(targets, `report.${kind}`, { slug: report.slug });
 }
 
+/** Memperbarui inbox notifikasi penerima tanpa mengirim data laporan pribadi. */
+export function emitNotificationEvent(recipientId: number): void {
+  publish([topics.user(recipientId)], "notification.created");
+}
+
 /** Laporan konten forum selalu Private: hanya petugas dan pelapornya yang diberi tahu. */
 export function emitForumReportEvent(report: { slug: string; authorId: number }): void {
   publish(
