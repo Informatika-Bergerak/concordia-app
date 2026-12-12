@@ -1,0 +1,13 @@
+.list { max-width: 680px; margin: 0 auto; background: var(--surface); }
+.header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px; border-bottom: 1px solid var(--line); }
+.header h1 { margin: 0; font-size: 1.25rem; }
+.header button { display: inline-flex; align-items: center; gap: 6px; min-height: var(--touch-min); border: 0; background: transparent; color: var(--brand-primary); font: inherit; font-weight: 700; cursor: pointer; }
+.item { position: relative; display: grid; gap: 4px; width: 100%; padding: 16px 20px 16px 28px; border: 0; border-bottom: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.item:hover { background: var(--brand-tint); }
+.item:focus-visible, .header button:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: -2px; }
+.item strong { font-size: .9375rem; }
+.item span, .item time { color: var(--ink-muted); font-size: .8125rem; line-height: 1.4; }
+.unread { background: color-mix(in srgb, var(--brand-tint) 58%, var(--surface)); }
+.unread::before { position: absolute; top: 24px; left: 10px; width: 9px; height: 9px; border-radius: 50%; background: var(--brand-primary); content: ""; }
+.empty { display: grid; place-items: center; gap: 8px; padding: 56px 20px; color: var(--ink-muted); text-align: center; }
+.empty p { margin: 0; }

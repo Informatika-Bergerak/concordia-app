@@ -2,8 +2,9 @@ import "server-only";
 
 import type { Role } from "@/generated/prisma/enums";
 import { prisma } from "@/lib/db";
-import { canUseMarketplace } from "@/modules/marketplace/rules";
 import { getUnreadEventModerationNotificationCount } from "@/modules/event/queries";
+import { canUseMarketplace } from "@/modules/marketplace/rules";
+import { getUnreadNotificationCount } from "@/modules/notification/queries";
 
 export type NavigationBadgeCounts = {
   notifications: number;
@@ -13,8 +14,8 @@ export type NavigationBadgeCounts = {
 };
 
 export async function getNavigationBadgeCounts(userId: number, role: Role): Promise<NavigationBadgeCounts> {
-  const [reportNotifications, eventNotifications, friends, groups, directUnread, marketplaceUnread] = await Promise.all([
-    prisma.reportStatusNotification.count({ where: { recipientId: userId, isRead: false } }),
+  const [notifications, eventNotifications, friends, groups, directUnread, marketplaceUnread] = await Promise.all([
+    getUnreadNotificationCount(userId),
     getUnreadEventModerationNotificationCount(userId),
     prisma.friendRequest.count({ where: { recipientId: userId, status: "PENDING" } }),
     prisma.groupJoinRequest.count({
@@ -41,5 +42,5 @@ export async function getNavigationBadgeCounts(userId: number, role: Role): Prom
     0,
   );
 
-  return { notifications: reportNotifications + eventNotifications, friends, groups, chat: direct + marketplace };
+  return { notifications: notifications + eventNotifications, friends, groups, chat: direct + marketplace };
 }

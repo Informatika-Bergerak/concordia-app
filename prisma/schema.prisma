@@ -107,6 +107,7 @@ model User {
   reports                      Report[]
   reportStatusNotifications    ReportStatusNotification[]
   eventModerationNotifications EventModerationNotification[]
+  notifications                Notification[]
   reportSupports               ReportSupport[]
   listings                 Listing[]
   listingSaves             ListingSave[]
@@ -510,6 +511,20 @@ model ReportStatusNotification {
 
   @@index([recipientId, isRead, createdAt])
   @@index([statusHistoryId])
+}
+
+model Notification {
+  id          Int      @id @default(autoincrement())
+  recipientId Int
+  recipient   User     @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  kind        String   @db.VarChar(40)
+  title       String   @db.VarChar(160)
+  body        String   @db.VarChar(500)
+  href        String?  @db.VarChar(500)
+  isRead      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  @@index([recipientId, isRead, createdAt])
 }
 
 // Dukungan ("Bantu Laporan"): satu pengguna hanya boleh mendukung satu laporan satu kali.

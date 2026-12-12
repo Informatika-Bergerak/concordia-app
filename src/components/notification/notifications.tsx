@@ -1,0 +1,57 @@
+"use client";
+
+import { Bell, CheckCheck } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import { markAllNotificationsReadAction, markNotificationReadAction } from "@/modules/notification/actions";
+import type { NotificationItem } from "@/modules/notification/types";
+import styles from "./notifications.module.css";
+
+function when(value: string) {
+  const minutes = Math.round((new Date(value).getTime() - Date.now()) / 60_000);
+  if (Math.abs(minutes) < 60) return new Intl.RelativeTimeFormat("id", { numeric: "auto" }).format(minutes, "minute");
+  return new Intl.RelativeTimeFormat("id", { numeric: "auto" }).format(Math.round(minutes / 60), "hour");
+}
+
+export function Notifications({ items }: { items: NotificationItem[] }) {
+  const router = useRouter();
+  const [notifications, setNotifications] = useState(items);
+  const [pending, startTransition] = useTransition();
+  const unread = notifications.some((item) => !item.isRead);
+
+  function markRead(id: number) {
+    startTransition(async () => {
+      const result = await markNotificationReadAction({ notificationId: id });
+      if (result.ok) setNotifications((current) => current.map((item) => item.id === id ? { ...item, isRead: true } : item));
+      router.refresh();
+    });
+  }
+
+  function markAllRead() {
+    startTransition(async () => {
+      await markAllNotificationsReadAction();
+      setNotifications((current) => current.map((item) => ({ ...item, isRead: true })));
+      router.refresh();
+    });
+  }
+
+  return (
+    <section className={styles.list} aria-label="Daftar notifikasi">
+      <header className={styles.header}>
+        <h1>Notifikasi</h1>
+        {unread && <button type="button" onClick={markAllRead} disabled={pending}><CheckCheck size={17} aria-hidden="true" /> Tandai semua dibaca</button>}
+      </header>
+      {notifications.length === 0 ? (
+        <div className={styles.empty}><Bell size={28} aria-hidden="true" /><p>Belum ada notifikasi.</p></div>
+      ) : notifications.map((item) => {
+        const content = <><strong>{item.title}</strong><span>{item.body}</span><time dateTime={item.createdAt}>{when(item.createdAt)}</time></>;
+        return item.href ? (
+          <Link key={item.id} href={item.href} className={`${styles.item} ${item.isRead ? "" : styles.unread}`} onClick={() => !item.isRead && markRead(item.id)}>{content}</Link>
+        ) : (
+          <button key={item.id} type="button" className={`${styles.item} ${item.isRead ? "" : styles.unread}`} onClick={() => markRead(item.id)} disabled={pending}>{content}</button>
+        );
+      })}
+    </section>
+  );
+}
