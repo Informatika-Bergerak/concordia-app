@@ -6,6 +6,8 @@ import { requireRole } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db";
 import { emitGroupEvent } from "@/lib/realtime/group-events";
 import { emitEventUpdate } from "@/lib/realtime/event-events";
+import { publish } from "@/lib/realtime/hub";
+import { topics } from "@/lib/realtime/topics";
 
 const eventInput = z.object({
   title: z.string().trim().min(1).max(200),
@@ -29,7 +31,7 @@ function date(value: string) {
 }
 
 export async function createEventAction(input: unknown) {
-  const { user } = await requireRole(["USER", "MODERATOR", "ADMIN"]);
+  const { user } = await requireRole(["USER", "MODERATOR"]);
   const parsed = eventInput.safeParse(input);
   if (!parsed.success) return { ok: false as const, error: "Data event tidak valid" };
   const value = parsed.data;
@@ -42,11 +44,15 @@ export async function createEventAction(input: unknown) {
     return { ok: false as const, error: "Tanggal dan waktu selesai tidak boleh sebelum tanggal mulai" };
   }
 
+  const isCustomLocation = value.groupId === null;
+  const moderationStatus = isCustomLocation ? "PENDING" : "APPROVED";
+
   const event = await prisma.event.create({
     data: {
       ...value,
       startDate: date(value.startDate),
       endDate: date(value.endDate),
+      moderationStatus,
       creatorId: user.id,
       participants: { create: { userId: user.id } },
     },
@@ -54,12 +60,32 @@ export async function createEventAction(input: unknown) {
   });
   revalidatePath("/event");
   revalidatePath("/disukai");
+  revalidatePath("/moderator");
+  revalidatePath("/notifikasi");
   if (value.groupId !== null) {
     revalidatePath(`/grup/${value.groupId}`);
     emitGroupEvent(value.groupId, "event.updated");
   }
-  emitEventUpdate({ type: "event.created", eventId: event.id, groupId: value.groupId });
-  return { ok: true as const, id: String(event.id) };
+  if (isCustomLocation) {
+    const reviewers = await prisma.user.findMany({
+      where: { role: { in: ["ADMIN", "MODERATOR"] }, isActive: true },
+      select: { id: true },
+    });
+    if (reviewers.length > 0) {
+      await prisma.eventModerationNotification.createMany({
+        data: reviewers.map((r) => ({ recipientId: r.id, eventId: event.id, decision: "PENDING" })),
+      });
+    }
+    publish(
+      [topics.reportsAdmin, topics.reportsModerators, ...reviewers.map((r) => topics.user(r.id))],
+      "event.moderation",
+      { eventId: event.id },
+    );
+    emitEventUpdate({ type: "event.moderation", eventId: event.id, groupId: null });
+  } else {
+    emitEventUpdate({ type: "event.created", eventId: event.id, groupId: value.groupId });
+  }
+  return { ok: true as const, id: String(event.id), pendingModeration: isCustomLocation };
 }
 
 export async function updateEventAction(input: unknown) {
@@ -92,7 +118,7 @@ export async function cancelEventAction(input: unknown) {
   if (!parsed.success) return { ok: false as const, error: "Event tidak valid" };
   const event = await prisma.event.findUnique({ where: { id: parsed.data.eventId }, select: { creatorId: true, groupId: true } });
   if (!event || (event.creatorId !== user.id && user.role !== "ADMIN" && user.role !== "MODERATOR")) return { ok: false as const, error: "Tidak memiliki izin" };
-  await prisma.event.update({ where: { id: parsed.data.eventId }, data: { status: "CANCELLED" } });
+  await prisma.event.update({ where: { id: parsed.data.eventId }, data: { status: "CANCELLED", cancelledAt: new Date() } });
   revalidatePath("/event");
   revalidatePath("/disukai");
   if (event.groupId !== null) {
@@ -274,4 +300,79 @@ export async function shareEventToGroupsAction(input: unknown) {
   revalidatePath("/grup");
 
   return { ok: true as const, sentCount: targetGroupIds.length };
+}
+
+const moderateEventInput = z.object({
+  eventId: z.coerce.number().int().positive(),
+  decision: z.enum(["APPROVED", "REJECTED"]),
+});
+
+/** Approves or rejects a pending custom-location event from the moderation panel. */
+export async function moderateEventAction(input: unknown) {
+  await requireRole(["MODERATOR", "ADMIN"]);
+  const parsed = moderateEventInput.safeParse(input);
+  if (!parsed.success) return { ok: false as const, error: "Data moderasi event tidak valid" };
+
+  const { eventId, decision } = parsed.data;
+  const existing = await prisma.event.findUnique({
+    where: { id: eventId },
+    select: { id: true, groupId: true, creatorId: true, moderationStatus: true },
+  });
+  if (!existing) return { ok: false as const, error: "Event tidak ditemukan" };
+
+  await prisma.$transaction([
+    prisma.event.update({
+      where: { id: eventId },
+      data: { moderationStatus: decision },
+    }),
+    prisma.eventModerationNotification.create({
+      data: { recipientId: existing.creatorId, eventId: existing.id, decision },
+    }),
+  ]);
+
+  revalidatePath("/moderator");
+  revalidatePath("/event");
+  revalidatePath("/disukai");
+  revalidatePath("/notifikasi");
+  publish(
+    [topics.reportsAdmin, topics.reportsModerators, topics.user(existing.creatorId)],
+    "event.moderation",
+    { eventId: existing.id },
+  );
+  emitEventUpdate({
+    type: decision === "APPROVED" ? "event.created" : "event.moderation",
+    eventId: existing.id,
+    groupId: existing.groupId,
+  });
+
+  return { ok: true as const };
+}
+
+const markNotificationReadInput = z.object({
+  notificationId: z.coerce.number().int().positive(),
+});
+
+/** Marks an event moderation notification as read for the current user. */
+export async function markEventModerationNotificationReadAction(input: unknown) {
+  const { user } = await requireRole(["USER", "MODERATOR", "ADMIN"]);
+  const parsed = markNotificationReadInput.safeParse(input);
+  if (!parsed.success) return { ok: false as const, error: "Notifikasi tidak valid" };
+
+  const existing = await prisma.eventModerationNotification.findFirst({
+    where: { id: parsed.data.notificationId, recipientId: user.id },
+    select: { id: true, isRead: true },
+  });
+  if (!existing) return { ok: false as const, error: "Notifikasi tidak ditemukan" };
+
+  if (!existing.isRead) {
+    await prisma.eventModerationNotification.updateMany({
+      where: { id: existing.id, recipientId: user.id, isRead: false },
+      data: { isRead: true },
+    });
+  }
+
+  revalidatePath("/notifikasi");
+  revalidatePath("/menu");
+  revalidatePath("/moderator");
+  return { ok: true as const };
 }

@@ -189,13 +189,14 @@ export async function decideGroupJoinRequestAction(input: unknown): Promise<Acti
       if (!request || request.status !== "PENDING") throw new Error("REQUEST_PROCESSED");
 
       if (parsed.data.decision === "ACCEPT") {
+        const joinedAt = new Date();
         await tx.groupMember.upsert({
           where: { groupId_userId: { groupId: parsed.data.groupId, userId: parsed.data.userId } },
-          create: { groupId: parsed.data.groupId, userId: parsed.data.userId, role: "MEMBER" },
-          update: {},
+          create: { groupId: parsed.data.groupId, userId: parsed.data.userId, role: "MEMBER", joinedAt },
+          update: { joinedAt },
         });
         await rewardGroupMemberMilestones(tx, parsed.data.groupId);
-        await tx.groupMessage.create({ data: { groupId: parsed.data.groupId, senderId: user.id, content: `${targetUser?.name ?? "Anggota"} bergabung ke grup`, isSystem: true } });
+        await tx.groupMessage.create({ data: { groupId: parsed.data.groupId, senderId: user.id, content: `${targetUser?.name ?? "Anggota"} bergabung ke grup`, isSystem: true, createdAt: joinedAt } });
       }
       await tx.groupJoinRequest.delete({ where: { groupId_userId: { groupId: parsed.data.groupId, userId: parsed.data.userId } } });
     });
@@ -304,8 +305,9 @@ export async function addGroupMemberAction(input: unknown): Promise<ActionResult
     await prisma.$transaction(async (tx) => {
       const target = await tx.user.findFirst({ where: { id: parsed.data.userId, isActive: true }, select: { name: true } });
       if (!target) throw new Error("USER_NOT_FOUND");
-      await tx.groupMember.create({ data: parsed.data });
-      await tx.groupMessage.create({ data: { groupId: parsed.data.groupId, senderId: user.id, content: `${target.name} ditambahkan ke grup`, isSystem: true } });
+      const joinedAt = new Date();
+      await tx.groupMember.create({ data: { ...parsed.data, joinedAt } });
+      await tx.groupMessage.create({ data: { groupId: parsed.data.groupId, senderId: user.id, content: `${target.name} ditambahkan ke grup`, isSystem: true, createdAt: joinedAt } });
       await rewardGroupMemberMilestones(tx, parsed.data.groupId);
     });
     revalidatePath(`/grup/${parsed.data.groupId}`);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect, useTransition } from "react";
+import { useState, useRef, useEffect, useMemo, useTransition } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -131,6 +131,48 @@ function isSameDay(a: Date, b: Date): boolean {
   );
 }
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function renderTextWithMentions(text: string, members: GroupMemberListItem[]) {
+  const byAlias = new Map<string, GroupMemberListItem>();
+  for (const member of members) {
+    if (member.name.trim()) byAlias.set(member.name.trim().toLowerCase(), member);
+    if (member.username.trim()) byAlias.set(member.username.trim().toLowerCase(), member);
+  }
+  const aliases = [...byAlias.keys()].sort((a, b) => b.length - a.length);
+  if (aliases.length === 0) return <span>{text}</span>;
+
+  const pattern = new RegExp(`@(?:${aliases.map(escapeRegExp).join("|")})(?=$|[^\\p{L}\\p{N}_-])`, "giu");
+  const nodes: React.ReactNode[] = [];
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = pattern.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      nodes.push(text.slice(lastIndex, match.index));
+    }
+    const target = byAlias.get(match[0].slice(1).toLowerCase());
+    if (target) {
+      nodes.push(
+        <Link key={`m-${match.index}`} href={`/profil/${target.userId}`} className={styles.mentionLink}>
+          {match[0]}
+        </Link>,
+      );
+    } else {
+      nodes.push(match[0]);
+    }
+    lastIndex = pattern.lastIndex;
+  }
+
+  if (lastIndex < text.length) {
+    nodes.push(text.slice(lastIndex));
+  }
+
+  return <span>{nodes}</span>;
+}
+
 export function GroupChat({ group, messages: initialMessages, currentUserId, members, joinRequests, groupEvents, canManage }: GroupChatProps) {
   const [messages, setMessages] = useState(initialMessages);
   const [text, setText] = useState("");
@@ -152,6 +194,8 @@ export function GroupChat({ group, messages: initialMessages, currentUserId, mem
   const [deleteTarget, setDeleteTarget] = useState<number | null>(null);
   const [showMembers, setShowMembers] = useState(false);
   const [joiningEventId, setJoiningEventId] = useState<number | null>(null);
+  const [mentionState, setMentionState] = useState<{ start: number; end: number; query: string } | null>(null);
+  const [mentionIndex, setMentionIndex] = useState(0);
   const [isPending, startTransition] = useTransition();
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -314,6 +358,7 @@ export function GroupChat({ group, messages: initialMessages, currentUserId, mem
       }
       setText("");
       setReplyTo(null);
+      setMentionState(null);
       router.refresh();
       inputRef.current?.focus();
     } catch (submitError) {
@@ -321,6 +366,50 @@ export function GroupChat({ group, messages: initialMessages, currentUserId, mem
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const mentionSuggestions = useMemo(() => {
+    if (!mentionState) return [];
+    const q = mentionState.query.trim().toLowerCase();
+    return members
+      .filter(
+        (member) =>
+          member.userId !== currentUserId &&
+          (!q ||
+            member.name.toLowerCase().includes(q) ||
+            member.username.toLowerCase().includes(q)),
+      )
+      .slice(0, 6);
+  }, [mentionState, members, currentUserId]);
+
+  const updateMentionFromInput = (value: string, cursorPos: number | null) => {
+    const pos = cursorPos ?? value.length;
+    const beforeCursor = value.slice(0, pos);
+    const match = beforeCursor.match(/(?:^|\s)@([^\s@]{0,40})$/);
+    if (!match) {
+      setMentionState(null);
+      return;
+    }
+    const query = match[1] ?? "";
+    const start = pos - query.length - 1;
+    setMentionState({ start, end: pos, query });
+    setMentionIndex(0);
+  };
+
+  const selectMention = (member: GroupMemberListItem) => {
+    if (!mentionState) return;
+    const token = `@${member.name} `;
+    const nextText = `${text.slice(0, mentionState.start)}${token}${text.slice(mentionState.end)}`;
+    const nextCursor = mentionState.start + token.length;
+    setText(nextText);
+    setMentionState(null);
+    setMentionIndex(0);
+    window.setTimeout(() => {
+      const input = inputRef.current;
+      if (!input) return;
+      input.focus();
+      input.setSelectionRange(nextCursor, nextCursor);
+    }, 0);
   };
 
   const scrollToMessage = (messageId: number) => {
@@ -447,7 +536,7 @@ export function GroupChat({ group, messages: initialMessages, currentUserId, mem
       ? content.match(/\/event\?event=(\d+)/)
       : null;
     if (!match) {
-      return <span>{content}</span>;
+      return renderTextWithMentions(content, members);
     }
 
     const eventId = Number(match[1]);
@@ -578,8 +667,17 @@ export function GroupChat({ group, messages: initialMessages, currentUserId, mem
           )}
         </div>
         <div className={styles.chatHeaderInfo}>
-          <button type="button" className={styles.chatHeaderName} onClick={() => setShowMembers(true)}>{group.name}</button>
+          <div className={styles.chatHeaderName}>{group.name}</div>
         </div>
+        <button
+          type="button"
+          className={styles.chatHeaderMenuBtn}
+          onClick={() => setShowMembers(true)}
+          aria-label="Info grup"
+          title="Info grup"
+        >
+          <MoreVertical size={20} />
+        </button>
       </div>
 
       {showMembers && <GroupInformation group={group} members={members} joinRequests={joinRequests} groupEvents={groupEvents} currentUserId={currentUserId} canManage={canManage} onClose={() => setShowMembers(false)} onUpdated={() => router.refresh()} />}
@@ -837,8 +935,72 @@ export function GroupChat({ group, messages: initialMessages, currentUserId, mem
           </div>
         </div>
       )}
-      <form className={styles.chatInput} onSubmit={handleSend}>
-        <input ref={inputRef} type="text" placeholder={editingTarget ? "Edit pesan..." : "Ketik pesan..."} value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} autoComplete="off" aria-label={editingTarget ? "Edit pesan" : "Tulis pesan"} disabled={isSubmitting} />
+      {mentionSuggestions.length > 0 && (
+        <div className={styles.mentionDropdown} role="listbox" aria-label="Pilih anggota untuk di-mention">
+          {mentionSuggestions.map((member, index) => (
+            <button
+              key={member.userId}
+              type="button"
+              role="option"
+              aria-selected={index === mentionIndex}
+              className={`${styles.mentionItem} ${index === mentionIndex ? styles.mentionItemActive : ""}`}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                selectMention(member);
+              }}
+            >
+              <span className={styles.mentionAvatar}>
+                {member.photo ? (
+                  <Image src={member.photo} alt={member.name} width={28} height={28} unoptimized />
+                ) : (
+                  getInitials(member.name)
+                )}
+              </span>
+              <span className={styles.mentionText}>
+                <strong>{member.name}</strong>
+                {member.username && <small>@{member.username}</small>}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+      <form className={styles.chatInput} onSubmit={(e) => { setMentionState(null); void handleSend(e); }}>
+        <input
+          ref={inputRef}
+          type="text"
+          placeholder={editingTarget ? "Edit pesan..." : "Ketik pesan... (gunakan @ untuk mention)"}
+          value={text}
+          onChange={(e) => {
+            const val = e.target.value;
+            setText(val);
+            updateMentionFromInput(val, e.target.selectionStart);
+          }}
+          onClick={(e) => updateMentionFromInput(e.currentTarget.value, e.currentTarget.selectionStart)}
+          onKeyUp={(e) => {
+            if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Enter" || e.key === "Escape") return;
+            updateMentionFromInput(e.currentTarget.value, e.currentTarget.selectionStart);
+          }}
+          onKeyDown={(e) => {
+            if (mentionSuggestions.length === 0) return;
+            if (e.key === "ArrowDown") {
+              e.preventDefault();
+              setMentionIndex((prev) => (prev + 1) % mentionSuggestions.length);
+            } else if (e.key === "ArrowUp") {
+              e.preventDefault();
+              setMentionIndex((prev) => (prev - 1 + mentionSuggestions.length) % mentionSuggestions.length);
+            } else if (e.key === "Enter" || e.key === "Tab") {
+              e.preventDefault();
+              selectMention(mentionSuggestions[mentionIndex] ?? mentionSuggestions[0]);
+            } else if (e.key === "Escape") {
+              e.preventDefault();
+              setMentionState(null);
+            }
+          }}
+          maxLength={2000}
+          autoComplete="off"
+          aria-label={editingTarget ? "Edit pesan" : "Tulis pesan"}
+          disabled={isSubmitting}
+        />
         <input ref={imageInputRef} type="file" accept={UPLOAD_RULES.image.mimes.join(",")} hidden onChange={(e) => handleMediaChange(e, "image")} />
         <input ref={videoInputRef} type="file" accept={UPLOAD_RULES.video.mimes.join(",")} hidden onChange={(e) => handleMediaChange(e, "video")} />
         <div ref={mediaMenuWrapRef} className={styles.mediaBtnWrap}>

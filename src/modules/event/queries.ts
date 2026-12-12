@@ -1,7 +1,8 @@
 import { prisma } from "@/lib/db";
 import { emitEventUpdate } from "@/lib/realtime/event-events";
 import { emitGroupEvent } from "@/lib/realtime/group-events";
-import type { EventItem, EventStatus } from "./types";
+import { getDisplayName } from "@/lib/users/display-name";
+import type { EventItem, EventModerationNotificationItem, EventStatus, PendingEventItem } from "./types";
 
 function dateString(value: Date) {
   return value.toISOString().slice(0, 10);
@@ -70,17 +71,26 @@ const eventInclude = {
   interests: { select: { userId: true } },
 } as const;
 
-/** Deletes events that ended at least 1 hour ago so finished events are cleaned up automatically. */
+/** Deletes events that ended or were cancelled at least 1 hour ago so finished/cancelled events are cleaned up automatically. */
 export async function cleanupExpiredEvents() {
   const now = Date.now();
   const oneHourMs = 60 * 60 * 1000;
   const cutoffDate = new Date(now + 24 * oneHourMs);
   const candidates = await prisma.event.findMany({
-    where: { endDate: { lte: cutoffDate } },
-    select: { id: true, endDate: true, endTime: true },
+    where: {
+      OR: [
+        { endDate: { lte: cutoffDate } },
+        { status: "CANCELLED" },
+      ],
+    },
+    select: { id: true, status: true, cancelledAt: true, updatedAt: true, endDate: true, endTime: true },
   });
   const expiredIds = candidates
     .filter((evt) => {
+      if (evt.status === "CANCELLED") {
+        const cancelledMs = (evt.cancelledAt ?? evt.updatedAt).getTime();
+        return Number.isFinite(cancelledMs) && now - cancelledMs >= oneHourMs;
+      }
       const dateStr = evt.endDate.toISOString().slice(0, 10);
       const endMs = new Date(`${dateStr}T${evt.endTime}:00`).getTime();
       return Number.isFinite(endMs) && now - endMs >= oneHourMs;
@@ -114,6 +124,7 @@ export async function getEvents(userId: number): Promise<EventItem[]> {
   await cleanupExpiredEvents();
   const events = await prisma.event.findMany({
     where: {
+      moderationStatus: "APPROVED",
       OR: [
         { groupId: null },
         { group: { members: { some: { userId } } } },
@@ -129,6 +140,7 @@ export async function getLikedEvents(userId: number): Promise<EventItem[]> {
   await cleanupExpiredEvents();
   const events = await prisma.event.findMany({
     where: {
+      moderationStatus: "APPROVED",
       interests: { some: { userId } },
       OR: [
         { groupId: null },
@@ -139,4 +151,75 @@ export async function getLikedEvents(userId: number): Promise<EventItem[]> {
     include: eventInclude,
   });
   return events.map(mapEvent);
+}
+
+/** Fetches custom-location events waiting for moderator/admin confirmation. */
+export async function getPendingModerationEvents(): Promise<PendingEventItem[]> {
+  const events = await prisma.event.findMany({
+    where: { moderationStatus: "PENDING" },
+    orderBy: { createdAt: "desc" },
+    select: {
+      id: true,
+      title: true,
+      location: true,
+      isOnline: true,
+      category: true,
+      startDate: true,
+      startTime: true,
+      endDate: true,
+      endTime: true,
+      createdAt: true,
+      creator: { select: { name: true, nickname: true, username: true } },
+    },
+  });
+
+  return events.map((event) => ({
+    id: event.id,
+    title: event.title,
+    location: event.location,
+    isOnline: event.isOnline,
+    category: event.category,
+    startDate: dateString(event.startDate),
+    startTime: event.startTime,
+    endDate: dateString(event.endDate),
+    endTime: event.endTime,
+    createdAt: event.createdAt.toISOString(),
+    creatorName: getDisplayName(event.creator.nickname, event.creator.name),
+    creatorUsername: event.creator.username,
+  }));
+}
+
+/** Fetches event moderation notifications for a user (admin/moderator or event creator). */
+export async function getEventModerationNotifications(
+  userId: number,
+): Promise<EventModerationNotificationItem[]> {
+  const rows = await prisma.eventModerationNotification.findMany({
+    where: { recipientId: userId },
+    orderBy: { createdAt: "desc" },
+    take: 50,
+    select: {
+      id: true,
+      eventId: true,
+      decision: true,
+      isRead: true,
+      createdAt: true,
+      event: { select: { title: true } },
+    },
+  });
+
+  return rows.map((row) => ({
+    id: row.id,
+    eventId: row.eventId,
+    eventTitle: row.event.title,
+    decision: row.decision,
+    isRead: row.isRead,
+    createdAt: row.createdAt.toISOString(),
+  }));
+}
+
+/** Counts unread event moderation notifications for a user. */
+export async function getUnreadEventModerationNotificationCount(userId: number): Promise<number> {
+  return prisma.eventModerationNotification.count({
+    where: { recipientId: userId, isRead: false },
+  });
 }
