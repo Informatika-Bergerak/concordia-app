@@ -7,6 +7,9 @@ import { rewardGroupMemberMilestones } from "@/modules/trust/group-xp";
 import { createGroupSchema, sendMessageSchema, groupIdSchema } from "./schemas";
 import { z } from "zod";
 import { emitGroupEvent, emitUserEvent } from "@/lib/realtime/group-events";
+import { createNotification } from "@/modules/notification/service";
+import { publish } from "@/lib/realtime/hub";
+import { topics } from "@/lib/realtime/topics";
 
 export type ActionResult<T extends object = object> =
   | ({ ok: true } & T)
@@ -132,7 +135,7 @@ export async function joinPublicGroupAction(input: unknown): Promise<ActionResul
   const { user } = await requireRole(["USER", "MODERATOR", "ADMIN"]);
   const parsed = joinGroupInput.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Grup tidak valid" };
-  const group = await prisma.group.findUnique({ where: { id: parsed.data.groupId }, select: { visibility: true } });
+  const group = await prisma.group.findUnique({ where: { id: parsed.data.groupId }, select: { name: true, visibility: true, creatorId: true, members: { where: { role: "ADMIN" }, select: { userId: true } } } });
   if (!group || group.visibility !== "PUBLIC") return { ok: false, error: "Grup tidak tersedia untuk publik" };
 
   const membership = await prisma.groupMember.findUnique({ where: { groupId_userId: { groupId: parsed.data.groupId, userId: user.id } }, select: { id: true } });
@@ -148,6 +151,15 @@ export async function joinPublicGroupAction(input: unknown): Promise<ActionResul
     revalidatePath(`/grup/${parsed.data.groupId}`);
     emitUserEvent(user.id, "group.joinRequest.created", parsed.data.groupId);
     emitGroupEvent(parsed.data.groupId, "joinRequest.created");
+    const managerIds = [...new Set([group.creatorId, ...group.members.map((member) => member.userId)])];
+    await Promise.all(managerIds.map((recipientId) => createNotification({
+      recipientId,
+      kind: "group.joinRequest",
+      title: "Permintaan masuk grup",
+      body: `${user.name} ingin bergabung ke ${group.name}.`,
+      href: `/grup/${parsed.data.groupId}`,
+    })));
+    publish(managerIds.map(topics.user), "group.joinRequest", { groupId: parsed.data.groupId });
     return { ok: true, status: "PENDING" };
   } catch {
     return { ok: false, error: "Gagal mengajukan permintaan masuk grup" };

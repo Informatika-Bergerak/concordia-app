@@ -192,7 +192,7 @@ export function ListingDetailView({
             ) : (
               <>
                 {conversationId ? (
-                  <Link href={`/marketplace/pesan/${conversationId}`} className={styles.primaryBtn}>
+                  <Link href={`/chat/marketplace/${conversationId}`} className={styles.primaryBtn}>
                     <MessageCircle size={18} aria-hidden="true" /> Buka Percakapan
                   </Link>
                 ) : sold ? (

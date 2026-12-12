@@ -11,6 +11,7 @@ import { getDisplayName } from "@/lib/users/display-name";
 import { parseHashtags } from "@/lib/forum/hashtags";
 import { emitForumEvent } from "@/lib/realtime/forum-events";
 import { getPostByIdForBroadcast } from "./queries";
+import { createNotification } from "@/modules/notification/service";
 
 export type ForumActionResult<T extends object = object> =
   | ({ ok: true } & T)
@@ -97,6 +98,13 @@ export async function createPostAction(input: unknown): Promise<ForumActionResul
         emitForumEvent({ type: "post:created", post: broadcastPost });
       }
     }
+    await Promise.all(uniqueMentionIds.map((recipientId) => createNotification({
+      recipientId,
+      kind: "forum.mention",
+      title: "Anda ditandai dalam postingan",
+      body: `${user.name} menandai Anda dalam sebuah postingan.`,
+      href: `/beranda/post/${post.id}`,
+    })));
     revalidatePath("/beranda");
     revalidatePath("/profil");
     return { ok: true, id: post.id, isPrivate: user.isProfilePrivate };
@@ -215,8 +223,9 @@ export async function togglePostLikeAction(input: unknown): Promise<ForumActionR
   let liked: boolean;
   let count: number;
   let targetUserId: number | undefined;
+  let postAuthorId: number;
   try {
-    ({ liked, count, targetUserId } = await prisma.$transaction(async (tx) => {
+    ({ liked, count, targetUserId, postAuthorId } = await prisma.$transaction(async (tx) => {
       const post = await tx.forumPost.findUnique({
         where: { id: postId },
         select: { id: true, authorId: true, author: { select: { isProfilePrivate: true } } },
@@ -233,6 +242,7 @@ export async function togglePostLikeAction(input: unknown): Promise<ForumActionR
       return {
         liked: !existing,
         count: await tx.forumPostLike.count({ where: { postId } }),
+        postAuthorId: post.authorId,
         targetUserId: post.author.isProfilePrivate ? post.authorId : undefined,
       };
     }));
@@ -248,6 +258,15 @@ export async function togglePostLikeAction(input: unknown): Promise<ForumActionR
     actorId: user.id,
     liked,
   }, targetUserId !== undefined ? { targetUserId } : undefined);
+  if (liked && postAuthorId !== user.id) {
+    await createNotification({
+      recipientId: postAuthorId,
+      kind: "forum.postLike",
+      title: "Postingan Anda disukai",
+      body: `${user.name} menyukai postingan Anda.`,
+      href: `/beranda/post/${postId}`,
+    });
+  }
   revalidatePath("/beranda");
   return { ok: true, liked, count };
 }
@@ -323,6 +342,7 @@ export async function createCommentAction(
     return { ok: false, error: "Postingan tidak ditemukan" };
   }
 
+  let parentAuthorId: number | null = null;
   if (parentId) {
     const parent = await prisma.forumComment.findUnique({
       where: { id: parentId },
@@ -331,6 +351,7 @@ export async function createCommentAction(
     if (!parent || parent.postId !== postId || (parent.author.isProfilePrivate && parent.authorId !== user.id)) {
       return { ok: false, error: "Komentar induk tidak valid" };
     }
+    parentAuthorId = parent.authorId;
   }
 
   const uniqueMentionIds = [...new Set(mentionUserIds)];
@@ -406,6 +427,21 @@ export async function createCommentAction(
       count,
       comment: feedComment,
     }, targetUserId !== undefined ? { targetUserId } : undefined);
+    const recipients = new Map<number, { kind: string; title: string; body: string }>();
+    if (post.authorId !== user.id) recipients.set(post.authorId, {
+      kind: "forum.comment", title: "Komentar baru pada postingan Anda", body: `${user.name} mengomentari postingan Anda.`,
+    });
+    if (parentAuthorId !== null && parentAuthorId !== user.id) recipients.set(parentAuthorId, {
+      kind: "forum.reply", title: "Balasan komentar baru", body: `${user.name} membalas komentar Anda.`,
+    });
+    for (const recipientId of uniqueMentionIds) {
+      if (recipientId !== user.id) recipients.set(recipientId, {
+        kind: "forum.mention", title: "Anda ditandai dalam komentar", body: `${user.name} menandai Anda dalam sebuah komentar.`,
+      });
+    }
+    await Promise.all([...recipients].map(([recipientId, notification]) => createNotification({
+      recipientId, ...notification, href: `/beranda/post/${postId}`,
+    })));
     revalidatePath("/beranda");
     revalidatePath("/profil");
     return {
@@ -510,9 +546,10 @@ export async function toggleCommentLikeAction(
   let liked: boolean;
   let count: number;
   let postId: number;
+  let commentAuthorId: number;
   let targetUserId: number | undefined;
   try {
-    ({ liked, count, postId, targetUserId } = await prisma.$transaction(async (tx) => {
+    ({ liked, count, postId, commentAuthorId, targetUserId } = await prisma.$transaction(async (tx) => {
       const comment = await tx.forumComment.findUnique({
         where: { id: commentId },
         select: {
@@ -543,6 +580,7 @@ export async function toggleCommentLikeAction(
         liked: !existing,
         count: await tx.forumCommentLike.count({ where: { commentId } }),
         postId: comment.postId,
+        commentAuthorId: comment.authorId,
         targetUserId: comment.post.author.isProfilePrivate
           ? comment.post.authorId
           : comment.author.isProfilePrivate
@@ -564,6 +602,15 @@ export async function toggleCommentLikeAction(
     actorId: user.id,
     liked,
   }, targetUserId !== undefined ? { targetUserId } : undefined);
+  if (liked && commentAuthorId !== user.id) {
+    await createNotification({
+      recipientId: commentAuthorId,
+      kind: "forum.commentLike",
+      title: "Komentar Anda disukai",
+      body: `${user.name} menyukai komentar Anda.`,
+      href: `/beranda/post/${postId}`,
+    });
+  }
   revalidatePath("/beranda");
   return { ok: true, liked, count };
 }

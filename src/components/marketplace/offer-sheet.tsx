@@ -118,7 +118,7 @@ export function OfferSheet({ target, onClose }: { target: OfferTarget; onClose: 
             <div className={styles.offerDone} role="status">
               <p><strong>Tawaran {formatRupiah(sent.amount)} terkirim ke penjual.</strong></p>
               <p className={styles.note}>Balasan penjual akan muncul di percakapan Anda.</p>
-              <Link href={`/marketplace/pesan/${sent.conversationId}`} className={styles.primaryBtn}>Buka Percakapan</Link>
+              <Link href={`/chat/marketplace/${sent.conversationId}`} className={styles.primaryBtn}>Buka Percakapan</Link>
               <button type="button" className={styles.linkBtn} onClick={onClose}>Tutup</button>
             </div>
           )}

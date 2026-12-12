@@ -6,7 +6,7 @@ import { prisma } from "@/lib/db";
 import { deleteAsset } from "@/lib/cloudinary/upload";
 import type { Prisma } from "@/generated/prisma/client";
 import { STATUS_LABELS } from "./constants";
-import { emitForumReportEvent, emitReportEvent } from "./realtime";
+import { emitForumReportEvent, emitNotificationEvent, emitReportEvent } from "./realtime";
 import {
   allowedVisibilities,
   canChangeStatus,
@@ -293,6 +293,7 @@ export async function updateReportStatusAction(input: unknown): Promise<ActionRe
   revalidatePath("/admin/laporan");
   revalidatePath("/notifikasi");
   emitReportEvent(report, "status");
+  emitNotificationEvent(report.authorId);
   return { ok: true };
 }
 

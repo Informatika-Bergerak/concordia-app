@@ -66,7 +66,7 @@ export function ConversationView({ conversation, backHref }: Props) {
           return;
         }
         setDraft("");
-        router.replace(`/marketplace/pesan/${result.conversationId}`);
+        router.replace(`/chat/marketplace/${result.conversationId}`);
         return;
       }
       const result = await sendMessageAction({ conversationId: conversation.id, text });

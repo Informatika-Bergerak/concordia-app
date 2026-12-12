@@ -53,7 +53,7 @@ export function MessageSheet({ target, onClose }: { target: MessageTarget; onClo
         setError(result.error);
         return;
       }
-      router.push(`/marketplace/pesan/${result.conversationId}`);
+      router.push(`/chat/marketplace/${result.conversationId}`);
     });
   }
 
