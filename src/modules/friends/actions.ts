@@ -4,6 +4,9 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db";
+import { createNotification } from "@/modules/notification/service";
+import { publish } from "@/lib/realtime/hub";
+import { topics } from "@/lib/realtime/topics";
 
 export type FriendActionResult = { ok: true } | { ok: false; error: string };
 
@@ -53,6 +56,14 @@ export async function sendFriendRequestAction(input: unknown): Promise<FriendAct
   }
 
   refreshFriends(target.id);
+  await createNotification({
+    recipientId: target.id,
+    kind: "friend.request",
+    title: "Permintaan pertemanan baru",
+    body: `${user.name} mengirim permintaan pertemanan kepada Anda.`,
+    href: "/teman",
+  });
+  publish([topics.user(target.id), topics.user(user.id)], "friend.request");
   return { ok: true };
 }
 
@@ -72,6 +83,16 @@ export async function respondFriendRequestAction(input: unknown, accept: boolean
     data: { status: accept ? "ACCEPTED" : "REJECTED" },
   });
   refreshFriends(request.requesterId);
+  if (accept) {
+    await createNotification({
+      recipientId: request.requesterId,
+      kind: "friend.accepted",
+      title: "Permintaan pertemanan diterima",
+      body: `${user.name} menerima permintaan pertemanan Anda.`,
+      href: "/teman",
+    });
+  }
+  publish([topics.user(request.requesterId), topics.user(user.id)], "friend.request");
   return { ok: true };
 }
 
