@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, CheckCheck, FileWarning, UserPlus, UsersRound } from "lucide-react";
+import { Bell, CheckCheck, FileWarning, Heart, MessageCircle, Reply, UserPlus, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
@@ -17,6 +17,9 @@ function when(value: string) {
 }
 
 function iconFor(kind: string) {
+  if (kind === "forum.postLike" || kind === "forum.commentLike") return Heart;
+  if (kind === "forum.reply") return Reply;
+  if (kind === "forum.comment" || kind === "forum.mention") return MessageCircle;
   if (kind.startsWith("friend.")) return UserPlus;
   if (kind.startsWith("group.")) return UsersRound;
   return FileWarning;
