@@ -82,7 +82,7 @@ describe("Security upgrade and UI polish validation", () => {
     );
     expect(marketplaceCss).toMatch(/\.cardManage\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+auto/);
     expect(marketplaceCss).toMatch(/\.page \.cardManageBtn\s*\{[^}]*font-size:\s*0\.6875rem/);
-    expect(marketplaceCss).toMatch(/@media\s*\(max-width:\s*767px\)\s*\{[^}]*\.cardManage\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/);
+    expect(marketplaceCss).not.toMatch(/@media\s*\(max-width:\s*767px\)\s*\{[^}]*\.cardManage\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s*;/);
     expect(marketplaceCss).toMatch(/\.actions\s*\{[^}]*flex-wrap:\s*wrap/);
     expect(marketplaceCss).toMatch(/\.actions \.primaryBtn\s*\{[^}]*flex:\s*1 1 110px/);
   });

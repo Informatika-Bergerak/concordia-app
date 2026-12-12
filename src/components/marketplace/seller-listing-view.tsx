@@ -212,7 +212,12 @@ export function SellerListingView({ listing, comments, conversations, insight }:
           ))}
         </div>
 
-        <div className={styles.tabPanel} role="tabpanel" id="own-panel" aria-labelledby={`own-tab-${tab}`}>
+        <div
+          className={`${styles.tabPanel} ${tab === "comments" || tab === "messages" ? styles.tabPanelScrollable : ""}`}
+          role="tabpanel"
+          id="own-panel"
+          aria-labelledby={`own-tab-${tab}`}
+        >
           {tab === "comments" && (
             comments.length === 0 ? (
               <p className={base.empty}>Belum ada komentar.</p>
