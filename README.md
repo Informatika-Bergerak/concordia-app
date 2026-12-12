@@ -8,7 +8,7 @@
 5. Mulai server development: `npm run dev`
 6. Buka [http://localhost:3000](http://localhost:3000)
 
-## 📁 Struktur Modul
+## 📁 Struktur Modul 
 Proyek ini menggunakan arsitektur Modular Monolith dengan pembagian direktori:
 - `src/modules/forum`: Mengelola diskusi dan postingan pengguna.
 - `src/modules/activities`: Mengelola event, kegiatan, dan partisipasi.
@@ -22,3 +22,4 @@ Proyek ini menggunakan arsitektur Modular Monolith dengan pembagian direktori:
 - **ORM:** Prisma
 - **Authentication:** NextAuth.js
 - **Penyimpanan Foto/File:** Cloudinary
+-

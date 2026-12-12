@@ -49,11 +49,14 @@ export async function getPublicGroupsByUser(userId: number, viewerId?: number): 
 }
 
 export async function getUserGroups(userId: number): Promise<GroupListItem[]> {
-  const memberships = await prisma.groupMember.findMany({ where: { userId }, select: { group: { select: { id: true, name: true, description: true, photo: true, createdAt: true, _count: { select: { members: true } }, messages: { where: { deletedAt: null }, take: 1, orderBy: { createdAt: "desc" }, select: { content: true, createdAt: true, senderId: true } } } } }, orderBy: { group: { updatedAt: "desc" } } });
-  const senderIds = memberships.flatMap(({ group }) => group.messages.map((message) => message.senderId));
+  const memberships = await prisma.groupMember.findMany({ where: { userId }, select: { joinedAt: true, group: { select: { id: true, name: true, description: true, photo: true, createdAt: true, _count: { select: { members: true } }, messages: { where: { deletedAt: null }, take: 1, orderBy: { createdAt: "desc" }, select: { content: true, createdAt: true, senderId: true } } } } }, orderBy: { group: { updatedAt: "desc" } } });
+  const visibleMessages = memberships.flatMap(({ joinedAt, group }) =>
+    group.messages.filter((message) => message.createdAt >= joinedAt),
+  );
+  const senderIds = visibleMessages.map((message) => message.senderId);
   const senders = senderIds.length ? await prisma.user.findMany({ where: { id: { in: [...new Set(senderIds)] } }, select: { id: true, name: true, nickname: true } }) : [];
   const senderMap = new Map(senders.map((sender) => [sender.id, getDisplayName(sender.nickname, sender.name)]));
-  return memberships.map(({ group }) => { const last = group.messages[0]; return { id: group.id, name: group.name, description: group.description, photo: group.photo, createdAt: group.createdAt, memberCount: group._count.members, lastMessage: last ? { content: last.content, senderName: senderMap.get(last.senderId) ?? "Unknown", createdAt: last.createdAt } : null }; });
+  return memberships.map(({ joinedAt, group }) => { const rawLast = group.messages[0]; const last = rawLast && rawLast.createdAt >= joinedAt ? rawLast : null; return { id: group.id, name: group.name, description: group.description, photo: group.photo, createdAt: group.createdAt, memberCount: group._count.members, lastMessage: last ? { content: last.content, senderName: senderMap.get(last.senderId) ?? "Unknown", createdAt: last.createdAt } : null }; });
 }
 
 export async function getGroupDetail(groupId: number, userId: number): Promise<GroupDetail | null> {
@@ -65,10 +68,10 @@ export async function getGroupDetail(groupId: number, userId: number): Promise<G
 }
 
 export async function getGroupMessages(groupId: number, userId: number, cursor?: number): Promise<GroupChatMessage[]> {
-  const membership = await prisma.groupMember.findUnique({ where: { groupId_userId: { groupId, userId } }, select: { id: true } });
+  const membership = await prisma.groupMember.findUnique({ where: { groupId_userId: { groupId, userId } }, select: { id: true, joinedAt: true } });
   if (!membership) return [];
   await cleanupExpiredEvents();
-  const messages = await prisma.groupMessage.findMany({ where: { groupId, deletedAt: null, ...(cursor ? { id: { lt: cursor } } : {}) }, take: 50, orderBy: { createdAt: "asc" }, select: { id: true, content: true, imageUrl: true, createdAt: true, updatedAt: true, deletedAt: true, senderId: true, isSystem: true } });
+  const messages = await prisma.groupMessage.findMany({ where: { groupId, deletedAt: null, createdAt: { gte: membership.joinedAt }, ...(cursor ? { id: { lt: cursor } } : {}) }, take: 50, orderBy: { createdAt: "asc" }, select: { id: true, content: true, imageUrl: true, createdAt: true, updatedAt: true, deletedAt: true, senderId: true, isSystem: true } });
   const senders = messages.length ? await prisma.user.findMany({ where: { id: { in: [...new Set(messages.map((message) => message.senderId))] } }, select: { id: true, name: true } }) : [];
   const senderMap = new Map(senders.map((sender) => [sender.id, sender.name]));
 
@@ -159,9 +162,20 @@ export async function getGroupMembers(groupId: number, userId: number): Promise<
   const membership = await prisma.groupMember.findUnique({ where: { groupId_userId: { groupId, userId } }, select: { id: true } });
   if (!membership) return [];
   const members = await prisma.groupMember.findMany({ where: { groupId }, orderBy: { joinedAt: "asc" }, select: { id: true, userId: true, role: true, joinedAt: true } });
-  const users = await prisma.user.findMany({ where: { id: { in: members.map((member) => member.userId) } }, select: { id: true, name: true, nickname: true, fotoProfil: true } });
+  const users = await prisma.user.findMany({ where: { id: { in: members.map((member) => member.userId) } }, select: { id: true, name: true, nickname: true, username: true, fotoProfil: true } });
   const userMap = new Map(users.map((user) => [user.id, user]));
-  return members.map((member) => ({ id: member.id, userId: member.userId, name: userMap.get(member.userId) ? getDisplayName(userMap.get(member.userId)!.nickname, userMap.get(member.userId)!.name) : "Unknown", role: member.role, photo: userMap.get(member.userId)?.fotoProfil ?? null, joinedAt: member.joinedAt }));
+  return members.map((member) => {
+    const user = userMap.get(member.userId);
+    return {
+      id: member.id,
+      userId: member.userId,
+      name: user ? getDisplayName(user.nickname, user.name) : "Unknown",
+      username: user?.username ?? "",
+      role: member.role,
+      photo: user?.fotoProfil ?? null,
+      joinedAt: member.joinedAt,
+    };
+  });
 }
 
 export async function getGroupJoinRequests(groupId: number, userId: number): Promise<GroupJoinRequestListItem[]> {
@@ -180,7 +194,7 @@ export async function getJoinRequestStatus(groupId: number, userId: number) {
 export async function getGroupEvents(groupId: number): Promise<import("./types").GroupEventSummary[]> {
   await cleanupExpiredEvents();
   const events = await prisma.event.findMany({
-    where: { groupId, status: { not: "CANCELLED" } },
+    where: { groupId, moderationStatus: "APPROVED", status: { not: "CANCELLED" } },
     orderBy: [{ startDate: "asc" }, { startTime: "asc" }],
     select: { id: true, title: true, startDate: true, startTime: true, endDate: true, endTime: true, status: true },
   });

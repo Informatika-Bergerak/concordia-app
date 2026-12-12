@@ -1067,7 +1067,100 @@
 .editedLabel { font-size: 10px; opacity: 0.6; font-style: italic; }
 
 /* Group information */
-.chatHeaderName { border: 0; background: transparent; cursor: pointer; text-align: left; padding: 0; }
+.chatHeaderName { border: 0; background: transparent; text-align: left; padding: 0; }
+.chatHeaderMenuBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 150ms ease, border-color 150ms ease;
+}
+.chatHeaderMenuBtn:hover {
+  background: var(--brand-soft);
+  border-color: var(--line);
+  color: var(--brand-primary);
+}
+.mentionDropdown {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 6px;
+  margin: 0 14px 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 6px 20px rgba(46, 4, 4, 0.12);
+}
+.mentionItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.mentionItem:hover,
+.mentionItemActive {
+  background: var(--brand-soft);
+}
+.mentionAvatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--brand-primary);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.mentionAvatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.mentionText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.mentionText strong {
+  font-size: 13px;
+  line-height: 1.2;
+}
+.mentionText small {
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+.mentionLink {
+  color: var(--brand-primary);
+  font-weight: 700;
+  text-decoration: none;
+}
+.mentionLink:hover {
+  text-decoration: underline;
+}
+.msgOwn .mentionLink {
+  color: #ffffff;
+  text-decoration: underline;
+}
 .infoOverlay { position: fixed; inset: 0; z-index: 40; background: rgba(46,4,4,.35); display: flex; justify-content: flex-end; }
 .infoPanel { width: min(420px, 100%); height: 100%; overflow-y: auto; background: #fff; padding: 28px; color: #2E0404; position: relative; }
 .infoClose { position: absolute; top: 16px; right: 16px; border: 0; background: transparent; cursor: pointer; color: #5C0707; }

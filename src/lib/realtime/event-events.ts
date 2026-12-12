@@ -6,7 +6,8 @@ export type EventRealtimeEvent = {
     | "event.cancelled"
     | "event.deleted"
     | "event.participation"
-    | "event.interest";
+    | "event.interest"
+    | "event.moderation";
   eventId?: number;
   groupId?: number | null;
 };

@@ -28,6 +28,7 @@ export type GroupMemberListItem = {
   id: number;
   userId: number;
   name: string;
+  username: string;
   role: string;
   photo: string | null;
   joinedAt: Date;

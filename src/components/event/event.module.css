@@ -73,6 +73,7 @@
   font-size: 13px;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   cursor: pointer;
   transition: background 150ms ease, transform 100ms ease;
@@ -97,6 +98,7 @@
   font-size: 13px;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   cursor: pointer;
   transition: background 150ms ease;
@@ -328,6 +330,7 @@
   left: 10px;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   background: rgba(46, 4, 4, 0.85);
   color: #ffffff;

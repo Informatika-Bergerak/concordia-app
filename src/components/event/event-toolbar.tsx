@@ -11,6 +11,7 @@ type EventToolbarProps = {
   onToggleFilters: () => void;
   onCreateClick: () => void;
   onManageClick: () => void;
+  canCreateEvent?: boolean;
   selectedDate: string | null;
   onSelectDate: (date: string | null) => void;
   events: EventItem[];
@@ -21,6 +22,7 @@ export function EventToolbar({
   onToggleFilters,
   onCreateClick,
   onManageClick,
+  canCreateEvent = true,
   selectedDate,
   onSelectDate,
   events,
@@ -66,9 +68,11 @@ export function EventToolbar({
           />
         )}
 
-        <button type="button" className={styles.btnPrimary} onClick={onCreateClick}>
-          <Plus size={18} /> Buat Event
-        </button>
+        {canCreateEvent && (
+          <button type="button" className={styles.btnPrimary} onClick={onCreateClick}>
+            <Plus size={18} /> Buat Event
+          </button>
+        )}
         <button type="button" className={styles.btnSecondary} onClick={onManageClick}>
           <Settings size={16} /> Kelola Event
         </button>

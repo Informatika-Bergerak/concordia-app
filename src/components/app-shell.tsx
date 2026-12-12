@@ -2,6 +2,7 @@ import Link from "next/link";
 import { signOut } from "@/auth";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
 import { getUnreadReportStatusNotificationCount } from "@/modules/report/queries";
+import { getUnreadEventModerationNotificationCount } from "@/modules/event/queries";
 import { topics } from "@/lib/realtime/topics";
 import { AppShellNavLink } from "./app-shell-nav-link";
 import type { Role, UserType } from "@/generated/prisma/enums";
@@ -28,14 +29,23 @@ function roleBadge(user: AppUser) {
 
 export async function AppShell({ user, children }: Props) {
   const badge = roleBadge(user);
-  const unreadNotificationCount = await getUnreadReportStatusNotificationCount(user.id);
+  const [unreadReportCount, unreadEventCount] = await Promise.all([
+    getUnreadReportStatusNotificationCount(user.id),
+    getUnreadEventModerationNotificationCount(user.id),
+  ]);
+  const unreadNotificationCount = unreadReportCount + unreadEventCount;
 
   return (
     <>
       {(user.role === "ADMIN" || user.role === "MODERATOR") && (
         <RealtimeRefresh
           topics={[user.role === "ADMIN" ? topics.reportsAdmin : topics.reportsModerators]}
-          types={user.role === "ADMIN" ? ["report."] : ["report.created"]}
+          includeUser
+          types={
+            user.role === "ADMIN"
+              ? ["report.", "event.moderation"]
+              : ["report.created", "event.moderation"]
+          }
         />
       )}
       <header className="topbar">

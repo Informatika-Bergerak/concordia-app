@@ -150,6 +150,7 @@ export async function searchEvents(query: string, limit = 20): Promise<SearchEve
 
   const events = await prisma.event.findMany({
     where: {
+      moderationStatus: "APPROVED",
       AND: [
         { OR: [{ groupId: null }, { group: { members: { some: { userId: user.id } } } }] },
         {
@@ -193,6 +194,7 @@ export async function getUpcomingSearchEvents(limit = 6): Promise<SearchEventIte
 
   const events = await prisma.event.findMany({
     where: {
+      moderationStatus: "APPROVED",
       status: { not: "CANCELLED" },
       startDate: { gte: today },
       OR: [{ groupId: null }, { group: { members: { some: { userId: user.id } } } }],

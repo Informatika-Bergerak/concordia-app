@@ -174,6 +174,9 @@ export function CreateEventModal({ currentUser, joinedGroups, onClose, onCreated
                 onChange={(e) => setCustomLocation(e.target.value)}
                 required
               />
+              <p style={{ margin: "6px 0 0", fontSize: "12px", color: "#8A0B0B" }}>
+                Event dengan lokasi sendiri akan dikonfirmasi terlebih dahulu oleh admin/moderator sebelum tampil ke publik.
+              </p>
             </div>
           )}
 

@@ -25,7 +25,7 @@ export function CancelEventModal({ event, onClose, onConfirm }: CancelEventModal
         </div>
 
         <div style={{ display: "flex", gap: "12px", justifyContent: "center" }}>
-          <button type="button" className={styles.btnSecondary} onClick={onClose} style={{ flex: 1 }}>
+          <button type="button" className={styles.btnSecondary} onClick={onClose} style={{ flex: 1, justifyContent: "center" }}>
             Kembali
           </button>
           <button
