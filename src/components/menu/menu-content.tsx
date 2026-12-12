@@ -21,6 +21,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { RoleBadge } from "@/components/ui/role-badge";
 import { getStaffSections } from "./menu-config";
 import type { Role, UserType } from "@/generated/prisma/enums";
+import type { NavigationBadgeCounts } from "@/modules/navigation/badges";
 import { signOut } from "next-auth/react";
 import styles from "./menu-content.module.css";
 
@@ -33,7 +34,7 @@ type MenuUser = {
 
 type MenuContentProps = {
   user: MenuUser;
-  unreadNotificationCount: number;
+  badgeCounts: NavigationBadgeCounts;
   onNavigate?: () => void;
 };
 
@@ -110,7 +111,7 @@ function Accordion({
   );
 }
 
-export function MenuContent({ user, unreadNotificationCount, onNavigate }: MenuContentProps) {
+export function MenuContent({ user, badgeCounts, onNavigate }: MenuContentProps) {
   const pathname = usePathname();
   const [showAllMenuItems, setShowAllMenuItems] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
@@ -215,6 +216,7 @@ export function MenuContent({ user, unreadNotificationCount, onNavigate }: MenuC
         {tiles.map(({ href, label, Icon }, index) => {
           const active = pathname === href || pathname.startsWith(href + "/");
           const optional = index >= 5;
+          const count = href === "/notifikasi" ? badgeCounts.notifications : href === "/teman" ? badgeCounts.friends : href === "/grup" ? badgeCounts.groups : href === "/chat" ? badgeCounts.chat : 0;
           return (
             <Link
               key={href}
@@ -226,9 +228,9 @@ export function MenuContent({ user, unreadNotificationCount, onNavigate }: MenuC
                 <Icon size={20} />
               </span>
               {label}
-              {href === "/notifikasi" && unreadNotificationCount > 0 && (
-                <span className={styles.notificationCount}>
-                  {unreadNotificationCount > 99 ? "99+" : unreadNotificationCount}
+              {count > 0 && (
+                <span className={styles.notificationCount} aria-label={`${count > 99 ? "99+" : count} belum dibaca`}>
+                  {count > 99 ? "99+" : count}
                 </span>
               )}
             </Link>

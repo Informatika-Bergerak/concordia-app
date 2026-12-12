@@ -10,6 +10,7 @@ import { useXStickyNav } from "./x-sticky-sidebar";
 import { useRealtimeRefresh } from "@/lib/realtime/use-realtime";
 import type { Role, UserType } from "@/generated/prisma/enums";
 import type { FriendPerson } from "@/modules/friends/types";
+import type { NavigationBadgeCounts } from "@/modules/navigation/badges";
 import styles from "./mobile-shell.module.css";
 
 type ShellUser = {
@@ -24,11 +25,11 @@ type ShellPerson = Pick<FriendPerson, "id" | "name" | "fotoProfil" | "relation">
 type MobileShellProps = {
   user: ShellUser;
   people: ShellPerson[];
-  unreadNotificationCount: number;
+  badgeCounts: NavigationBadgeCounts;
   children: ReactNode;
 };
 
-export function MobileShell({ user, people, unreadNotificationCount, children }: MobileShellProps) {
+export function MobileShell({ user, people, badgeCounts, children }: MobileShellProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const pathname = usePathname();
   const isBerandaRoute = pathname === "/beranda";
@@ -45,7 +46,10 @@ export function MobileShell({ user, people, unreadNotificationCount, children }:
   const drawerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
 
-  useRealtimeRefresh([], { includeUser: true, types: ["report.status", "event.moderation"] });
+  useRealtimeRefresh([], {
+    includeUser: true,
+    types: ["report.", "event.moderation", "notification.", "dm.", "chat.", "friend.", "group.joinRequest."],
+  });
   useXStickyNav(sidebarRef, stageRef, 16, `${showTopBar}-${isChatStage}`);
   useXStickyNav(rightSidebarRef, stageRef, 16, `${showTopBar}-${isChatStage}-${isBerandaRoute}`);
 
@@ -128,7 +132,7 @@ export function MobileShell({ user, people, unreadNotificationCount, children }:
         <TopBar
           userName={user.name}
           userPhoto={user.fotoProfil}
-          notificationCount={unreadNotificationCount}
+          badgeCounts={badgeCounts}
           onMenuToggle={handleMenuToggle}
         />
       )}
@@ -136,7 +140,7 @@ export function MobileShell({ user, people, unreadNotificationCount, children }:
       <div className={styles.body}>
         {/* Desktop sidebar */}
         <aside ref={sidebarRef} className={styles.sidebar} aria-label="Menu">
-          <MenuContent user={user} unreadNotificationCount={unreadNotificationCount} />
+          <MenuContent user={user} badgeCounts={badgeCounts} />
         </aside>
 
         {/* Main content */}
@@ -169,7 +173,7 @@ export function MobileShell({ user, people, unreadNotificationCount, children }:
         aria-label="Menu"
         tabIndex={-1}
       >
-        <MenuContent user={user} unreadNotificationCount={unreadNotificationCount} onNavigate={closeDrawer} />
+        <MenuContent user={user} badgeCounts={badgeCounts} onNavigate={closeDrawer} />
       </div>
     </div>
   );

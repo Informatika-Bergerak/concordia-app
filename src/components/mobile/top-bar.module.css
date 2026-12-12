@@ -113,6 +113,7 @@
 
 .tab,
 .tabActive {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -123,6 +124,24 @@
 
 .tabActive {
   color: var(--brand-primary);
+}
+
+.tabBadge {
+  position: absolute;
+  top: 3px;
+  right: calc(50% - 18px);
+  display: grid;
+  min-width: 17px;
+  height: 17px;
+  place-items: center;
+  padding: 0 4px;
+  border: 2px solid var(--surface);
+  border-radius: 999px;
+  background: var(--brand-primary);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1;
 }
 
 .menuBtn:focus-visible,

@@ -13,6 +13,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
+import type { NavigationBadgeCounts } from "@/modules/navigation/badges";
 import styles from "./top-bar.module.css";
 
 const tabs = [
@@ -26,11 +27,11 @@ const tabs = [
 type TopBarProps = {
   userName: string;
   userPhoto?: string | null;
-  notificationCount: number;
+  badgeCounts: NavigationBadgeCounts;
   onMenuToggle?: () => void;
 };
 
-export function TopBar({ userName, userPhoto, notificationCount, onMenuToggle }: TopBarProps) {
+export function TopBar({ userName, userPhoto, badgeCounts, onMenuToggle }: TopBarProps) {
   const pathname = usePathname();
 
   return (
@@ -55,16 +56,18 @@ export function TopBar({ userName, userPhoto, notificationCount, onMenuToggle }:
         <nav className={styles.desktopTabs} aria-label="Navigasi utama">
           {tabs.map(({ href, label, Icon }) => {
             const active = pathname === href || pathname.startsWith(href + "/");
+            const count = href === "/grup" ? badgeCounts.groups : href === "/chat" ? badgeCounts.chat : 0;
             return (
               <Link
                 key={href}
                 href={href}
                 title={label}
-                aria-label={label}
+                aria-label={count > 0 ? `${label}, ${count > 99 ? "99+" : count} belum dibaca` : label}
                 aria-current={active ? "page" : undefined}
                 className={active ? styles.tabActive : styles.tab}
               >
                 <Icon size={21} />
+                {count > 0 && <span className={styles.tabBadge}>{count > 99 ? "99+" : count}</span>}
               </Link>
             );
           })}
@@ -81,16 +84,16 @@ export function TopBar({ userName, userPhoto, notificationCount, onMenuToggle }:
           <Link
             href="/notifikasi"
             aria-label={
-              notificationCount > 0
-                ? `Notifikasi, ${notificationCount} belum dibaca`
+              badgeCounts.notifications > 0
+                ? `Notifikasi, ${badgeCounts.notifications} belum dibaca`
                 : "Notifikasi"
             }
             className={`${styles.round} ${styles.notificationBtn}`}
           >
             <Bell size={18} />
-            {notificationCount > 0 && (
+            {badgeCounts.notifications > 0 && (
               <span className={styles.notificationBadge}>
-                {notificationCount > 99 ? "99+" : notificationCount}
+                {badgeCounts.notifications > 99 ? "99+" : badgeCounts.notifications}
               </span>
             )}
           </Link>
@@ -104,15 +107,17 @@ export function TopBar({ userName, userPhoto, notificationCount, onMenuToggle }:
       <nav className={styles.tabs} aria-label="Navigasi utama">
         {tabs.map(({ href, label, Icon }) => {
           const active = pathname === href || pathname.startsWith(href + "/");
+          const count = href === "/grup" ? badgeCounts.groups : href === "/chat" ? badgeCounts.chat : 0;
           return (
             <Link
               key={href}
               href={href}
-              aria-label={label}
+              aria-label={count > 0 ? `${label}, ${count > 99 ? "99+" : count} belum dibaca` : label}
               aria-current={active ? "page" : undefined}
               className={active ? styles.tabActive : styles.tab}
             >
               <Icon size={24} />
+              {count > 0 && <span className={styles.tabBadge}>{count > 99 ? "99+" : count}</span>}
             </Link>
           );
         })}
