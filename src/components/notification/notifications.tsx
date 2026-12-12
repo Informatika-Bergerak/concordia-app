@@ -24,10 +24,10 @@ export function Notifications({ items }: { items: NotificationItem[] }) {
   useEffect(() => setNotifications(items), [items]);
   const unread = notifications.some((item) => !item.isRead);
 
-  function markRead(id: number) {
+  function markRead(item: NotificationItem) {
     startTransition(async () => {
-      const result = await markNotificationReadAction({ notificationId: id });
-      if (result.ok) setNotifications((current) => current.map((item) => item.id === id ? { ...item, isRead: true } : item));
+      const result = await markNotificationReadAction({ notificationId: item.id, source: item.source });
+      if (result.ok) setNotifications((current) => current.map((currentItem) => currentItem.id === item.id && currentItem.source === item.source ? { ...currentItem, isRead: true } : currentItem));
       router.refresh();
     });
   }
@@ -51,9 +51,9 @@ export function Notifications({ items }: { items: NotificationItem[] }) {
       ) : notifications.map((item) => {
         const content = <><strong>{item.title}</strong><span>{item.body}</span><time dateTime={item.createdAt}>{when(item.createdAt)}</time></>;
         return item.href ? (
-          <Link key={item.id} href={item.href} className={`${styles.item} ${item.isRead ? "" : styles.unread}`} onClick={() => !item.isRead && markRead(item.id)}>{content}</Link>
+          <Link key={`${item.source}-${item.id}`} href={item.href} className={`${styles.item} ${item.isRead ? "" : styles.unread}`} onClick={() => !item.isRead && markRead(item)}>{content}</Link>
         ) : (
-          <button key={item.id} type="button" className={`${styles.item} ${item.isRead ? "" : styles.unread}`} onClick={() => markRead(item.id)} disabled={pending}>{content}</button>
+          <button key={`${item.source}-${item.id}`} type="button" className={`${styles.item} ${item.isRead ? "" : styles.unread}`} onClick={() => markRead(item)} disabled={pending}>{content}</button>
         );
       })}
     </section>
