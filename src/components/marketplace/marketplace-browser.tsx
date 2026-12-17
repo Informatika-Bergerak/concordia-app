@@ -18,6 +18,7 @@ import styles from "./marketplace.module.css";
 
 type Props = {
   listings: ListingSummary[];
+  ownListings: ListingSummary[];
   filters: ListingFilters;
   hasMore: boolean;
   viewerRole?: ViewerRole;
@@ -25,7 +26,7 @@ type Props = {
 
 type ManageTarget = { kind: "hide" | "delete"; listing: ListingSummary };
 
-export function MarketplaceBrowser({ listings, filters, hasMore, viewerRole = "USER" }: Props) {
+export function MarketplaceBrowser({ listings, ownListings, filters, hasMore, viewerRole = "USER" }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const isAdmin = viewerRole === "ADMIN";
@@ -46,7 +47,7 @@ export function MarketplaceBrowser({ listings, filters, hasMore, viewerRole = "U
   useRealtime([topics.marketplace], (event) => {
     if (event.type.startsWith("listing.")) setHasUpdates(true);
   });
-  useEffect(() => setHasUpdates(false), [listings]);
+  useEffect(() => setHasUpdates(false), [listings, ownListings]);
   useEffect(() => setShowHidden(filters.hidden), [filters.hidden]);
 
   const panelFilterCount =
@@ -215,54 +216,83 @@ export function MarketplaceBrowser({ listings, filters, hasMore, viewerRole = "U
           </button>
         )}
 
-        <h1 className={styles.sectionTitle} aria-live="polite">
-          {filters.hidden ? `Tawaran Disembunyikan (${listings.length}${hasMore ? "+" : ""})` : filtering ? `Hasil penelusuran (${listings.length}${hasMore ? "+" : ""})` : "Rekomendasi Hari Ini"}
-          {pending ? " …" : ""}
-        </h1>
-
         {manageError && <p className={styles.error} role="alert">{manageError}</p>}
 
-        {listings.length === 0 ? (
-          filtering ? (
-            <p className={styles.empty}>
-              {filters.hidden && !filters.q && !filters.category && !filters.condition && filters.min === null && filters.max === null
-                ? "Tidak ada tawaran yang disembunyikan admin."
-                : "Tidak ada penawaran yang cocok."} Ubah kata kunci atau filter,{" "}
-              <button type="button" className={styles.linkBtn} onClick={resetAll}>tampilkan semua</button>.
-            </p>
-          ) : isAdmin ? (
-            <p className={styles.empty}>Belum ada tawaran di Marketplace.</p>
-          ) : (
-            <p className={styles.empty}>
-              Belum ada tawaran di Marketplace. <Link href="/marketplace/baru" className={styles.linkBtn}>Jadilah yang pertama menjual</Link>.
-            </p>
-          )
-        ) : (
-          <ul className={styles.grid}>
-            {listings.map((item) => (
-              <li key={item.id}>
-                <ListingCard
-                  listing={item}
-                  disabled={pending}
-                  {...(isAdmin && {
-                    ...(filters.hidden
-                      ? { onRestore: () => restore(item) }
-                      : { onHide: () => setManageTarget({ kind: "hide", listing: item }) }),
-                    onDelete: () => setManageTarget({ kind: "delete", listing: item }),
-                  })}
-                />
-              </li>
-            ))}
-          </ul>
+        {!isAdmin && (
+          <section className={styles.listingSection} aria-labelledby="marketplace-mine">
+            <h1 id="marketplace-mine" className={styles.sectionTitle}>
+              Tawaran Anda <span className={styles.listingCount}>{ownListings.length}</span>
+              {pending ? " …" : ""}
+            </h1>
+            {ownListings.length === 0 ? (
+              <p className={styles.empty}>
+                {filtering ? "Tidak ada tawaran Anda yang cocok dengan pencarian atau filter." : (
+                  <>Belum ada tawaran. <Link href="/marketplace/baru" className={styles.linkBtn}>Buat tawaran pertama Anda</Link>.</>
+                )}
+              </p>
+            ) : (
+              <ul className={styles.grid}>
+                {ownListings.map((item) => (
+                  <li key={item.id}><ListingCard listing={item} disabled={pending} /></li>
+                ))}
+              </ul>
+            )}
+          </section>
         )}
 
-        {hasMore && (
-          <div className={styles.loadMoreRow}>
-            <button type="button" className={styles.smallSoftBtn} disabled={pending} onClick={() => go({ limit: filters.limit + LISTING_PAGE_SIZE })}>
-              {pending ? "Memuat…" : "Muat lebih banyak"}
-            </button>
-          </div>
-        )}
+        <section className={styles.listingSection} aria-labelledby="marketplace-listings">
+          {isAdmin ? (
+            <h1 id="marketplace-listings" className={styles.sectionTitle} aria-live="polite">
+              {filters.hidden ? `Tawaran Disembunyikan (${listings.length}${hasMore ? "+" : ""})` : filtering ? `Hasil penelusuran (${listings.length}${hasMore ? "+" : ""})` : "Rekomendasi Hari Ini"}
+              {pending ? " …" : ""}
+            </h1>
+          ) : (
+            <h2 id="marketplace-listings" className={styles.sectionTitle} aria-live="polite">
+              {filtering ? `Hasil penelusuran (${listings.length}${hasMore ? "+" : ""})` : "Rekomendasi Hari Ini"}
+              {pending ? " …" : ""}
+            </h2>
+          )}
+
+          {listings.length === 0 ? (
+            filtering ? (
+              <p className={styles.empty}>
+                {filters.hidden && !filters.q && !filters.category && !filters.condition && filters.min === null && filters.max === null
+                  ? "Tidak ada tawaran yang disembunyikan admin."
+                  : "Tidak ada penawaran yang cocok."} Ubah kata kunci atau filter,{" "}
+                <button type="button" className={styles.linkBtn} onClick={resetAll}>tampilkan semua</button>.
+              </p>
+            ) : isAdmin ? (
+              <p className={styles.empty}>Belum ada tawaran di Marketplace.</p>
+            ) : (
+              <p className={styles.empty}>Belum ada tawaran dari pengguna lain.</p>
+            )
+          ) : (
+            <ul className={styles.grid}>
+              {listings.map((item) => (
+                <li key={item.id}>
+                  <ListingCard
+                    listing={item}
+                    disabled={pending}
+                    {...(isAdmin && {
+                      ...(filters.hidden
+                        ? { onRestore: () => restore(item) }
+                        : { onHide: () => setManageTarget({ kind: "hide", listing: item }) }),
+                      onDelete: () => setManageTarget({ kind: "delete", listing: item }),
+                    })}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {hasMore && (
+            <div className={styles.loadMoreRow}>
+              <button type="button" className={styles.smallSoftBtn} disabled={pending} onClick={() => go({ limit: filters.limit + LISTING_PAGE_SIZE })}>
+                {pending ? "Memuat…" : "Muat lebih banyak"}
+              </button>
+            </div>
+          )}
+        </section>
       </div>
 
       {!isAdmin && (

@@ -243,6 +243,19 @@ describe.skipIf(!URL)("Marketplace (database sungguhan)", () => {
       expect(items[0].photoUrl).toContain("res.cloudinary.com");
     });
 
+    it("memisahkan tawaran milik pengguna dari rekomendasi dan tidak membatasi daftar milik sendiri ke halaman", async () => {
+      as("other");
+      await actions.createListingAction(newInput({ title: "Tawaran Moderator" }));
+
+      const mine = await queries.getOwnListings({ ...filtersOf(), limit: 1 }, users.seller.id);
+      const others = await queries.getListings({ ...filtersOf(), limit: 1 }, users.seller.id, "USER", true);
+
+      expect(mine.map((item) => item.title)).toEqual(["Sweater Hoodie Baru", "Laptop ASUS TUF", "Buku Kalkulus Edisi 9"]);
+      expect(mine.every((item) => item.isOwn)).toBe(true);
+      expect(others.items.map((item) => item.title)).toEqual(["Tawaran Moderator"]);
+      expect(others.hasMore).toBe(false);
+    });
+
     it("pencarian tidak peka huruf besar dan mencakup judul, lokasi, dan keterangan", async () => {
       expect((await queries.getListings(filtersOf({ q: "kalkulus" }))).items).toHaveLength(1);
       expect((await queries.getListings(filtersOf({ q: "DAGO" }))).items).toHaveLength(2);
