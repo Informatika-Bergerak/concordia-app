@@ -504,6 +504,7 @@
   color: var(--ink);
   border-bottom-left-radius: 4px;
 }
+.msgMediaOnly { padding: 0; background: transparent; border-radius: 0; }
 .msgSender {
   font-size: 11px;
   font-weight: 800;
@@ -885,8 +886,8 @@
 .groupEventStatusCompleted {
   color: #DC2626;
 }
-.messageImage { display: block; width: 100%; min-width: min(260px, 100%); height: auto; max-height: 280px; border-radius: 8px; object-fit: cover; }
-.messageVideo { display: block; width: 100%; min-width: min(260px, 100%); max-height: 280px; border-radius: 8px; background: #000; }
+.messageImage { display: block; width: auto; max-width: 100%; height: auto; max-height: 280px; border-radius: 8px; object-fit: contain; }
+.messageVideo { display: block; width: auto; max-width: 100%; max-height: 280px; border-radius: 8px; background: transparent; }
 .msgRowHighlighted .msgBubble { box-shadow: 0 0 0 2px var(--brand-primary); transition: box-shadow 0.25s ease; }
 .replyQuote { display: flex; flex-direction: column; gap: 2px; width: 100%; margin-bottom: 6px; padding: 6px 8px; border: 0; border-left: 3px solid var(--brand-primary); border-radius: 6px; background: rgba(0, 0, 0, 0.06); color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .msgOwn .replyQuote { border-left-color: #fff; background: rgba(255, 255, 255, 0.18); }
@@ -899,9 +900,9 @@
 .replyComposerClose { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 0; border-radius: 50%; background: transparent; color: var(--ink-muted); cursor: pointer; flex-shrink: 0; }
 .replyComposerClose:hover { background: rgba(0, 0, 0, 0.08); color: var(--ink); }
 .msgRowOther .contextMenu { left: 0; right: auto; }
-.imagePreview { display: flex; align-items: center; gap: 8px; padding: 8px 14px 4px; border-top: 1px solid var(--line); background: var(--surface); flex-shrink: 0; }
-.imagePreview img { border-radius: 8px; object-fit: cover; }
-.videoPreview { width: 140px; max-height: 90px; border-radius: 8px; background: #000; }
+.imagePreview { display: flex; align-items: center; gap: 10px; padding: 10px 14px 6px; border-top: 1px solid var(--line); background: var(--surface); flex-shrink: 0; }
+.imagePreview img { display: block; width: auto; height: auto; max-width: min(320px, 55vw); max-height: 220px; border-radius: 8px; object-fit: contain; }
+.videoPreview { display: block; width: auto; height: auto; max-width: min(320px, 55vw); max-height: 220px; border-radius: 8px; background: transparent; object-fit: contain; }
 .imagePreview button { border: 0; background: transparent; color: var(--ink-muted); font-size: 20px; line-height: 1; cursor: pointer; }
 .mediaError { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 14px; border-top: 1px solid #f5c2c7; background: #fdeaea; color: #8b1010; font-size: 12px; font-weight: 600; flex-shrink: 0; }
 .mediaError button { display: inline-flex; align-items: center; justify-content: center; border: 0; background: transparent; color: inherit; cursor: pointer; padding: 2px; }

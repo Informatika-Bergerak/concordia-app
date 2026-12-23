@@ -107,7 +107,6 @@ export function PostComments({
   viewerId,
   viewerRole,
   previewLimit,
-  fixedComposer = false,
 }: {
   postId: number;
   initialComments: FeedComment[];
@@ -115,7 +114,6 @@ export function PostComments({
   viewerId?: number;
   viewerRole?: Role;
   previewLimit?: number;
-  fixedComposer?: boolean;
 }) {
   const [comments, setComments] = useState(initialComments);
   const [collapsed, setCollapsed] = useState(false);
@@ -598,6 +596,8 @@ export function PostComments({
             Lihat semua {count} komentar
           </Link>
         )}
+      </>}
+      <div className={styles.commentComposerSticky}>
         {activeParent && <div className={styles.replyingTo}>Membalas {activeParent.authorName}<button type="button" onClick={() => setActiveParent(null)} aria-label="Batal membalas"><X size={14} /></button></div>}
         {selectedGif && (
           <div className={styles.commentGifPreview}>
@@ -702,7 +702,7 @@ export function PostComments({
             </div>
           </div>
         )}
-        <form className={`${styles.reply} ${fixedComposer ? styles.replyFixed : ""}`} onSubmit={onSubmit}>
+        <form className={styles.reply} onSubmit={onSubmit}>
           <div className={styles.replyTools}>
             <div ref={emojiWrapRef} className={styles.emojiWrap}>
               <button
@@ -754,7 +754,7 @@ export function PostComments({
           {suggestions.length > 0 && <div className={styles.mentionSuggestions}>{suggestions.map((candidate) => <button type="button" key={candidate.id} onClick={() => selectMention(candidate)}><Avatar name={candidate.name} src={candidate.photo} size={24} /><span>{candidate.name}<small>@{candidate.username}</small></span></button>)}</div>}
         </form>
         {error && <p id={`comment-error-${postId}`} className={styles.commentError} role="alert">{error}</p>}
-      </>}
+      </div>
       <span className={styles.visuallyHidden} aria-live="polite">{count} komentar</span>
     </>
   );
