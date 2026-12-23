@@ -57,7 +57,7 @@ describe("group chat GIF, video & responsive layout", () => {
     expect(rejected.ok).toBe(false);
   });
 
-  it("group-chat mendukung kirim GIF langsung, foto full-width, dan reply WhatsApp-style", () => {
+  it("group-chat mendukung kirim GIF langsung, media tanpa crop, dan reply WhatsApp-style", () => {
     const chatSource = readFileSync(
       resolve(process.cwd(), "src/components/group/group-chat.tsx"),
       "utf8",
@@ -91,8 +91,8 @@ describe("group chat GIF, video & responsive layout", () => {
     expect(chatSource).toContain("30 * 60 * 1000");
     expect(actionsSource).toContain("30 * 60 * 1000");
     expect(menuSource).toContain("Balas Chat");
-    expect(groupCss).toContain("min-width: min(260px, 100%)");
-    expect(groupCss).toContain("object-fit: cover");
+    expect(groupCss).toContain("width: auto; max-width: 100%; height: auto; max-height: 280px");
+    expect(groupCss).toContain("object-fit: contain");
   });
 
   it("mobile-shell menjaga chat group tetap muat di layar saat sidebar diperluas", () => {

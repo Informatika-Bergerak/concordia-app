@@ -448,6 +448,8 @@ export function DirectChatRoom({ initialConversation, currentUserId }: DirectCha
 
                   <div
                     className={`${styles.msgBubble} ${msg.isMine ? styles.msgBubbleOwn : styles.msgBubbleOther} ${
+                      msg.imageUrl && !body.trim() && !reply ? styles.msgBubbleMediaOnly : ""
+                    } ${
                       highlightedMsgId === msg.id ? styles.msgHighlighted : ""
                     }`}
                   >
