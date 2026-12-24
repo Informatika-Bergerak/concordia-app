@@ -52,7 +52,6 @@ const tiles = [
 const helpLinks = [
   { href: "/bantuan/ketentuan", label: "Term And Policies" },
   { href: "/bantuan/dukungan", label: "Support" },
-  { href: "/bantuan/bug", label: "Report Bug" },
 ] as const;
 
 const settingLinks = [

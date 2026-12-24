@@ -1,0 +1,245 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: min(100%, 1040px);
+  margin: 0 auto;
+  padding-bottom: 12px;
+}
+
+.header {
+  padding: 22px 23px;
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  background:
+    radial-gradient(circle at 100% 0, rgba(184, 14, 14, 0.12), transparent 38%),
+    linear-gradient(135deg, var(--surface), var(--brand-tint));
+}
+
+.eyebrow {
+  margin: 0 0 5px;
+  color: var(--brand-primary);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.header h1 {
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(25px, 5vw, 34px);
+  line-height: 1.15;
+}
+
+.intro {
+  max-width: 620px;
+  margin: 8px 0 0;
+  color: var(--ink-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.accountCard {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+.accountCard > img,
+.accountCard > span:first-child {
+  flex: 0 0 auto;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.accountCopy {
+  flex: 1;
+  min-width: 0;
+}
+
+.accountLabel {
+  margin: 0 0 3px;
+  color: var(--ink-muted);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.accountCopy h2 {
+  overflow: hidden;
+  margin: 0;
+  color: var(--ink);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.accountMeta {
+  overflow: hidden;
+  margin: 3px 0 0;
+  color: var(--ink-muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.accountMeta span {
+  padding: 0 3px;
+}
+
+.privacyStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  padding: 6px 9px;
+  border: 1px solid rgba(184, 14, 14, 0.14);
+  border-radius: 999px;
+  background: var(--brand-tint);
+  color: var(--brand-primary);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.section {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+.sectionHeader {
+  margin-bottom: 12px;
+}
+
+.sectionHeader h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.options {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+}
+
+.optionCard {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  min-width: 0;
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color var(--transition-fast), background var(--transition-fast), transform var(--transition-fast);
+}
+
+.optionCard:hover {
+  transform: translateY(-1px);
+  border-color: rgba(184, 14, 14, 0.35);
+  background: var(--surface-search);
+}
+
+.optionCard:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 2px;
+}
+
+.optionIcon {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  place-items: center;
+  border-radius: 11px;
+  background: var(--brand-tint);
+  color: var(--brand-primary);
+}
+
+.optionCopy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.optionCopy > strong {
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.optionCopy > span:not(.optionAction) {
+  color: var(--ink-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.optionAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 3px;
+  color: var(--brand-primary);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.optionAction svg {
+  transition: transform var(--transition-fast);
+}
+
+.optionCard:hover .optionAction svg {
+  transform: translateX(2px);
+}
+
+@media (min-width: 600px) {
+  .page {
+    gap: 18px;
+    padding: 4px 4px 18px;
+  }
+
+  .header {
+    padding: 28px 30px;
+  }
+
+  .accountCard {
+    padding: 17px 20px;
+  }
+
+  .options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .section {
+    padding: 19px;
+  }
+}
+
+@media (max-width: 420px) {
+  .accountCard {
+    flex-wrap: wrap;
+  }
+
+  .privacyStatus {
+    margin-left: 70px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .optionCard,
+  .optionAction svg {
+    transition: none;
+  }
+}

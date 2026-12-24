@@ -237,11 +237,16 @@
     display: flex;
     flex-direction: column;
     min-width: 0;
+    max-height: calc(100dvh - var(--sticky-top) - 16px);
     align-self: start;
     position: sticky;
     top: var(--sticky-top);
+    overflow-y: auto;
+    overscroll-behavior: contain;
     border-right: 1px solid var(--line);
     background: transparent;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(111, 104, 104, 0.48) transparent;
   }
 
   .main {
