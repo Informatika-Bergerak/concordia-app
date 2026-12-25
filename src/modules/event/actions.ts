@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth/guards";
+import { logAudit } from "@/lib/audit/log";
+import { getRequestMeta } from "@/lib/audit/request-meta";
 import { prisma } from "@/lib/db";
 import { emitGroupEvent } from "@/lib/realtime/group-events";
 import { emitEventUpdate } from "@/lib/realtime/event-events";
@@ -57,6 +59,13 @@ export async function createEventAction(input: unknown) {
       participants: { create: { userId: user.id } },
     },
     select: { id: true },
+  });
+  const requestMeta = await getRequestMeta();
+  await logAudit({
+    action: "EVENT_CREATED",
+    actor: user,
+    ...requestMeta,
+    metadata: { eventId: event.id, category: value.category, pendingModeration: isCustomLocation, hasCoverImage: Boolean(value.coverImage) },
   });
   revalidatePath("/event");
   revalidatePath("/disukai");

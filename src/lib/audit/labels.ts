@@ -17,4 +17,9 @@ export const auditLabels: Record<AuditAction, string> = {
   LISTING_HIDDEN: "Tawaran disembunyikan admin",
   LISTING_RESTORED: "Tawaran ditampilkan kembali admin",
   LISTING_DELETED: "Tawaran dihapus admin",
+  FORUM_POST_CREATED: "Membuat postingan forum",
+  FORUM_POST_LIKED: "Menyukai postingan forum",
+  FORUM_COMMENT_CREATED: "Menambahkan komentar forum",
+  REPORT_CREATED: "Mengirim laporan",
+  EVENT_CREATED: "Membuat event",
 };

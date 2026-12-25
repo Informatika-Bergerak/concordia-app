@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LayoutDashboard, ShieldCheck, Users, FileText, ScrollText, Bell, KeyRound, LogOut } from "lucide-react";
 import { signOut } from "@/auth";
 import { RealtimeRefresh } from "@/components/realtime-refresh";
 import { getUnreadReportStatusNotificationCount } from "@/modules/report/queries";
@@ -34,53 +35,44 @@ export async function AppShell({ user, children }: Props) {
     getUnreadEventModerationNotificationCount(user.id),
   ]);
   const unreadNotificationCount = unreadReportCount + unreadEventCount;
+  const isStaff = user.role === "ADMIN" || user.role === "MODERATOR";
 
   return (
     <>
-      {(user.role === "ADMIN" || user.role === "MODERATOR") && (
+      {isStaff && (
         <RealtimeRefresh
           topics={[user.role === "ADMIN" ? topics.reportsAdmin : topics.reportsModerators]}
           includeUser
-          types={
-            user.role === "ADMIN"
-              ? ["report.", "event.moderation"]
-              : ["report.created", "event.moderation"]
-          }
+          types={user.role === "ADMIN" ? ["report.", "event.moderation"] : ["report.created", "event.moderation"]}
         />
       )}
-      <header className="topbar">
-        <Link href="/" className="brand">ConCordia</Link>
+      <header className={isStaff ? "topbar staff-sidebar" : "topbar"}>
+        <Link href={user.role === "ADMIN" ? "/admin" : user.role === "MODERATOR" ? "/moderator" : "/beranda"} className="brand">
+          <span className="brand-mark">C</span>
+          <span>ConCordia <small>CMS</small></span>
+        </Link>
 
-        <nav className="nav">
-          <AppShellNavLink href="/beranda">Beranda</AppShellNavLink>
-          {user.role === "ADMIN" && <AppShellNavLink href="/admin">Dashboard</AppShellNavLink>}
-          {(user.role === "MODERATOR" || user.role === "ADMIN") && (
-            <AppShellNavLink href="/moderator">Moderasi</AppShellNavLink>
-          )}
-          {user.role === "ADMIN" && <AppShellNavLink href="/admin/laporan">Laporan</AppShellNavLink>}
-          <AppShellNavLink href="/notifikasi">
-            Notifikasi{unreadNotificationCount > 0 ? ` (${unreadNotificationCount > 99 ? "99+" : unreadNotificationCount})` : ""}
-          </AppShellNavLink>
-          {user.role === "ADMIN" && <AppShellNavLink href="/admin/users">Kelola Akun</AppShellNavLink>}
-          {user.role === "ADMIN" && <AppShellNavLink href="/admin/audit-logs">Log Aktivitas</AppShellNavLink>}
+        <nav className="nav" aria-label="Navigasi panel">
+          {!isStaff && <AppShellNavLink href="/beranda"><LayoutDashboard size={16} />Beranda</AppShellNavLink>}
+          {user.role === "ADMIN" && <AppShellNavLink href="/admin"><LayoutDashboard size={16} />Dashboard</AppShellNavLink>}
+          {(user.role === "MODERATOR" || user.role === "ADMIN") && <AppShellNavLink href="/moderator"><ShieldCheck size={16} />Moderasi</AppShellNavLink>}
+          {user.role === "ADMIN" && <AppShellNavLink href="/admin/laporan"><FileText size={16} />Laporan</AppShellNavLink>}
+          {user.role === "ADMIN" && <AppShellNavLink href="/admin/users"><Users size={16} />Akun</AppShellNavLink>}
+          {user.role === "ADMIN" && <AppShellNavLink href="/admin/audit-logs"><ScrollText size={16} />Aktivitas</AppShellNavLink>}
         </nav>
 
         <div className="user-box">
-          <span>{user.name}</span>
+          <AppShellNavLink href="/notifikasi"><Bell size={16} /><span className="notification-label">Notifikasi</span>{unreadNotificationCount > 0 && <b>{unreadNotificationCount > 99 ? "99+" : unreadNotificationCount}</b>}</AppShellNavLink>
+          <span className="user-name">{user.name}</span>
           <span className={badge.cls}>{badge.label}</span>
-          <Link href="/change-password" className="btn btn-ghost">Ganti password</Link>
-          <form
-            action={async () => {
-              "use server";
-              await signOut({ redirectTo: "/login" });
-            }}
-          >
-            <button type="submit" className="btn btn-ghost">Keluar</button>
+          <Link href="/change-password" className="btn btn-ghost" aria-label="Ganti password"><KeyRound size={16} /><span>Ganti password</span></Link>
+          <form action={async () => { "use server"; await signOut({ redirectTo: "/login" }); }}>
+            <button type="submit" className="btn btn-ghost" aria-label="Keluar"><LogOut size={16} /><span>Keluar</span></button>
           </form>
         </div>
       </header>
 
-      <main className="container">{children}</main>
+      <main className={isStaff ? "container staff-content" : "container"}>{children}</main>
     </>
   );
 }

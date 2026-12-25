@@ -1,4 +1,5 @@
 import { AppShell } from "@/components/app-shell";
+import { DashboardBarChart } from "@/components/dashboard-bar-chart";
 import { requireRole } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db";
 import { AdminUsersDataTable, type SerializedAdminUser } from "./admin-users-data-table";
@@ -50,12 +51,18 @@ export default async function AdminPage({ searchParams }: PageProps) {
       : {}),
   };
 
-  const [totalAll, mahasiswaCount, dosenCount, stafCount, users, total] =
+  const sixMonthsAgo = new Date();
+  sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 5, 1);
+  sixMonthsAgo.setHours(0, 0, 0, 0);
+
+  const [totalAll, mahasiswaCount, dosenCount, stafCount, adminCount, moderatorCount, users, total, recentAccounts, reportCounts, eventModerationCounts] =
     await Promise.all([
       prisma.user.count(),
       prisma.user.count({ where: { role: "USER", userType: "MAHASISWA" } }),
       prisma.user.count({ where: { role: "USER", userType: "DOSEN" } }),
       prisma.user.count({ where: { role: { not: "USER" } } }),
+      prisma.user.count({ where: { role: "ADMIN" } }),
+      prisma.user.count({ where: { role: "MODERATOR" } }),
       prisma.user.findMany({
         where,
         orderBy: [{ role: "desc" }, { name: "asc" }],
@@ -72,6 +79,12 @@ export default async function AdminPage({ searchParams }: PageProps) {
         },
       }),
       prisma.user.count({ where }),
+      prisma.user.findMany({
+        where: { createdAt: { gte: sixMonthsAgo } },
+        select: { createdAt: true },
+      }),
+      prisma.report.groupBy({ by: ["status"], _count: { _all: true } }),
+      prisma.event.groupBy({ by: ["moderationStatus"], _count: { _all: true } }),
     ]);
 
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
@@ -82,6 +95,37 @@ export default async function AdminPage({ searchParams }: PageProps) {
     { label: "Dosen", num: dosenCount },
     { label: "Admin & moderator", num: stafCount },
   ];
+  const accountChart = [
+    { label: "Mahasiswa", value: mahasiswaCount },
+    { label: "Dosen", value: dosenCount },
+    { label: "Admin", value: adminCount },
+    { label: "Moderator", value: moderatorCount },
+  ];
+  const monthFormatter = new Intl.DateTimeFormat("id-ID", { month: "short" });
+  const accountGrowthChart = Array.from({ length: 6 }, (_, index) => {
+    const month = new Date();
+    month.setMonth(month.getMonth() - 5 + index, 1);
+    const value = recentAccounts.filter((account) => (
+      account.createdAt.getFullYear() === month.getFullYear()
+      && account.createdAt.getMonth() === month.getMonth()
+    )).length;
+    return { label: monthFormatter.format(month), value };
+  });
+  const reportStatusLabels: Record<string, string> = {
+    UNVERIFIED: "Belum diverifikasi", VERIFIED: "Terverifikasi", IN_PROGRESS: "Diproses",
+    RESOLVED: "Selesai", REJECTED: "Ditolak", CLOSED: "Ditutup",
+  };
+  const reportStatusChart = reportCounts.map((item) => ({
+    label: reportStatusLabels[item.status],
+    value: item._count._all,
+  }));
+  const eventModerationLabels: Record<string, string> = {
+    PENDING: "Menunggu", APPROVED: "Disetujui", REJECTED: "Ditolak",
+  };
+  const eventModerationChart = eventModerationCounts.map((item) => ({
+    label: eventModerationLabels[item.moderationStatus],
+    value: item._count._all,
+  }));
 
   const serializedUsers: SerializedAdminUser[] = users.map((u) => ({
     id: u.id,
@@ -106,7 +150,13 @@ export default async function AdminPage({ searchParams }: PageProps) {
         ))}
       </div>
 
-      {/* DataTables Modern Responsive Identik dengan Halaman Logs */}
+      <div className="dashboard-chart-grid">
+        <DashboardBarChart title="Komposisi akun" description="Jumlah pengguna berdasarkan peran aktif." items={accountChart} />
+        <DashboardBarChart title="Akun baru" description="Pendaftaran akun dalam enam bulan terakhir." items={accountGrowthChart} />
+        <DashboardBarChart title="Status laporan" description="Distribusi seluruh laporan berdasarkan tahap penanganan." items={reportStatusChart} />
+        <DashboardBarChart title="Moderasi event" description="Status keputusan untuk seluruh pengajuan event." items={eventModerationChart} />
+      </div>
+
       <AdminUsersDataTable
         users={serializedUsers}
         total={total}
