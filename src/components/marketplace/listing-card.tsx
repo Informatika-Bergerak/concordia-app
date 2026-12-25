@@ -15,13 +15,12 @@ type Props = {
 };
 
 export function ListingCard({ listing, onHide, onRestore, onDelete, disabled }: Props) {
-  const cardClass = listing.isOwn ? `${styles.card} ${styles.cardOwn}` : styles.card;
+  const cardClass = styles.card;
   const content = (
     <>
       <div className={styles.cardMedia}>
         <ListingPhoto src={listing.photoUrl} alt={`Foto ${listing.title}`} className={styles.cardPhoto} />
         {listing.availability === "SOLD" && <span className={styles.badge}>{AVAILABILITY_LABELS.SOLD}</span>}
-        {listing.isOwn && <span className={styles.ownBadge}>Tawaran Anda</span>}
         {listing.hiddenByAdmin && <span className={styles.badge}>Disembunyikan</span>}
       </div>
       <div className={styles.cardBody}>

@@ -75,12 +75,7 @@ function toRow(row: ListingQueryRow): ListingRow {
 
 // ── Beranda ──────────────────────────────────────────────────
 
-/** `viewerId` menandai tawaran milik pengguna yang sedang melihat (`isOwn`) pada hasilnya. */
-export async function getListings(
-  filters: ListingFilters,
-  viewerId?: number,
-  viewerRole?: ViewerRole,
-): Promise<{ items: ListingSummary[]; hasMore: boolean }> {
+function listingWhere(filters: ListingFilters, viewerRole?: ViewerRole): Prisma.ListingWhereInput {
   // Tampilan "Disembunyikan" hanya untuk admin: peran lain selalu hanya melihat tawaran aktif.
   const showHidden = filters.hidden && viewerRole === "ADMIN";
   const where: Prisma.ListingWhereInput = showHidden ? { hiddenByAdminAt: { not: null } } : { isActive: true };
@@ -96,6 +91,18 @@ export async function getListings(
     const contains = { contains: filters.q, mode: "insensitive" as const };
     where.OR = [{ title: contains }, { location: contains }, { description: contains }];
   }
+  return where;
+}
+
+/** `viewerId` menandai tawaran milik pengguna yang sedang melihat (`isOwn`) pada hasilnya. */
+export async function getListings(
+  filters: ListingFilters,
+  viewerId?: number,
+  viewerRole?: ViewerRole,
+  excludeOwn = false,
+): Promise<{ items: ListingSummary[]; hasMore: boolean }> {
+  const where = listingWhere(filters, viewerRole);
+  if (excludeOwn && viewerId !== undefined) where.sellerId = { not: viewerId };
 
   const rows = await prisma.listing.findMany({
     where,
@@ -107,6 +114,18 @@ export async function getListings(
     items: rows.slice(0, filters.limit).map((row) => toListingSummary(toRow(row), viewerId)),
     hasMore: rows.length > filters.limit,
   };
+}
+
+/** Semua tawaran aktif milik pengguna, terpisah dari daftar umum dan mengikuti filter pencarian. */
+export async function getOwnListings(filters: ListingFilters, viewerId: number): Promise<ListingSummary[]> {
+  const where = listingWhere(filters, "USER");
+  where.sellerId = viewerId;
+  const rows = await prisma.listing.findMany({
+    where,
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    select: listingSelect,
+  });
+  return rows.map((row) => toListingSummary(toRow(row), viewerId));
 }
 
 // ── Halaman tawaran ──────────────────────────────────────────
