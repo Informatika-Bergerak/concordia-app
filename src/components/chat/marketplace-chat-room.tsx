@@ -292,7 +292,9 @@ export function MarketplaceChatRoom({ conversation }: Props) {
                 {showDate && <div className={styles.dateDivider}>{formatLongDate(message.createdAt)}</div>}
                 <div className={`${styles.msgRow} ${message.isMine ? styles.msgRowOwn : styles.msgRowOther}`}>
                   <div
-                    className={`${styles.msgBubble} ${message.isMine ? styles.msgBubbleOwn : styles.msgBubbleOther}`}
+                    className={`${styles.msgBubble} ${message.isMine ? styles.msgBubbleOwn : styles.msgBubbleOther} ${
+                      message.imageUrl && !message.text?.trim() ? styles.msgBubbleMediaOnly : ""
+                    }`}
                   >
                     {message.kind === "OFFER" && message.offerAmount !== null ? (
                       <>

@@ -6,7 +6,7 @@ import type { Role } from "@/generated/prisma/enums";
 import { homeByRole } from "@/lib/auth/routes";
 import { Eye, EyeOff } from "lucide-react";
 import { changePasswordAction, type ChangePasswordState } from "./actions";
-import styles from "./change-password.module.css";
+import styles from "../login/login.module.css";
 
 const initial: ChangePasswordState = {};
 
@@ -24,17 +24,17 @@ function PasswordField({
   const [visible, setVisible] = useState(false);
 
   return (
-    <div className={styles.field}>
+    <div className={styles.fieldGroup}>
       <label htmlFor={id} className={styles.label}>
         {label}
       </label>
-      <div className={styles.inputWrapper}>
+      <div className={styles.fieldWrapper}>
         <input
           id={id}
           name={name}
           type={visible ? "text" : "password"}
           autoComplete={autoComplete}
-          className={styles.input}
+          className={styles.fieldInput}
           required
         />
         <button
@@ -61,13 +61,17 @@ export function ChangePasswordForm({ forced, role }: { forced: boolean; role: Ro
   return (
     <form action={formAction} className={styles.card}>
       <h1 className={styles.title}>Ganti password</h1>
-      <p className={styles.sub}>
+      <p className={styles.forgotPanel}>
         {forced
           ? "Demi keamanan, kamu wajib mengganti password sementara sebelum melanjutkan."
           : "Masukkan password lama dan password baru."}
       </p>
 
-      {state.error && <div className={styles.errorAlert}>{state.error}</div>}
+      {state.error && (
+        <p className={styles.error} role="alert">
+          {state.error}
+        </p>
+      )}
 
       <PasswordField
         id="currentPassword"
@@ -90,14 +94,19 @@ export function ChangePasswordForm({ forced, role }: { forced: boolean; role: Ro
         autoComplete="new-password"
       />
 
-      <p className={styles.hint}>
+      <p className={styles.forgotPanel}>
         Minimal 8 karakter, mengandung huruf besar, huruf kecil, angka, dan karakter khusus.
       </p>
 
       <button type="submit" className={styles.submitBtn} disabled={pending}>
         {pending ? "Menyimpan..." : "Simpan password"}
       </button>
-      {!forced && <Link href={homeByRole[role]} className={styles.backLink}>Kembali</Link>}
+      {!forced && (
+        <Link href={homeByRole[role]} className={styles.forgotLink}>
+          Kembali
+        </Link>
+      )}
+      <div className={styles.loginFooter}>Personalized By Informatika Bergerak</div>
     </form>
   );
 }

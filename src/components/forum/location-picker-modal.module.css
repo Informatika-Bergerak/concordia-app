@@ -117,6 +117,7 @@
   border-radius: 50%;
   background: var(--surface);
   color: var(--brand-primary);
+  text-decoration: none;
   cursor: pointer;
 }
 

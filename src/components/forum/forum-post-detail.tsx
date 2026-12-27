@@ -122,7 +122,6 @@ export function ForumPostDetail({ post, viewerRole, viewerId }: { post: FeedPost
         initialCount={post.commentCount}
         viewerId={viewerId}
         viewerRole={viewerRole}
-        fixedComposer
       />
     </article>
   );

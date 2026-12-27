@@ -726,7 +726,9 @@ export function GroupChat({ group, messages: initialMessages, currentUserId, mem
                   <div className={styles.systemMessage}>{msg.content}</div>
                 ) : (
                 <div className={`${styles.msgRow} ${isOwn ? styles.msgRowOwn : styles.msgRowOther} ${highlightedMsgId === msg.id ? styles.msgRowHighlighted : ""}`}>
-                <div className={`${styles.msgBubble} ${isOwn ? styles.msgOwn : styles.msgOther}`}>
+                <div className={`${styles.msgBubble} ${isOwn ? styles.msgOwn : styles.msgOther} ${
+                  msg.imageUrl && !parsedContent.body && !parsedContent.reply ? styles.msgMediaOnly : ""
+                }`}>
                   {showSender && (
                     <span className={styles.msgSender}>{msg.senderName}</span>
                   )}
@@ -747,7 +749,8 @@ export function GroupChat({ group, messages: initialMessages, currentUserId, mem
                         Browser Anda tidak mendukung pemutar video.
                       </video>
                     ) : (
-                      <Image src={msg.imageUrl} alt="Media pesan" width={260} height={260} className={styles.messageImage} unoptimized />
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={msg.imageUrl} alt="Media pesan" className={styles.messageImage} loading="lazy" />
                     ))}
                   {parsedContent.body && renderMessageContent(parsedContent.body, msg.sharedEvent)}
                   {msg.updatedAt && new Date(msg.updatedAt).getTime() !== new Date(msg.createdAt).getTime() ? <small className={styles.editedLabel}> (diedit)</small> : null}
@@ -808,7 +811,8 @@ export function GroupChat({ group, messages: initialMessages, currentUserId, mem
           {mediaKind === "video" ? (
             <video src={mediaPreview} className={styles.videoPreview} controls playsInline preload="metadata" />
           ) : (
-            <Image src={mediaPreview} alt="Preview foto" width={80} height={80} unoptimized />
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={mediaPreview} alt="Preview foto" />
           )}
           <button type="button" onClick={clearMedia} disabled={isSubmitting} aria-label="Hapus media">
             ×

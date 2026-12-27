@@ -1,7 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { LoaderCircle, LocateFixed, MapPin, Minus, Plus, Search, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from "react";
+import { ExternalLink, LoaderCircle, LocateFixed, MapPin, Minus, Plus, Search, X } from "lucide-react";
+import {
+  buildDeviceMapsUrl,
+  buildGoogleMapsUrl,
+  isShortMapsUrl,
+  parseMapLocationInput,
+} from "@/lib/forum/location";
 import styles from "./location-picker-modal.module.css";
 
 export type SelectedLocation = {
@@ -53,10 +59,6 @@ function worldToLatLng(x: number, y: number, zoom: number) {
   return { lat, lng };
 }
 
-function buildMapsUrl(lat: number, lng: number) {
-  return `https://www.google.com/maps/search/?api=1&query=${lat.toFixed(6)},${lng.toFixed(6)}`;
-}
-
 function shortPlaceName(displayName: string) {
   return displayName
     .split(",")
@@ -65,6 +67,29 @@ function shortPlaceName(displayName: string) {
     .filter(Boolean)
     .join(", ")
     .slice(0, 120);
+}
+
+function getCurrentPositionAsync(options: PositionOptions): Promise<GeolocationPosition> {
+  return new Promise((resolve, reject) => {
+    navigator.geolocation.getCurrentPosition(resolve, reject, options);
+  });
+}
+
+function formatGeolocationError(error: unknown): string {
+  if (typeof window !== "undefined" && !window.isSecureContext) {
+    return "Akses lokasi membutuhkan koneksi aman (HTTPS atau localhost).";
+  }
+  const code = (error as GeolocationPositionError | null)?.code;
+  if (code === 1) {
+    return "Izin lokasi ditolak. Aktifkan izin lokasi di browser atau perangkat Anda.";
+  }
+  if (code === 2) {
+    return "Lokasi perangkat tidak tersedia. Pastikan GPS atau Layanan Lokasi aktif.";
+  }
+  if (code === 3) {
+    return "Waktu permintaan lokasi habis. Coba lagi atau pilih titik di peta.";
+  }
+  return "Tidak dapat mengakses lokasi saat ini.";
 }
 
 export function LocationPickerModal({
@@ -96,6 +121,8 @@ export function LocationPickerModal({
 
   const mapRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const reverseAbortRef = useRef<AbortController | null>(null);
+  const mountedRef = useRef(true);
   const dragStateRef = useRef<{
     active: boolean;
     moved: boolean;
@@ -104,6 +131,14 @@ export function LocationPickerModal({
     startWorldX: number;
     startWorldY: number;
   } | null>(null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      reverseAbortRef.current?.abort();
+    };
+  }, []);
 
   useEffect(() => {
     window.setTimeout(() => searchInputRef.current?.focus(), 0);
@@ -132,6 +167,121 @@ export function LocationPickerModal({
     return () => observer.disconnect();
   }, []);
 
+  const reverseGeocode = useCallback(async (lat: number, lng: number) => {
+    reverseAbortRef.current?.abort();
+    const controller = new AbortController();
+    reverseAbortRef.current = controller;
+
+    setResolvingAddress(true);
+    setStatusMessage(null);
+    try {
+      const response = await fetch(
+        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`,
+        { signal: controller.signal, headers: { "Accept-Language": "id,en" } },
+      );
+      if (controller.signal.aborted || !mountedRef.current) return;
+      if (response.ok) {
+        const data = (await response.json()) as { display_name?: string };
+        if (controller.signal.aborted || !mountedRef.current) return;
+        if (data.display_name) {
+          setLabel(shortPlaceName(data.display_name));
+          return;
+        }
+      }
+      setLabel(`${lat.toFixed(5)}, ${lng.toFixed(5)}`);
+    } catch (err) {
+      if ((err as Error).name === "AbortError" || !mountedRef.current) return;
+      setLabel(`${lat.toFixed(5)}, ${lng.toFixed(5)}`);
+    } finally {
+      if (!controller.signal.aborted && mountedRef.current) {
+        setResolvingAddress(false);
+      }
+    }
+  }, []);
+
+  const applyCoordinates = useCallback(
+    (lat: number, lng: number, nextLabel?: string | null) => {
+      setCenter({ lat, lng });
+      setPin({ lat, lng });
+      setZoom((current) => Math.max(current, 16));
+      setSearchResults([]);
+      setStatusMessage(null);
+      if (nextLabel) {
+        setLabel(nextLabel.slice(0, 120));
+      } else {
+        void reverseGeocode(lat, lng);
+      }
+    },
+    [reverseGeocode],
+  );
+
+  const requestCurrentLocation = useCallback(
+    async (options?: { silentOnError?: boolean }) => {
+      const silentOnError = options?.silentOnError ?? false;
+      if (typeof window !== "undefined" && !window.isSecureContext) {
+        if (!silentOnError) {
+          setStatusMessage("Akses lokasi membutuhkan koneksi aman (HTTPS atau localhost).");
+        }
+        return;
+      }
+      if (!navigator.geolocation) {
+        if (!silentOnError) {
+          setStatusMessage("Browser atau perangkat tidak mendukung geolokasi.");
+        }
+        return;
+      }
+
+      setLocating(true);
+      if (!silentOnError) setStatusMessage(null);
+
+      try {
+        let position: GeolocationPosition;
+        try {
+          position = await getCurrentPositionAsync({
+            enableHighAccuracy: true,
+            timeout: 8000,
+            maximumAge: 15000,
+          });
+        } catch (err) {
+          const code = (err as GeolocationPositionError | null)?.code;
+          if (code === 2 || code === 3) {
+            position = await getCurrentPositionAsync({
+              enableHighAccuracy: false,
+              timeout: 12000,
+              maximumAge: 60000,
+            });
+          } else {
+            throw err;
+          }
+        }
+
+        if (!mountedRef.current) return;
+        const { latitude, longitude } = position.coords;
+        setCenter({ lat: latitude, lng: longitude });
+        setPin({ lat: latitude, lng: longitude });
+        setZoom(16);
+        setStatusMessage(null);
+        void reverseGeocode(latitude, longitude);
+      } catch (err) {
+        if (!mountedRef.current) return;
+        if (!silentOnError) {
+          setStatusMessage(formatGeolocationError(err));
+        }
+      } finally {
+        if (mountedRef.current) {
+          setLocating(false);
+        }
+      }
+    },
+    [reverseGeocode],
+  );
+
+  useEffect(() => {
+    if (!hasInitialCoords) {
+      void requestCurrentLocation({ silentOnError: true });
+    }
+  }, [hasInitialCoords, requestCurrentLocation]);
+
   useEffect(() => {
     const trimmed = searchQuery.trim();
     if (trimmed.length < 2) {
@@ -140,10 +290,39 @@ export function LocationPickerModal({
       return;
     }
 
+    const directParsed = parseMapLocationInput(trimmed);
+    if (directParsed) {
+      applyCoordinates(directParsed.latitude, directParsed.longitude, directParsed.label);
+      setSearchQuery("");
+      setSearching(false);
+      return;
+    }
+
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       setSearching(true);
       try {
+        if (isShortMapsUrl(trimmed)) {
+          const response = await fetch(`/api/maps/resolve?url=${encodeURIComponent(trimmed)}`, {
+            signal: controller.signal,
+          });
+          const data = (await response.json()) as {
+            ok?: boolean;
+            latitude?: number;
+            longitude?: number;
+            label?: string | null;
+            error?: string;
+          };
+          if (controller.signal.aborted || !mountedRef.current) return;
+          if (response.ok && data.ok && typeof data.latitude === "number" && typeof data.longitude === "number") {
+            applyCoordinates(data.latitude, data.longitude, data.label);
+            setSearchQuery("");
+          } else {
+            setStatusMessage(data.error ?? "Gagal membaca tautan Maps dari perangkat.");
+          }
+          return;
+        }
+
         const response = await fetch(
           `https://nominatim.openstreetmap.org/search?format=json&limit=5&q=${encodeURIComponent(trimmed)}`,
           { signal: controller.signal, headers: { "Accept-Language": "id,en" } },
@@ -157,7 +336,7 @@ export function LocationPickerModal({
       } catch (err) {
         if ((err as Error).name !== "AbortError") setSearchResults([]);
       } finally {
-        setSearching(false);
+        if (mountedRef.current) setSearching(false);
       }
     }, 300);
 
@@ -165,30 +344,7 @@ export function LocationPickerModal({
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [searchQuery]);
-
-  async function reverseGeocode(lat: number, lng: number) {
-    setResolvingAddress(true);
-    setStatusMessage(null);
-    try {
-      const response = await fetch(
-        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`,
-        { headers: { "Accept-Language": "id,en" } },
-      );
-      if (response.ok) {
-        const data = (await response.json()) as { display_name?: string };
-        if (data.display_name) {
-          setLabel(shortPlaceName(data.display_name));
-          return;
-        }
-      }
-      setLabel(`${lat.toFixed(5)}, ${lng.toFixed(5)}`);
-    } catch {
-      setLabel(`${lat.toFixed(5)}, ${lng.toFixed(5)}`);
-    } finally {
-      setResolvingAddress(false);
-    }
-  }
+  }, [applyCoordinates, searchQuery]);
 
   function handleSelectSearchResult(result: NominatimResult) {
     const lat = Number.parseFloat(result.lat);
@@ -204,27 +360,7 @@ export function LocationPickerModal({
   }
 
   function handleUseCurrentLocation() {
-    if (!navigator.geolocation) {
-      setStatusMessage("Browser tidak mendukung geolokasi.");
-      return;
-    }
-    setLocating(true);
-    setStatusMessage(null);
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        const { latitude, longitude } = position.coords;
-        setCenter({ lat: latitude, lng: longitude });
-        setPin({ lat: latitude, lng: longitude });
-        setZoom(16);
-        setLocating(false);
-        void reverseGeocode(latitude, longitude);
-      },
-      () => {
-        setLocating(false);
-        setStatusMessage("Tidak dapat mengakses lokasi saat ini.");
-      },
-      { enableHighAccuracy: true, timeout: 8000 },
-    );
+    void requestCurrentLocation({ silentOnError: false });
   }
 
   function handlePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
@@ -269,6 +405,15 @@ export function LocationPickerModal({
     void reverseGeocode(clicked.lat, clicked.lng);
   }
 
+  function handleWheel(event: ReactWheelEvent<HTMLDivElement>) {
+    event.preventDefault();
+    if (event.deltaY < 0) {
+      setZoom((z) => Math.min(18, z + 1));
+    } else if (event.deltaY > 0) {
+      setZoom((z) => Math.max(3, z - 1));
+    }
+  }
+
   function confirmSelection() {
     const trimmedLabel = label.trim() || (pin ? `${pin.lat.toFixed(5)}, ${pin.lng.toFixed(5)}` : "");
     if (!trimmedLabel) {
@@ -277,7 +422,7 @@ export function LocationPickerModal({
     }
     onSelect({
       label: trimmedLabel.slice(0, 120),
-      url: pin ? buildMapsUrl(pin.lat, pin.lng) : undefined,
+      url: pin ? buildGoogleMapsUrl(pin.lat, pin.lng) : undefined,
       latitude: pin?.lat,
       longitude: pin?.lng,
     });
@@ -317,6 +462,13 @@ export function LocationPickerModal({
       })()
     : null;
 
+  const activeCoords = pin ?? center;
+  const deviceMapsHref = buildDeviceMapsUrl(
+    activeCoords.lat,
+    activeCoords.lng,
+    typeof navigator !== "undefined" ? navigator.userAgent : "",
+  );
+
   return (
     <div
       className={styles.overlay}
@@ -348,8 +500,8 @@ export function LocationPickerModal({
               className={styles.searchInput}
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder="Cari tempat atau alamat..."
-              aria-label="Cari tempat atau alamat"
+              placeholder="Cari alamat, koordinat, atau tempel link Maps..."
+              aria-label="Cari alamat, koordinat, atau tempel link Maps"
             />
             {searching && <LoaderCircle size={15} className={styles.searchSpinner} aria-hidden="true" />}
           </div>
@@ -363,6 +515,16 @@ export function LocationPickerModal({
           >
             {locating ? <LoaderCircle size={17} className={styles.spinner} aria-hidden="true" /> : <LocateFixed size={17} aria-hidden="true" />}
           </button>
+          <a
+            href={deviceMapsHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={styles.locateButton}
+            title="Buka di Maps perangkat"
+            aria-label="Buka di Maps perangkat"
+          >
+            <ExternalLink size={16} aria-hidden="true" />
+          </a>
         </div>
 
         {searchResults.length > 0 && (
@@ -384,6 +546,7 @@ export function LocationPickerModal({
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
+          onWheel={handleWheel}
           role="application"
           aria-label="Peta interaktif, klik untuk memilih titik lokasi"
         >
