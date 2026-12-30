@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CalendarDays, EyeOff, Globe, Lock, MapPin, ThumbsUp, UserRound } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
+import { DashboardBarChart } from "@/components/dashboard-bar-chart";
 import { PhotoViewer } from "@/components/report/photo-viewer";
 import { ReviewForm } from "@/components/report/review-form";
 import { StatusBadge } from "@/components/report/status-badge";
@@ -116,6 +117,19 @@ export default async function AdminReportsPage({
   const rest = reports.filter((r) => !highlighted.includes(r));
   const waiting = reports.filter((r) => r.status === "UNVERIFIED").length;
   const inProgress = reports.filter((r) => r.status === "IN_PROGRESS").length;
+  const statusChart = STATUS_OPTIONS.map(([value, label]) => ({
+    label,
+    value: reports.filter((report) => report.status === value).length,
+  }));
+  const categoryCounts = reports.reduce<Record<string, number>>((counts, report) => {
+    const label = categoryDisplayLabel(report.category, report.categoryOther);
+    counts[label] = (counts[label] ?? 0) + 1;
+    return counts;
+  }, {});
+  const categoryChart = Object.entries(categoryCounts)
+    .map(([label, value]) => ({ label, value }))
+    .sort((a, b) => b.value - a.value)
+    .slice(0, 5);
 
   return (
     <AppShell user={admin}>
@@ -146,6 +160,11 @@ export default async function AdminReportsPage({
               <span className={styles.statValue}>{highlighted.length}</span>
             </div>
           )}
+        </div>
+
+        <div className="dashboard-chart-grid">
+          <DashboardBarChart title="Status laporan" description="Distribusi laporan pada tampilan saat ini." items={statusChart} />
+          <DashboardBarChart title="Kategori laporan" description="Lima kategori dengan laporan terbanyak." items={categoryChart} />
         </div>
 
         <div className={styles.adminToolbar}>

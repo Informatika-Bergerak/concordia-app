@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth/guards";
+import { logAudit } from "@/lib/audit/log";
+import { getRequestMeta } from "@/lib/audit/request-meta";
 import { prisma } from "@/lib/db";
 import type { FeedComment, PollVoter } from "./types";
 import { isThreadEngagementEligible, rewardEngagementMilestones, reverseInvalidEngagementMilestones } from "@/modules/trust/engagement-xp";
@@ -91,6 +93,13 @@ export async function createPostAction(input: unknown): Promise<ForumActionResul
       });
       await rewardThreadXp(tx, user.id, created.id);
       return created;
+    });
+    const requestMeta = await getRequestMeta();
+    await logAudit({
+      action: "FORUM_POST_CREATED",
+      actor: user,
+      ...requestMeta,
+      metadata: { postId: post.id, hasImage: Boolean(image), hasVideo: Boolean(video), hasGif: Boolean(gif) },
     });
     if (!user.isProfilePrivate) {
       const broadcastPost = await getPostByIdForBroadcast(post.id);
@@ -258,6 +267,10 @@ export async function togglePostLikeAction(input: unknown): Promise<ForumActionR
     actorId: user.id,
     liked,
   }, targetUserId !== undefined ? { targetUserId } : undefined);
+  if (liked) {
+    const requestMeta = await getRequestMeta();
+    await logAudit({ action: "FORUM_POST_LIKED", actor: user, ...requestMeta, metadata: { postId } });
+  }
   if (liked && postAuthorId !== user.id) {
     await createNotification({
       recipientId: postAuthorId,
@@ -385,6 +398,13 @@ export async function createCommentAction(
       });
       await rewardEngagementMilestones(tx, postId, "COMMENT");
       return { comment: created, count: await tx.forumComment.count({ where: { postId } }) };
+    });
+    const requestMeta = await getRequestMeta();
+    await logAudit({
+      action: "FORUM_COMMENT_CREATED",
+      actor: user,
+      ...requestMeta,
+      metadata: { postId, commentId: comment.id, hasGif: Boolean(gif) },
     });
     const seconds = Math.max(0, Math.floor((Date.now() - comment.createdAt.getTime()) / 1000));
     const timeAgo = seconds < 60

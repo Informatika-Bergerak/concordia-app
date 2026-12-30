@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth/guards";
+import { logAudit } from "@/lib/audit/log";
+import { getRequestMeta } from "@/lib/audit/request-meta";
 import { prisma } from "@/lib/db";
 import { deleteAsset } from "@/lib/cloudinary/upload";
 import type { Prisma } from "@/generated/prisma/client";
@@ -147,6 +149,13 @@ export async function createReportAction(
     }
     if (!report) throw new Error("Slug unik tidak dapat dibuat");
 
+    const requestMeta = await getRequestMeta();
+    await logAudit({
+      action: "REPORT_CREATED",
+      actor: user,
+      ...requestMeta,
+      metadata: { reportId: report.id, reportSlug: report.slug, category: data.category, hasPhoto: Boolean(photo) },
+    });
     revalidatePath("/laporan");
     emitReportEvent(
       { slug: report.slug, authorId: user.id, visibility: data.visibility },
@@ -212,6 +221,13 @@ export async function createForumPostReportAction(input: unknown): Promise<Actio
       if (!initialHistory) throw new Error("Riwayat awal laporan tidak ditemukan");
       await notifyReportReviewers(tx, initialHistory.id, true);
       return { id: created.id, slug: created.slug };
+    });
+    const requestMeta = await getRequestMeta();
+    await logAudit({
+      action: "REPORT_CREATED",
+      actor: user,
+      ...requestMeta,
+      metadata: { reportId: report.id, reportSlug: report.slug, category: "KONTEN_FORUM", forumPostId: post.id },
     });
     revalidatePath("/moderator");
     revalidatePath("/admin/laporan");

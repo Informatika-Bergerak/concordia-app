@@ -58,12 +58,19 @@ const ACTION_OPTIONS: Array<{ value: AuditAction; label: string }> = [
   { value: "PASSWORD_CHANGED", label: auditLabels.PASSWORD_CHANGED },
   { value: "PASSWORD_RESET", label: auditLabels.PASSWORD_RESET },
   { value: "ACCOUNT_CREATED", label: auditLabels.ACCOUNT_CREATED },
+  { value: "ACCOUNT_UPDATED", label: auditLabels.ACCOUNT_UPDATED },
   { value: "ACCOUNT_ACTIVATED", label: auditLabels.ACCOUNT_ACTIVATED },
   { value: "ACCOUNT_DEACTIVATED", label: auditLabels.ACCOUNT_DEACTIVATED },
   { value: "SESSION_REVOKED", label: auditLabels.SESSION_REVOKED },
+  { value: "TRUST_MODERATION", label: auditLabels.TRUST_MODERATION },
   { value: "LISTING_HIDDEN", label: auditLabels.LISTING_HIDDEN },
   { value: "LISTING_RESTORED", label: auditLabels.LISTING_RESTORED },
   { value: "LISTING_DELETED", label: auditLabels.LISTING_DELETED },
+  { value: "FORUM_POST_CREATED", label: auditLabels.FORUM_POST_CREATED },
+  { value: "FORUM_POST_LIKED", label: auditLabels.FORUM_POST_LIKED },
+  { value: "FORUM_COMMENT_CREATED", label: auditLabels.FORUM_COMMENT_CREATED },
+  { value: "REPORT_CREATED", label: auditLabels.REPORT_CREATED },
+  { value: "EVENT_CREATED", label: auditLabels.EVENT_CREATED },
 ];
 
 function formatDate(isoString: string): string {
@@ -92,6 +99,16 @@ function renderSafeMetadata(metadata: unknown): string | null {
   }
   if (typeof m.listingSlug === "string") {
     return `Tawaran: ${m.listingSlug}`;
+  }
+  if (typeof m.postId === "number") {
+    const media = [m.hasImage && "gambar", m.hasVideo && "video", m.hasGif && "GIF"].filter(Boolean).join(", ");
+    return `Postingan #${m.postId}${media ? ` · Media: ${media}` : ""}`;
+  }
+  if (typeof m.reportId === "number") {
+    return `Laporan #${m.reportId}${typeof m.category === "string" ? ` · ${m.category}` : ""}`;
+  }
+  if (typeof m.eventId === "number") {
+    return `Event #${m.eventId}${m.pendingModeration === true ? " · Menunggu moderasi" : ""}`;
   }
   if (m.reason === "unknown_username") {
     return "Username tidak terdaftar";
